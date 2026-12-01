@@ -11,7 +11,7 @@ import { cachedIndex, search } from "../reasoning/bm25.js";
 import { exactAnswer } from "../library/exact_ref.js";
 import { scoreAll, topK } from "../meaning/int8_index.js";
 import { contentStems, readClaim } from "./claims.js";
-import { neighbours, synonyms } from "./graph.js";
+import { docFreq, neighbours, synonyms } from "./graph.js";
 import { bibleBookSource } from "./sources.js";
 import { display, norm, unitSpans, verifySpan } from "./sentences.js";
 
@@ -67,7 +67,8 @@ export function expandFocus(focus) {
   const weights = new Map();
   const related = new Set();
   for (const t of focus) {
-    const syn = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).slice(0, 4);
+    // The dictionary's synonyms that this library actually uses most, a few only.
+    const syn = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 4);
     groups.push([t, ...syn]);
     weights.set(t, 1);
     for (const s of syn) if (!weights.has(s)) weights.set(s, 0.7);
@@ -79,9 +80,12 @@ export function expandFocus(focus) {
   return { groups, weights, related };
 }
 
+// Share of the asked ideas a sentence names: the word itself counts 1, only a dictionary synonym 0.6.
 function coverage(stems, groups) {
   if (!groups.length) return 0;
-  return groups.filter((g) => g.some((t) => hasStem(stems, t))).length / groups.length;
+  let got = 0;
+  for (const g of groups) got += hasStem(stems, g[0]) ? 1 : g.slice(1).some((t) => hasStem(stems, t)) ? 0.6 : 0;
+  return got / groups.length;
 }
 
 const rowMaps = new WeakMap();

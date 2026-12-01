@@ -127,8 +127,17 @@ for (const [head, glossRaw] of Object.entries(dict)) {
     addPair(opp, hs, stem(w));
   }
   for (const m of first.matchAll(NOT_GLOSS)) addPair(opp, hs, stem(m[1].toLowerCase()));
-  const synLine = /Syn\.\s*--\s*([^.]{3,240})/.exec(gloss);
+  // "Syn. --" anywhere in the entry (it often comes after the 400 characters read above).
+  const synLine = /Syn\.\s*--\s*([^.]{3,240})/.exec(String(glossRaw || ""));
   if (synLine) for (const w of synLine[1].split(/[;,]\s*/)) if (/^[a-z]{3,}$/i.test(w.trim())) addPair(syn, hs, stem(w.trim().toLowerCase()));
+  // Word families the dictionary states: "Pride: the quality or state of being proud", "Proud:
+  // feeling or manifesting pride". Read from the first sense of each paragraph.
+  for (const para of String(glossRaw || "").split(/\n\n/)) {
+    const lead = para.replace(/^\s*1\.\s*/, "").slice(0, 120);
+    const fam = /^(?:the\s+)?(?:quality|state|condition|act|habit)(?:\s+or\s+(?:quality|state|condition|act|habit))?\s+of\s+being\s+([a-z]{3,})\b/i.exec(lead)
+      || /^(?:feeling|having|full of|showing|manifesting|possessing)(?:\s+or\s+(?:feeling|having|showing|manifesting|possessing))?\s+([a-z]{3,})\b/i.exec(lead);
+    if (fam && !/^(?:a|an|the|or|in|of|very|much|great|good|some|no)$/i.test(fam[1])) addPair(syn, hs, stem(fam[1].toLowerCase()));
+  }
 }
 for (const x of vocab) {
   const m = /^(un|in|im|il|ir|dis|non)([a-z]{4,})$/.exec(x);
