@@ -17,6 +17,7 @@ import { display, norm, unitSpans, verifySpan } from "./sentences.js";
 
 export const EVIDENCE = Object.freeze({
   perSource: 3,      // evidence sentences kept per (intent, source)
+  perSourceConflict: 5, // more when one source is asked whether it contradicts itself
   candidates: 8,     // candidates per (intent, source) passed on for meaning scores
   libraryBest: 5,    // sources kept for a whole-library question
   minCos: 0.6,       // bge-small cosine below which a sentence does not count as on topic by meaning
@@ -44,13 +45,20 @@ export function resolveTargets(plan, lib) {
   return { targets, missing };
 }
 
-function root(t) {
-  return t.length <= 5 ? t : t.slice(0, 5);
+/** A word without its common endings ("killing" -> "kill", "suffering" -> "suffer", "humility" -> "humil"). */
+export function baseOf(w) {
+  const x = String(w || "");
+  const m = /^(.{4,}?)(?:ings?|ed|ness|ities|ity|tions?|ful|ly|ments?|ers?|es|s)$/.exec(x);
+  return m ? m[1] : x;
 }
 
-function hasStem(stems, t) {
-  const r = root(t);
-  return stems.some((w) => w === t || (r.length >= 4 && w.startsWith(r) && Math.abs(w.length - t.length) <= 4));
+export function hasStem(stems, t) {
+  const b = baseOf(t);
+  return stems.some((w) => {
+    if (w === t) return true;
+    const c = baseOf(w);
+    return c === b || (b.length >= 5 && c.length >= 5 && (c.startsWith(b) || b.startsWith(c)) && Math.abs(c.length - b.length) <= 3);
+  });
 }
 
 /** Focus words as groups (a word with its dictionary synonyms) plus weighted related words from the graph. */
@@ -59,7 +67,7 @@ export function expandFocus(focus) {
   const weights = new Map();
   const related = new Set();
   for (const t of focus) {
-    const syn = synonyms(t).slice(0, 4);
+    const syn = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).slice(0, 4);
     groups.push([t, ...syn]);
     weights.set(t, 1);
     for (const s of syn) if (!weights.has(s)) weights.set(s, 0.7);
@@ -209,8 +217,16 @@ export function gatherCandidates(plan, lib, { queryVector = null } = {}) {
         else slots.push({ intent: ii, target, candidates: got.evidence, exact: true });
         continue;
       }
-      const candidates = candidatesFor(target.source, intent.focus, { queryVector, scripture: lib?.scripture });
-      slots.push({ intent: ii, target, candidates, exact: false });
+      const deep = (intent.kind === "conflict" || intent.kind === "agree") && plan.sources.length <= 1;
+      const candidates = candidatesFor(target.source, intent.focus, { queryVector, scripture: lib?.scripture, k: deep ? 14 : EVIDENCE.candidates });
+      slots.push({ intent: ii, target, candidates, exact: false, side: "both", deep });
+      // Two ideas: each one on its own too, so a link through a third idea can be found in what is read.
+      if (intent.pair) {
+        for (const [side, focus] of [["a", intent.pair[0]], ["b", intent.pair[1]]]) {
+          const own = candidatesFor(target.source, focus, { queryVector, scripture: lib?.scripture, k: 5 });
+          slots.push({ intent: ii, target, candidates: own, exact: false, side });
+        }
+      }
     }
   });
   const needVectors = [...new Set(slots.flatMap((s) => s.candidates.filter((c) => c.cos == null && !c.exact).map((c) => c.text)))];
@@ -228,17 +244,29 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
     const scored = [];
     for (const c of slot.candidates) {
       if (!c.verified) continue;
+      const pair = plan?.intents?.[slot.intent]?.pair;
+      if (pair && slot.side === "both" && c.cov < 1) continue;
       const s = scoreCandidate(c, passageVector, queryVector);
       if (!s) continue;
       scored.push({ ...c, ...s, claim: readClaim(c.raw) });
     }
     scored.sort((a, b) => b.score - a.score);
+    // One source asked whether it contradicts itself: read across kinds of statement (a command, a
+    // prohibition, a plain statement, a negated one) instead of the five most similar sentences.
+    if (slot.deep && scored.length > 2) {
+      const sig = (c) => `${c.claim.modality}|${c.claim.neg ? 1 : 0}`;
+      const seen = new Set();
+      const ordered = [];
+      for (const c of scored) if (!seen.has(sig(c)) && c.score >= scored[0].score * 0.6) { seen.add(sig(c)); ordered.push(c); }
+      for (const c of scored) if (!ordered.includes(c)) ordered.push(c);
+      scored.splice(0, scored.length, ...ordered);
+    }
     const chosen = [];
     for (const c of scored) {
       if (chosen.some((x) => x.chunkId === c.chunkId && Math.abs(x.start - c.start) < 40)) continue;
       if (chosen.some((x) => norm(x.text) === norm(c.text))) continue;
       chosen.push(c);
-      if (chosen.length >= EVIDENCE.perSource) break;
+      if (chosen.length >= (slot.deep ? EVIDENCE.perSourceConflict : slot.side && slot.side !== "both" ? 2 : EVIDENCE.perSource)) break;
     }
     kept.push({ ...slot, evidence: chosen });
   }
@@ -246,8 +274,9 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
   if (plan?.scope === "library") {
     const byIntent = new Map();
     for (const s of kept) {
-      if (!byIntent.has(s.intent)) byIntent.set(s.intent, []);
-      byIntent.get(s.intent).push(s);
+      const key = `${s.intent}|${s.side || "both"}`;
+      if (!byIntent.has(key)) byIntent.set(key, []);
+      byIntent.get(key).push(s);
     }
     const out = [];
     for (const list of byIntent.values()) {

@@ -29,10 +29,12 @@ const NONE = /\b(?:no one|none|never|nothing|no man|nobody|neither)\b/i;
 const SOME = /\b(?:some|many|often|sometimes|most|few|several|usually|generally|may|can|might|perhaps)\b/i;
 
 // Cause and effect cues. "X leads to Y", "Y comes from X", "because X", "X, therefore Y".
-const FORWARD = /\b(?:leads? to|led to|causes?|caused|results? in|resulted in|brings? (?:about|forth|on)?|brought (?:about|forth|on)?|produces?|produced|begets?|gives? rise to|makes?|made|creates?|breeds?)\b/i;
+const FORWARD = /\b(?:leads? to|led to|leadeth to|causes?|caused|causeth|results? in|resulted in|brings? (?:about|forth|on)|bringeth (?:forth|on)|brought (?:about|forth|on)|produces?|produced|begets?|begetteth|gives? rise to|breeds?)\b/i;
 const BACKWARD = /\b(?:comes? from|came from|springs? from|sprang from|arises? from|arose from|is born of|are born of|born of|proceeds? from|grows? from|stems? from|results? from|is due to|are due to|due to|because of|on account of|caused by)\b/i;
-const BECAUSE = /\b(?:because|since|for this reason|for that reason)\b/i;
-const THEREFORE = /\b(?:therefore|hence|thus|so that|consequently|wherefore)\b/i;
+const BECAUSE = /\b(?:because|for this reason|for that reason)\b/i;
+// Only a "therefore" that joins two clauses of this sentence ("X; therefore Y"), not one that points
+// back to an earlier sentence ("The citizen was therefore poor").
+const THEREFORE = /[,;:]\s*(?:and\s+)?(?:therefore|hence|consequently|so that)\b/i;
 const FROM_COMES = /^\s*(?:and\s+)?from\s+([^,;]{2,60}?)\s+(?:comes?|come|springs?|arises?|grows?|proceeds?|is born|are born)\s+([^,;.]{2,80})/i;
 
 // If/when ... then. "Whoever / he who / they that ..." reads as a condition too.
@@ -93,7 +95,7 @@ function causeOf(text) {
     if (effect && cause) return { cause, effect, cue: m[0].toLowerCase() };
   }
   m = FORWARD.exec(t);
-  if (m && m.index > 3) {
+  if (m && m.index > 3 && !/\b(?:the|of|its|their|his|a)\s*$/i.test(t.slice(0, m.index))) {
     const cause = span(t.slice(0, m.index));
     const effect = span(t.slice(m.index + m[0].length).split(/[;.!?]/)[0]);
     if (effect && cause && contentStems(cause).length && contentStems(effect).length) return { cause, effect, cue: m[0].toLowerCase() };
@@ -152,6 +154,32 @@ export function readClaim(text) {
 export function polarityOf(claim, s) {
   if (!claim?.set?.has(s)) return 0;
   return claim.negScope.has(s) ? -1 : 1;
+}
+
+/** The shortest verbatim piece holding both words (<= maxWords), or null. */
+export function phraseBetween(text, a, b, maxWords = 12) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const at = (s) => words.map((w, i) => [i, w.toLowerCase().replace(/[^a-z']/g, "").replace(/'s$/, "")]).filter(([, w]) => w && stem(w) === s).map(([i]) => i);
+  const A = at(a);
+  const B = at(b);
+  let best = null;
+  for (const i of A) for (const j of B) {
+    const lo = Math.min(i, j);
+    const hi = Math.max(i, j);
+    if (hi - lo + 1 <= maxWords && (!best || hi - lo < best[1] - best[0])) best = [lo, hi];
+  }
+  if (!best) return null;
+  return words.slice(best[0], best[1] + 1).join(" ").replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, "");
+}
+
+// "X is the beginning of Y", "X is the root of Y": a stated relation.
+const REL_OF = /\b(?:is|are|was|be|becomes?)\s+(?:the\s+)?(beginning|root|source|end|fruit|mother|father|path|way|gate|door|cause|enemy|friend|foundation|crown|seed|first|chief|instruction|opposite|fulfilling|fulfilment|key|sign|price|reward|wages)\s+of\b/i;
+
+/** { rel, before, after } when the sentence states "A is the <rel> of B". */
+export function statedRelation(text) {
+  const m = REL_OF.exec(String(text || ""));
+  if (!m) return null;
+  return { rel: m[1].toLowerCase(), before: String(text).slice(0, m.index), after: String(text).slice(m.index + m[0].length) };
 }
 
 /** A short verbatim piece of the sentence around a word (for quoting in the analysis), <= maxWords. */

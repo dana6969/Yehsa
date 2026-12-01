@@ -4,8 +4,8 @@
 // ideas linked through a third), domains (the same link in two kinds of book), self-tension (two
 // passages of one book pulling apart), and gaps (nothing found). Each finding lists the evidence ids
 // it rests on and carries only words taken from that evidence. Pure.
-import { contentStems, phraseAround, polarityOf } from "./claims.js";
-import { areOpposite, docFreq, opposites, synonyms } from "./graph.js";
+import { contentStems, phraseAround, phraseBetween, statedRelation } from "./claims.js";
+import { areOpposite, docFreq, neighbours, opposites, synonyms } from "./graph.js";
 
 const LIGHT = new Set(("come came cometh coming made make maketh making let called call went go goeth going take taken took give given gave giveth know knew known knoweth see saw seen seeth put bring brought set look sent send saying say saith said according among now first three two four five many part side off away forth pass passed way time times day days great place thing things men man one also shall unto like upon every therefore thus even yet still whole within without hath doth thee thine thy ye art become became get got keep kept hold held stand stood find found use used need way much well good can will must should").split(" "));
 const POSITIVE = new Set(("good blessed bless blest wise wisdom righteous righteousness holy virtue virtuous joy peace love honour honor glory pure purity truth true just justice mercy merciful kind gentle humble humility perfect perfection strength strong life light freedom free calm content happy happiness rest safe safety right noble").split(" "));
@@ -45,13 +45,21 @@ function wordOf(s, items) {
   return null;
 }
 
+const WINDOW = 6;
+
 function evaluation(claim, s) {
-  // +1 when the passage speaks of s with praise words, -1 with blame words, 0 otherwise.
+  // +1 when the passage speaks of s with praise words close to it (within WINDOW words), -1 with
+  // blame words, 0 otherwise. Close words only, so "calm ... outside the stress of anger" does not
+  // count the calm as praise of anger.
   if (!claim.set.has(s)) return 0;
+  const toks = String(claim.text || "").split(/[^A-Za-z']+/).filter(Boolean).map((w) => contentStems(w.toLowerCase())[0] || "");
+  const at = toks.map((t, i) => (t === s ? i : -1)).filter((i) => i >= 0);
+  if (!at.length) return 0;
   let pos = 0;
   let neg = 0;
-  for (const t of claim.set) {
-    if (t === s) continue;
+  const near = new Set();
+  for (const i of at) for (let j = Math.max(0, i - WINDOW); j <= Math.min(toks.length - 1, i + WINDOW); j += 1) if (j !== i && toks[j] && toks[j] !== s) near.add(toks[j]);
+  for (const t of near) {
     if (POSITIVE.has(t)) pos += claim.negScope.has(t) ? -1 : 1;
     if (NEGATIVE.has(t)) neg += claim.negScope.has(t) ? -1 : 1;
   }
@@ -59,6 +67,43 @@ function evaluation(claim, s) {
   if (pos > neg) return 1;
   if (neg > pos) return -1;
   return 0;
+}
+
+// A negation that governs the word itself ("not kill", "no fear", "without anger", "free from passion
+// and desire"), not one elsewhere in the sentence ("cannot understand that Mind is in him").
+const NEGATOR = /^(?:not|no|never|nor|neither|cannot|can't|without|none|nothing|free|void|devoid|empty)$/i;
+const SKIP = /^(?:the|a|an|his|her|thy|thine|my|your|our|their|its|any|all|be|is|to|from|of)$/i;
+const LIST = /^(?:and|or|nor)$/i;
+
+export function negatedHere(text, s) {
+  const toks = String(text || "").split(/[^A-Za-z']+/).filter(Boolean);
+  for (let i = 0; i < toks.length; i += 1) {
+    if (contentStems(toks[i].toLowerCase())[0] !== s) continue;
+    let budget = 1;
+    let listed = false;
+    for (let j = i - 1; j >= 0 && budget > 0; j -= 1) {
+      if (NEGATOR.test(toks[j])) return true;
+      if (LIST.test(toks[j])) { listed = true; continue; }
+      if (SKIP.test(toks[j])) continue;
+      if (listed) { listed = false; continue; }
+      budget -= 1;
+    }
+  }
+  return false;
+}
+
+// "overcome anger", "master lust and anger", "leave anger": the subject as something to get the
+// better of. Read from the words just after the verb.
+const MASTER = /\b(?:overcome|overcometh|overcame|conquer(?:s|ed|eth)?|master(?:s|ed|eth)?|subdue(?:s|d|th)?|leave|forsake|abandon(?:s|ed)?|renounce(?:s|d)?|cast(?:eth)?\s+(?:off|away|out)|put(?:teth)?\s+away|rid\s+of|control(?:s|led)?|restrain(?:s|ed|eth)?|curb(?:s|ed)?|destroy(?:s|ed|eth)?)\b/gi;
+
+export function mastered(text, s) {
+  const t = String(text || "");
+  for (const m of t.matchAll(MASTER)) {
+    const after = t.slice(m.index + m[0].length, m.index + m[0].length + 40).split(/[;.!?]/)[0];
+    const stems = after.split(/[^A-Za-z']+/).filter(Boolean).slice(0, 4).map((w) => contentStems(w.toLowerCase())[0]);
+    if (stems.includes(s)) return m[0];
+  }
+  return null;
 }
 
 function vecCos(a, b, vectorOf) {
@@ -135,10 +180,24 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         if (A.some((s) => cs.includes(s)) && B.some((s) => es.includes(s))) how = "a-causes-b";
         else if (B.some((s) => cs.includes(s)) && A.some((s) => es.includes(s))) how = "b-causes-a";
       }
+      const rel = statedRelation(e.text);
+      let phrase = null;
+      if (how === "together" && rel) {
+        const bs = contentStems(rel.before);
+        const as = contentStems(rel.after);
+        const aFirst = A.some((s) => bs.includes(s)) && B.some((s) => as.includes(s));
+        const bFirst = B.some((s) => bs.includes(s)) && A.some((s) => as.includes(s));
+        if (aFirst || bFirst) {
+          how = "stated";
+          phrase = phraseBetween(e.text, aFirst ? A[A.length - 1] : B[B.length - 1], aFirst ? B[B.length - 1] : A[A.length - 1], 14);
+          if (!phrase) how = "together";
+        }
+      }
       const aOpp = A.some((s) => B.some((t) => areOpposite(s, t)));
       if (how === "together" && aOpp) how = "opposites";
-      if (how === "together" && (polarityOf(c, A[A.length - 1]) * polarityOf(c, B[B.length - 1]) < 0)) how = "one-without-other";
-      findings.push({ type: "together", evidence: [e.id], how, a: A[A.length - 1], b: B[B.length - 1], strength: how === "together" ? 0.6 : 0.8 });
+      if (how === "together" && negatedHere(e.text, A[A.length - 1]) !== negatedHere(e.text, B[B.length - 1])) how = "one-without-other";
+      if (!phrase) phrase = phraseBetween(e.text, A[A.length - 1], B[B.length - 1], 12);
+      findings.push({ type: "together", evidence: [e.id], how, phrase, a: A[A.length - 1], b: B[B.length - 1], strength: how === "together" ? 0.6 : 0.8 });
     }
     const domains = new Map();
     for (const e of both) if (!domains.has(e.domain)) domains.set(e.domain, e);
@@ -155,22 +214,34 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
           for (const b of withItems[j].items) {
             const shared = overlap(a, b, focus);
             const cos = vecCos(a, b, vectorOf);
-            pairs.push({ a, b, shared, cos });
+            const f = [...focus].find((x) => a.claim.set.has(x) && b.claim.set.has(x));
+            const same = f ? evaluation(a.claim, f) * evaluation(b.claim, f) > 0 || (mastered(a.text, f) && mastered(b.text, f)) || (negatedHere(a.text, f) && negatedHere(b.text, f)) : false;
+            pairs.push({ a, b, shared, cos, same: Boolean(same) });
           }
         }
       }
     }
     // Agreement: the strongest pair per two sources that shares content or meaning and is not opposed.
     const seen = new Set();
-    pairs.sort((p, q) => (q.shared.length + (q.cos || 0) * 2) - (p.shared.length + (p.cos || 0) * 2));
+    pairs.sort((p, q) => (q.shared.length + (q.cos || 0) * 2 + (q.same ? 2 : 0)) - (p.shared.length + (p.cos || 0) * 2 + (p.same ? 2 : 0)));
     for (const p of pairs) {
       const key = `${p.a.sourceId}|${p.b.sourceId}`;
       if (seen.has(key)) continue;
       const fa = [...focus].find((f) => p.a.claim.set.has(f) && p.b.claim.set.has(f));
-      const flips = fa ? polarityOf(p.a.claim, fa) * polarityOf(p.b.claim, fa) < 0 : false;
+      const nA = fa ? negatedHere(p.a.text, fa) : false;
+      const nB = fa ? negatedHere(p.b.text, fa) : false;
+      const mA = fa ? mastered(p.a.text, fa) : null;
+      const mB = fa ? mastered(p.b.text, fa) : null;
+      // Being free of a thing and mastering it point the same way.
+      const flips = fa ? nA !== nB && !mA && !mB : false;
       const evA = fa ? evaluation(p.a.claim, fa) : 0;
       const evB = fa ? evaluation(p.b.claim, fa) : 0;
-      if (fa && evA && evB && evA !== evB) {
+      if ((mA || nA) && (mB || nB)) {
+        findings.push({ type: "agree", evidence: [p.a.id, p.b.id], on: fa, overcome: fa, mA, mB, nA, nB, shared: p.shared.slice(0, 3), cos: p.cos, strength: 0.75 });
+        seen.add(key);
+        continue;
+      }
+      if (fa && evA && evB && evA !== evB && !mA && !mB) {
         findings.push({ type: "tension", evidence: [p.a.id, p.b.id], on: fa, why: "evaluation", aSign: evA, strength: 0.6 });
         seen.add(key);
         continue;
@@ -180,8 +251,8 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         seen.add(key);
         continue;
       }
-      if (p.shared.length >= 1 || (p.cos != null && p.cos >= 0.8)) {
-        findings.push({ type: "agree", evidence: [p.a.id, p.b.id], shared: p.shared.slice(0, 3), cos: p.cos, praise: evA > 0 && evB > 0 ? fa : null, blame: evA < 0 && evB < 0 ? fa : null, strength: Math.min(1, 0.4 + 0.2 * p.shared.length + (p.cos != null ? Math.max(0, p.cos - 0.7) : 0)) });
+      if (p.shared.length >= 1 || (p.cos != null && p.cos >= 0.8) || (evA && evA === evB)) {
+        findings.push({ type: "agree", evidence: [p.a.id, p.b.id], on: fa || null, shared: p.shared.slice(0, 3), cos: p.cos, praise: evA > 0 && evB > 0 ? fa : null, blame: evA < 0 && evB < 0 ? fa : null, strength: Math.min(1, 0.4 + 0.2 * p.shared.length + (p.cos != null ? Math.max(0, p.cos - 0.7) : 0)) });
         seen.add(key);
       }
     }
@@ -201,9 +272,13 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       if (findings.filter((f) => f.type === "contrast").length >= 2) break;
     }
     // Emphasis: what each source puts next to the subject that the others do not.
+    // Ranked: words the concept graph already ties to the subject, praise/blame words, then count.
+    const near = new Set([...focus].flatMap((f) => neighbours(f, { min: 2, k: 40 }).map(([n]) => n)));
+    const weight = (s) => (near.has(s) ? 2 : 0) + (POSITIVE.has(s) || NEGATIVE.has(s) ? 1 : 0);
     const words = withItems.map((g) => {
       const counts = new Map();
-      for (const e of g.items) for (const s of e.claim.set) if (meaningful(s, focus)) counts.set(s, (counts.get(s) || 0) + 1);
+      for (const e of g.items) for (const s of e.claim.set) if (meaningful(s, focus) && s.length >= 4 && docFreq(s) >= 5) counts.set(s, (counts.get(s) || 0) + 1);
+      for (const [k, v] of counts) counts.set(k, v + weight(k));
       return { g, counts };
     });
     const own = words.map(({ g, counts }) => {
@@ -212,7 +287,7 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const ev = g.items.filter((e) => list.some((s) => e.claim.set.has(s))).slice(0, 2).map((e) => e.id);
       return { sourceId: g.source.id, title: g.source.title, stems: list, evidence: ev, modality: g.items.map((e) => e.claim.modality) };
     });
-    if (own.every((o) => o.stems.length && o.evidence.length)) findings.push({ type: "emphasis", evidence: own.flatMap((o) => o.evidence), sides: own, strength: 0.45 });
+    if (intent.kind !== "how" && own.every((o) => o.stems.length && o.evidence.length)) findings.push({ type: "emphasis", evidence: own.flatMap((o) => o.evidence), sides: own, strength: 0.45 });
     // Causes agreeing across sources (both trace the same effect, or the same cause).
     const causes = findings.filter((f) => f.type === "cause");
     for (let i = 0; i < causes.length; i += 1) {
@@ -238,7 +313,7 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         if (!fa) continue;
         const evA = evaluation(a.claim, fa);
         const evB = evaluation(b.claim, fa);
-        const flips = polarityOf(a.claim, fa) * polarityOf(b.claim, fa) < 0;
+        const flips = negatedHere(a.text, fa) !== negatedHere(b.text, fa) && !mastered(a.text, fa) && !mastered(b.text, fa);
         const modal = (a.claim.modality === "prohibition" && b.claim.modality === "command") || (b.claim.modality === "prohibition" && a.claim.modality === "command");
         if ((evA && evB && evA !== evB) || flips || modal) {
           findings.push({ type: "self-tension", evidence: [a.id, b.id], on: fa, why: modal ? "modality" : flips ? "negation" : "evaluation", strength: 0.5 });
@@ -250,6 +325,9 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
   // Gaps: a requested source with nothing on this.
   for (const g of groups) if (!g.items.length) findings.push({ type: "gap", evidence: [], sourceId: g.source.id, title: g.source.title, strength: 0 });
 
+  // A definition read off the same sentence that already states the link says nothing new.
+  const stated = new Set(findings.filter((f) => f.type === "together" && f.how === "stated").map((f) => f.evidence[0]));
+  for (let i = findings.length - 1; i >= 0; i -= 1) if (findings[i].type === "define" && stated.has(findings[i].evidence[0])) findings.splice(i, 1);
   const order = { "cause-agree": 0, together: 1, agree: 2, tension: 3, "self-tension": 3, contrast: 4, method: 5, cause: 6, define: 7, domains: 8, bridge: 9, emphasis: 10, apart: 11, gap: 12 };
   findings.sort((x, y) => (order[x.type] ?? 20) - (order[y.type] ?? 20) || y.strength - x.strength);
   return { findings, bySource: bySource(all), wordOf: (s) => wordOf(s, all), phrase: (id, s) => phraseAround(all.find((e) => e.id === id)?.text, s) };

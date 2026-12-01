@@ -80,6 +80,8 @@ export function pairOf(clause, sources) {
   const m = /\bbetween\s+(?:the\s+)?([a-z][a-z' -]{1,40}?)\s+and\s+(?:the\s+)?([a-z][a-z' -]{1,40}?)(?:\s+(?:in|across|according|within|for|on)\b|[?.!,]|$)/i.exec(t)
     || /\b(?:how|in what way)\s+(?:is|are|does|do)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)\s+(?:related|connected|linked|tied)\s+(?:to|with)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)(?:\s+(?:in|across|according|within|for)\b|[?.!,]|$)/i.exec(t)
     || /\b(?:how|in what way)\s+(?:does|do)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)\s+(?:relate|connect|link)\s+(?:to|with)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)(?:\s+(?:in|across|according|within|for)\b|[?.!,]|$)/i.exec(t)
+    || /\b(?:relates?|connects?|links?)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)\s+(?:and|to|with)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)(?:\s+(?:in|across|according|within|for)\b|[?.!,]|$)/i.exec(t)
+    || /\b(?:are|is)\s+(?:the\s+)?([a-z][a-z'-]{2,30})\s+and\s+(?:the\s+)?([a-z][a-z'-]{2,30})\s+(?:related|connected|linked)\b/i.exec(t)
     || /\b(?:relationship|relation|connection|link)\s+of\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)\s+(?:to|with|and)\s+(?:the\s+)?([a-z][a-z' -]{1,30}?)(?:\s+(?:in|across|according|within|for)\b|[?.!,]|$)/i.exec(t);
   if (!m) return null;
   const a = focusOf(m[1], []);
@@ -123,7 +125,12 @@ export function planReasoning(text, { entries = [] } = {}) {
     if (intents.length && (!focus.length || /\b(?:it|them|this|that|they|these|those|each|either)\b/i.test(clause))) {
       focus = [...new Set([...intents[intents.length - 1].focus, ...focus])];
     }
-    intents.push({ kind, text: clause, focus, pair, sources: (own.length ? own : sources).map((s) => s.id) });
+    let ids = (own.length ? own : sources).map((s) => s.id);
+    // "how does that relate to what Wells writes": "that" is the previous part's source.
+    if (intents.length && own.length && /\b(?:that|this|it|those|them)\b/i.test(clause) && /^(?:relate|compare|agree|conflict)$/.test(kind)) {
+      ids = [...new Set([...intents[intents.length - 1].sources, ...ids])];
+    }
+    intents.push({ kind, text: clause, focus, pair, sources: ids });
   }
   // A clause that only names its sources ("Compare the Gita and the Tao") takes the subject of the next one.
   for (let i = 0; i < intents.length; i += 1) {

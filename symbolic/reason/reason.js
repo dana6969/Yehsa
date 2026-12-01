@@ -15,7 +15,31 @@ import { planReasoning } from "./plan.js";
 import { candidatesFor, gatherCandidates, resolveTargets, selectEvidence } from "./evidence.js";
 import { alignIntent } from "./align.js";
 import { synthesize } from "./synthesize.js";
-import { contentStems } from "./claims.js";
+import { contentStems, phraseBetween } from "./claims.js";
+import { docFreq } from "./graph.js";
+
+const LINK_LIGHT = new Set("shall unto upon also thou thee thy hath doth said saith come came made make many great like every even things thing which there their them they this that with from have been were what when will would into more most such only other some than then very".split(" "));
+
+/** A third word that one passage about A and another about B both use: the link in what was read. */
+function linkThrough(aItems, bItems, a, b) {
+  let best = null;
+  for (const x of aItems) {
+    for (const y of bItems) {
+      if (x.id === y.id) continue;
+      for (const z of x.claim.set) {
+        if (z === a || z === b || z.length < 4 || LINK_LIGHT.has(z) || !y.claim.set.has(z)) continue;
+        const df = docFreq(z);
+        if (!df || df > 1500) continue;
+        const pa = phraseBetween(x.text, a, z, 10);
+        const pb = phraseBetween(y.text, z, b, 10);
+        if (!pa || !pb) continue;
+        const score = (x.score || 0) + (y.score || 0) - Math.log10(df + 1) * 0.15;
+        if (!best || score > best.score) best = { z, x, y, pa, pb, score };
+      }
+    }
+  }
+  return best;
+}
 
 export const REASON_VERSION = "nr1";
 
@@ -57,10 +81,28 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
   const slots = selectEvidence(gathered, { queryVector, passageVector, plan });
   const intents = plan.intents.map((intent, ii) => {
     const mine = slots.filter((s) => s.intent === ii);
-    const groups = mine.map((s) => ({ source: s.target.source, items: s.evidence }));
+    const groups = mine.filter((s) => !s.side || s.side === "both").map((s) => ({ source: s.target.source, items: s.evidence }));
+    const sideA = mine.filter((s) => s.side === "a").flatMap((s) => s.evidence);
+    const sideB = mine.filter((s) => s.side === "b").flatMap((s) => s.evidence);
     const al = alignIntent(intent, groups, { vectorOf });
-    // Bridge: only when no passage named both ideas.
+    // Two ideas no passage names together: look for a third word linking them in what was read, and
+    // otherwise show each idea on its own and say the link is not shown.
     if (intent.pair && !al.findings.some((f) => f.type === "together")) {
+      const a = intent.pair[0][intent.pair[0].length - 1];
+      const b = intent.pair[1][intent.pair[1].length - 1];
+      const link = linkThrough(sideA, sideB, a, b);
+      if (link) {
+        groups.push({ source: { id: `link:${link.z}`, title: "link" }, items: [link.x, link.y], bridge: true });
+        al.findings.unshift({ type: "link", evidence: [link.x.id, link.y.id], aPhrase: link.pa, bPhrase: link.pb, aWord: surface(a, [link.x], plan.question) || a, bWord: surface(b, [link.y], plan.question) || b, zWord: surface(link.z, [link.x], "") || link.z, strength: 0.55 });
+        al.findings = al.findings.filter((f) => f.type !== "apart");
+      } else if (sideA[0] && sideB.find((y) => y.id !== sideA[0].id)) {
+        const y = sideB.find((e) => e.id !== sideA[0].id);
+        groups.push({ source: { id: "separate", title: "separate" }, items: [sideA[0], y], bridge: true });
+        al.findings.push({ type: "separate", evidence: [sideA[0].id, y.id], aWord: surface(a, [sideA[0]], plan.question) || a, bWord: surface(b, [y], plan.question) || b, strength: 0.2 });
+      }
+    }
+    // Bridge: only when no passage named both ideas.
+    if (intent.pair && !al.findings.some((f) => f.type === "together" || f.type === "link")) {
       const a = intent.pair[0][intent.pair[0].length - 1];
       const b = intent.pair[1][intent.pair[1].length - 1];
       const bs = (gathered.bridgeSlots || []).filter((s) => s.intent === ii);
@@ -78,7 +120,7 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
           zWord: surface(z, items, "") || z,
           strength: 0.55
         });
-        al.findings = al.findings.filter((f) => f.type !== "apart");
+        al.findings = al.findings.filter((f) => f.type !== "apart" && f.type !== "separate");
         break;
       }
     }

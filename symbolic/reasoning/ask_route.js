@@ -20,6 +20,21 @@ import { relationQuestion } from "./relation.js";
 import { compareQuestion } from "./compare_sources.js";
 import { planReasoning } from "../reason/plan.js";
 
+/** Names a downloaded document can be asked by: its title, without a leading article, and a one-word
+ *  name in brackets ("A Short History of the World (Wells)" -> "Wells"). */
+export function docAliases(title) {
+  const t = String(title || "").replace(/\s+/g, " ").trim();
+  if (!t) return [];
+  const out = new Set([t]);
+  const bare = t.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  if (bare.length >= 6) out.add(bare);
+  const noArticle = bare.replace(/^(?:a|an|the)\s+/i, "");
+  if (noArticle.length >= 6) out.add(noArticle);
+  const paren = /\(([A-Z][a-z]{3,})\)\s*$/.exec(t);
+  if (paren) out.add(paren[1]);
+  return [...out];
+}
+
 export function routeAsk(text, { entries = [], recentFound = null, docs = [] } = {}) {
   // R10: "what's my second amendment", "article 1 section 8 of the constitution", "the preamble":
   // the exact part of the Constitution (a downloaded copy first, else the one bundled on the phone).
@@ -27,7 +42,10 @@ export function routeAsk(text, { entries = [], recentFound = null, docs = [] } =
   if (section?.constitution && sectionLookup(text, section)) return { kind: "section", section };
   // Two or more named sources ("compare the Tao Te Ching and the Gita on X") before a
   // single-book request, so "what do A and B say about X" is not treated as one title to download.
-  const withDocs = [...entries, ...docs.map((d) => ({ id: d.docId ? `doc:${d.docId}` : `doc:${d.id}`, docId: d.docId || d.id, title: d.title, aliases: [], kind: "document" }))];
+  const isDoc = (e) => e?.kind === "document" || /^doc:/.test(String(e?.id || ""));
+  const listed = entries.map((e) => (isDoc(e) ? { ...e, aliases: [...new Set([...(e.aliases || []), ...docAliases(e.title)])] } : e));
+  const listedIds = new Set(listed.map((e) => e.id));
+  const withDocs = [...listed, ...docs.map((d) => ({ id: d.docId ? `doc:${d.docId}` : `doc:${d.id}`, docId: d.docId || d.id, title: d.title, aliases: docAliases(d.title), kind: "document" })).filter((e) => !listedIds.has(e.id))];
   const plan = planReasoning(text, { entries: withDocs });
   if (plan && plan.sources.length >= 2) return { kind: "reason", plan };
   const compare = compareQuestion(text, { entries: withDocs });

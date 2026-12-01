@@ -5,7 +5,7 @@
 // Every analysis sentence is a fixed template whose open slots take only words from the cited quotes,
 // the question, or source names. checkGrounding() re-reads each sentence against exactly those words
 // and drops any sentence that has a word from anywhere else. Pure.
-import { contentStems, phraseAround } from "./claims.js";
+import { contentStems, phraseAround, phraseBetween } from "./claims.js";
 import { quoted } from "../reasoning/quote_clean.js";
 
 export const LIMITS = Object.freeze({ quotes: 7, findings: 6, phraseWords: 9 });
@@ -21,7 +21,8 @@ const TEMPLATE_VOCAB = new Set(("you asked from the sources quoted as written ye
   + "rests rest which shows language authors meant thing fuller change quotation quote is only so i won't compare what have phone this asked "
   + "lists synonyms place has an for intent part parts question questions also does do say words word use uses using whose where second first third fourth "
   + "and/or or but at most two three four five six seven fewer those that's it's isn't don't can't did didn't loosely topic their own all requested sources"
-  + " library whole across domains domain field manual notes philosophy scripture history law reference document").split(/\s+/));
+  + " library whole across domains domain field manual notes philosophy scripture history law reference document"
+  + " be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
 
 function words(text) {
   return String(text || "").toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9'/]+/).filter(Boolean).map((w) => w.replace(/^'+|'+$/g, ""));
@@ -67,11 +68,24 @@ function sentenceFor(f, ctx) {
   switch (f.type) {
     case "agree": {
       const [a, b] = f.evidence;
+      if (f.overcome) {
+        const piece = (id, verb, neg) => {
+          const text = ctx.byId(id)?.text;
+          if (verb) return phraseBetween(text, contentStems(verb)[0] || verb.toLowerCase(), f.overcome, 6) || `${verb} ${w(f.overcome)}`;
+          for (const nw of ["without", "free", "no", "not", "never", "void"]) { const got = phraseBetween(text, nw, f.overcome, 6); if (got) return got; }
+          return ph(id, f.overcome);
+        };
+        const pa = piece(a, f.mA, f.nA);
+        const pb = piece(b, f.mB, f.nB);
+        if (!f.mA && !f.mB) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} speak of being without ${w(f.overcome)} ("${pa}"; "${pb}").`;
+        return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} treat ${w(f.overcome)} as something to get the better of ("${pa}"; "${pb}").`;
+      }
       if (f.praise) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} speak of ${w(f.praise)} with approval ("${ph(a, f.praise)}"; "${ph(b, f.praise)}").`;
       if (f.blame) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} speak of ${w(f.blame)} with disapproval ("${ph(a, f.blame)}"; "${ph(b, f.blame)}").`;
       if (f.shared.length) {
         const plain = f.shared.filter((s) => !s.includes("~"));
-        if (plain.length) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} connect ${F} with ${list(plain.slice(0, 2).map(w))}.`;
+        if (plain.length && f.on) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} connect ${w(f.on)} with ${list(plain.slice(0, 2).map(w))}.`;
+        if (plain.length) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} speak of ${list(plain.slice(0, 2).map(w))}.`;
         const [x, y] = f.shared[0].split("~");
         return `${t(a)} ${n(a)} speaks of ${w(x)} and ${t(b)} ${n(b)} of ${w(y)}, words the dictionary lists as synonyms.`;
       }
@@ -123,7 +137,8 @@ function sentenceFor(f, ctx) {
       if (f.how === "b-causes-a") return `${t(a)} ${n(a)} links them as cause and effect: ${B} leads to ${A}.`;
       if (f.how === "opposites") return `${t(a)} ${n(a)} sets ${A} against ${B}, and the dictionary treats them as opposites.`;
       if (f.how === "one-without-other") return `${t(a)} ${n(a)} names ${A} and ${B} together, with one negated ("${clip(ctx.byId(a)?.text, 12)}").`;
-      return `${t(a)} ${n(a)} names ${A} and ${B} together ("${ph(a, f.b) || clip(ctx.byId(a)?.text, 12)}").`;
+      if (f.how === "stated") return `${t(a)} ${n(a)} states the link outright: "${f.phrase}".`;
+      return `${t(a)} ${n(a)} names ${A} and ${B} together ("${f.phrase || ph(a, f.b) || clip(ctx.byId(a)?.text, 12)}").`;
     }
     case "domains": {
       const parts = f.evidence.map((id) => `${ctx.byId(id)?.domain} (${t(id)} ${n(id)})`);
@@ -132,6 +147,14 @@ function sentenceFor(f, ctx) {
     case "bridge": {
       const [a, b] = f.evidence;
       return `I found no passage that names ${f.aWord} and ${f.bWord} together. They meet through ${f.zWord}: ${t(a)} ${n(a)} links ${f.aWord} with ${f.zWord}, and ${t(b)} ${n(b)} links ${f.zWord} with ${f.bWord}.`;
+    }
+    case "link": {
+      const [a, b] = f.evidence;
+      return `I found no passage that names ${f.aWord} and ${f.bWord} together. They meet through ${f.zWord}: ${t(a)} ${n(a)} has "${f.aPhrase}", and ${t(b)} ${n(b)} has "${f.bPhrase}".`;
+    }
+    case "separate": {
+      const [a, b] = f.evidence;
+      return `${t(a)} ${n(a)} speaks of ${f.aWord} and ${t(b)} ${n(b)} of ${f.bWord}, but no passage I read names them together, so any link between them is not shown here.`;
     }
     case "no-self-tension": {
       return `In the passages of ${shortTitle(f.title)} I read on ${F} ${f.evidence.map(n).join("")}, I found no two that contradict each other. That is not proof that none exist elsewhere in the book.`;
@@ -174,7 +197,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
     }
   }
   // Every requested source is shown at least once, even with nothing to compare.
-  for (const it of intents) for (const g of it.groups) if (g.items[0] && quotes.length < LIMITS.quotes && !numbers.has(g.items[0].id)) number(g.items[0].id);
+  for (const it of intents) for (const g of it.groups) if (!g.bridge && g.items[0] && quotes.length < LIMITS.quotes && !numbers.has(g.items[0].id)) number(g.items[0].id);
 
   const analysis = [];
   let dropped = 0;
@@ -197,15 +220,27 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
     const bad = ungrounded(sentence, allowed);
     if (bad.length) {
       dropped += 1;
+      if (typeof process !== "undefined" && process.env?.REASON_DEBUG) console.error("dropped:", sentence, bad);
       continue;
     }
-    analysis.push({ intent: ii, type: f.type, text: sentence, evidence: f.evidence.map((id) => numbers.get(id)), strength: f.strength });
+    // The same point from two passages ("Bible [1] states..." and "Bible [2] states..."): one sentence.
+    const key = sentence.replace(/\[\d+\]/g, "[]");
+    // Already said for an earlier part of the question: say it once.
+    if (analysis.some((x) => x.key === key && x.intent !== ii)) continue;
+    const twin = analysis.find((x) => x.intent === ii && x.key === key && x.evidence.length === 1 && f.evidence.length === 1);
+    if (twin) {
+      const nb = numbers.get(f.evidence[0]);
+      twin.text = twin.text.replace(`[${twin.evidence[0]}]`, `[${twin.evidence[0]}][${nb}]`);
+      twin.evidence.push(nb);
+      continue;
+    }
+    analysis.push({ intent: ii, type: f.type, text: sentence, evidence: f.evidence.map((id) => numbers.get(id)), strength: f.strength, key });
   }
   // Conflict asked of one source and nothing found pulling apart: say so, with what was read.
   for (const [ii, it] of intents.entries()) {
     if (it.intent.kind !== "conflict" && it.intent.kind !== "agree") continue;
     if (analysis.some((a) => a.intent === ii && /tension/.test(a.type))) continue;
-    const g = it.groups.filter((x) => x.items.length);
+    const g = it.groups.filter((x) => x.items.length && !x.bridge);
     if (g.length !== 1) continue;
     const ids = g[0].items.slice(0, 3).map((e) => e.id).filter((id) => numbers.has(id) || quotes.length < LIMITS.quotes);
     ids.forEach(number);
@@ -228,9 +263,9 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   }
   for (const [ii, it] of intents.entries()) {
     for (const g of it.groups) {
-      if (!g.items.length) notes.push(`I found nothing on ${it.focusWord} in ${shortTitle(g.source.title)}${intents.length > 1 ? ` for part ${ii + 1}` : ""}, so I don't compare it there.`);
+      if (!g.items.length && !g.bridge && !(it.intent.pair && it.groups.filter((x) => !x.bridge).length === 1)) notes.push(`I found nothing on ${it.focusWord} in ${shortTitle(g.source.title)}${intents.length > 1 ? ` for part ${ii + 1}` : ""}, so I don't compare it there.`);
     }
-    if (it.intent.pair && !it.findings.some((f) => f.type === "together" || f.type === "bridge")) {
+    if (it.intent.pair && !it.findings.some((f) => f.type === "together" || f.type === "bridge" || f.type === "link")) {
       const [A, B] = it.intent.pair;
       notes.push(`No passage I read connects ${it.wordOf(A[A.length - 1]) || A[A.length - 1]} and ${it.wordOf(B[B.length - 1]) || B[B.length - 1]}, so I can't say how they relate from these books.`);
     }
@@ -244,7 +279,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   else if (strong >= 1 && !anyMissing && !weakQuotes) level = "High";
   else if (!analysis.length) level = "Low";
   if (!analysis.length && quotes.length) notes.push("The quotes are on the subject, but I found nothing in them to compare or connect.");
-  if (analysis.some((a) => a.type === "agree")) notes.push("Shared wording shows similar language, not that the authors meant the same thing.");
+  if (analysis.some((a) => a.type === "agree" && !/get the better of|being without/.test(a.text))) notes.push("Shared wording shows similar language, not that the authors meant the same thing.");
   if (weakQuotes) notes.push(`${weakQuotes === 1 ? "One quote is" : `${weakQuotes} quotes are`} only loosely on the topic.`);
   if (requested && foundSources.size && foundSources.size === requested && !anyMissing) notes.unshift("Every source you named was quoted.");
   const confidence = { level, notes, requested, found: foundSources.size };
@@ -262,5 +297,6 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   ].filter(Boolean);
   const text = sections.map((s) => (s.title ? `${s.title}:\n${s.text}` : s.text)).join("\n\n");
   const display = sections.filter((s) => !/^From the sources/.test(s.title || "")).map((s) => (s.title ? `${s.title}:\n${s.text}` : s.text)).join("\n\n");
+  for (const a of analysis) delete a.key;
   return { text, display, sections, quotes, analysis, confidence, dropped };
 }
