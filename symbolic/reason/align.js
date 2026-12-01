@@ -83,7 +83,11 @@ export function negatedHere(text, s) {
     let budget = 1;
     let listed = false;
     for (let j = i - 1; j >= 0 && budget > 0; j -= 1) {
-      if (NEGATOR.test(toks[j])) return true;
+      if (NEGATOR.test(toks[j])) {
+        // "cannot ... be without knowledge": two negations cancel.
+        for (let k = j - 1; k >= Math.max(0, j - 4); k -= 1) if (NEGATOR.test(toks[k])) return false;
+        return true;
+      }
       if (LIST.test(toks[j])) { listed = true; continue; }
       if (SKIP.test(toks[j])) continue;
       if (listed) { listed = false; continue; }
@@ -234,9 +238,10 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const mA = fa ? mastered(p.a.text, fa) : null;
       const mB = fa ? mastered(p.b.text, fa) : null;
       // Being free of a thing and mastering it point the same way.
-      const flips = fa ? nA !== nB && !mA && !mB && !(nA ? evB < 0 : evA < 0) : false;
       const evA = fa ? evaluation(p.a.claim, fa) : 0;
       const evB = fa ? evaluation(p.b.claim, fa) : 0;
+      const asked = p.a.claim.modality === "question" || p.b.claim.modality === "question";
+      const flips = fa && !asked ? nA !== nB && !mA && !mB && !(nA ? evB < 0 : evA < 0) : false;
       const againstA = Boolean(mA || nA || evA < 0);
       const againstB = Boolean(mB || nB || evB < 0);
       if (fa && (mA || nA || mB || nB) && againstA && againstB) {
@@ -316,7 +321,8 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         if (!fa) continue;
         const evA = evaluation(a.claim, fa);
         const evB = evaluation(b.claim, fa);
-        const flips = negatedHere(a.text, fa) !== negatedHere(b.text, fa) && !mastered(a.text, fa) && !mastered(b.text, fa);
+        const asked = a.claim.modality === "question" || b.claim.modality === "question";
+        const flips = !asked && negatedHere(a.text, fa) !== negatedHere(b.text, fa) && !mastered(a.text, fa) && !mastered(b.text, fa);
         const modal = (a.claim.modality === "prohibition" && b.claim.modality === "command") || (b.claim.modality === "prohibition" && a.claim.modality === "command");
         if ((evA && evB && evA !== evB) || flips || modal) {
           findings.push({ type: "self-tension", evidence: [a.id, b.id], on: fa, why: modal ? "modality" : flips ? "negation" : "evaluation", strength: 0.5 });
