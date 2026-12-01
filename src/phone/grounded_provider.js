@@ -18,6 +18,10 @@ export const GROUNDED_BUDGET_MS = 1500;
 let libraryJob = null;
 let librarySeen = "";
 
+// One turn of the JS thread between books, so loading and word-indexing the library is a few short
+// steps instead of one long freeze (R16.1).
+const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 function docsKey() {
   return savedDocs().map((d) => `${d.id}:${d.sections || ""}`).join("|");
 }
@@ -32,16 +36,24 @@ export function warmLibrary() {
     for (const id of WORD_LIBRARY) {
       // eslint-disable-next-line no-await-in-loop
       const book = await loadBook(id).catch(() => null);
+      // eslint-disable-next-line no-await-in-loop
+      await nextTurn();
       const s = sourceFromBook(book);
       if (s) {
+        // eslint-disable-next-line no-await-in-loop
+        await nextTurn();
         indexOf(s);
         out.push(s);
       }
     }
     for (const meta of savedDocs()) {
       // eslint-disable-next-line no-await-in-loop
+      await nextTurn();
+      // eslint-disable-next-line no-await-in-loop
       const s = await docSource(meta).catch(() => null);
       if (s && !s.empty) {
+        // eslint-disable-next-line no-await-in-loop
+        await nextTurn();
         indexOf(s);
         out.push(s);
       }
@@ -60,22 +72,30 @@ function timeout(ms) {
  * is one that must stay alone (safety, medical, numbers), or the budget runs out.
  * Returns { passages, lead, ms } where passages are composeGrounded quotes.
  */
-export async function libraryPassages(question, core, { budgetMs = GROUNDED_BUDGET_MS, now = () => Date.now() } = {}) {
+export async function libraryPassages(question, core, { budgetMs = GROUNDED_BUDGET_MS, now = () => Date.now(), isStale = () => false, afterRender = null } = {}) {
   // Settings > Intelligence & Learning > "Also in your library" (on by default). Off: add nothing.
   await loadLibraryPassagesSetting();
   if (!libraryPassagesOn()) return null;
+  // The core answer paints first; a newer question cancels this one before any heavy step.
+  if (typeof afterRender === "function") await afterRender();
+  if (isStale()) return null;
   const started = now();
   const job = (async () => {
     const sources = await warmLibrary();
+    if (isStale()) return null;
+    await nextTurn();
+    if (isStale()) return null;
     const queryVector = getVector(`q:${question}`);
     const scripture = core?.kind === "spiritual" ? await loadedScripture() : null;
     const step = groundedCandidates(question, core, { sources, scripture, queryVector });
     if (!step.gate.ok || !step.candidates.length) return null;
+    if (isStale()) return null;
     const need = step.candidates.filter((c) => c.via === "word index" && !hasVector(`p:${c.text}`)).map((c) => c.text);
     if (need.length && queryVector) {
       const got = await embedNotes(need).catch(() => null);
       if (got?.vectors) need.forEach((t, i) => putVector(`p:${t}`, got.vectors[i]));
     }
+    if (isStale()) return null;
     const composed = composeGrounded(question, core, { candidates: step.candidates, queryVector, passageVector: (t) => getVector(`p:${t}`) });
     return composed.added ? { passages: composed.quotes, lead: Boolean(composed.lead), composed } : null;
   })().catch(() => null);
