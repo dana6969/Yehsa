@@ -41,7 +41,7 @@ const FROM_COMES = /^\s*(?:and\s+)?from\s+([^,;]{2,60}?)\s+(?:comes?|come|spring
 const IF = /^\s*(?:and\s+|but\s+)?(?:if|when|whenever|unless|once|as long as|whoever|whosoever|he who|he that|they who|they that|those who|one who|a man who|the man who)\b/i;
 
 // "X is Y", "X means Y", "X is called Y", "by X is meant Y".
-const DEFINE = /^\s*(?:the\s+)?([a-z][a-z' -]{1,40}?)\s+(?:is|are|means|signifies|is called|are called|is named|is defined as|consists? (?:of|in))\s+((?:the|a|an)\s+)?(.{4,160})$/i;
+const DEFINE = /^\s*(?:the\s+)?([a-z][a-z'-]+(?:\s+[a-z][a-z'-]+){0,2}?)\s+(?:is|are|means|signifies|is called|are called|is named|is defined as|consists? (?:of|in))\s+((?:the|a|an)\s+)?(.{4,160})$/i;
 
 function tokens(text) {
   return String(text || "").toLowerCase().replace(/n't\b/g, " not").split(/[^a-z']+/).filter(Boolean);

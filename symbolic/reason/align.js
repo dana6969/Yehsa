@@ -293,7 +293,7 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const others = new Set(words.filter((w) => w.g !== g).flatMap((w) => [...w.counts.keys()]));
       const list = [...counts.entries()].filter(([s]) => !others.has(s)).sort((x, y) => y[1] - x[1] || docFreq(x[0]) - docFreq(y[0])).slice(0, 2).map(([s]) => s);
       const ev = g.items.filter((e) => list.some((s) => e.claim.set.has(s))).slice(0, 2).map((e) => e.id);
-      return { sourceId: g.source.id, title: g.source.title, stems: list, evidence: ev, modality: g.items.map((e) => e.claim.modality) };
+      return { sourceId: g.source.id, title: g.source.title, stems: list, evidence: ev, modality: g.items.map((e) => e.claim.modality), hasFocus: g.items.some((e) => ev.includes(e.id) && [...focus].some((f) => e.claim.set.has(f))) };
     });
     if (intent.kind !== "how" && own.every((o) => o.stems.length && o.evidence.length)) findings.push({ type: "emphasis", evidence: own.flatMap((o) => o.evidence), sides: own, strength: 0.45 });
     // Causes agreeing across sources (both trace the same effect, or the same cause).

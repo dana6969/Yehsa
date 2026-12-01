@@ -110,7 +110,9 @@ function sentenceFor(f, ctx) {
       return `${t(a)} ${n(a)} speaks of ${ctx.wordIn(a, f.x)}, ${t(b)} ${n(b)} of ${ctx.wordIn(b, f.y)}: the dictionary treats these as opposites.`;
     }
     case "emphasis": {
-      const parts = f.sides.map((s) => `${shortTitle(s.title)} ties ${F} to ${list(s.stems.map(w))} ${s.evidence.map(n).join("")}`);
+      const parts = f.sides.map((s) => (s.hasFocus === false
+        ? `${shortTitle(s.title)} speaks of ${list(s.stems.map(w))} ${s.evidence.map(n).join("")}`
+        : `${shortTitle(s.title)} ties ${F} to ${list(s.stems.map(w))} ${s.evidence.map(n).join("")}`));
       return `They differ in emphasis: ${list(parts)}.`;
     }
     case "cause": {
