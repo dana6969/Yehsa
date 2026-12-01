@@ -101,7 +101,7 @@ function toB64(int8) {
   return typeof btoa === "function" ? btoa(raw) : Buffer.from(u8).toString("base64");
 }
 
-function fromB64(text) {
+export function fromB64(text) {
   const raw = typeof atob === "function" ? atob(text) : Buffer.from(text, "base64").toString("latin1");
   const out = new Int8Array(raw.length);
   for (let i = 0; i < raw.length; i += 1) out[i] = (raw.charCodeAt(i) << 24) >> 24;

@@ -21,3 +21,19 @@ export async function readImportedRaw() {
 export async function writeImportedRaw(text) {
   await AsyncStorage.setItem(KEY, text);
 }
+
+const MEANING_KEY = "yehsa.imported.meaning.v1";
+
+export async function readImportedMeaningFile() {
+  try {
+    const raw = await AsyncStorage.getItem(MEANING_KEY);
+    if (raw == null || raw === "") return { status: "empty", raw: null };
+    return { status: "ok", raw };
+  } catch {
+    return { status: "error", raw: null, reason: "The imported meaning-index file could not be read. It was left untouched." };
+  }
+}
+
+export async function writeImportedMeaningRaw(text) {
+  await AsyncStorage.setItem(MEANING_KEY, text);
+}

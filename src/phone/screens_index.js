@@ -27,7 +27,7 @@ bootImportedBooks();
 
 export { default as CameraIdScreen } from "./CameraIdScreen.js";
 
-export { importedIndexStatus, onIndexProgress, importedUnreadableReason } from "./imported_books.js";
+export { importedIndexStatus, onIndexProgress, importedUnreadableReason, prioritizeImported } from "./imported_books.js";
 export {
   documentIndexStatus, formatDocumentIndexStatus, importedBooksIndexStatus,
   formatImportedBooksIndexStatus, MAX_VECTOR_SECTIONS

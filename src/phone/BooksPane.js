@@ -123,7 +123,7 @@ export default function BooksPane({ onClose, onBack, backLabel, title, lead, chi
       {children ? <Quiet>Import EPUB or TXT books to ask about offline. They are marked as yours and rank below Yehsa's checked notes.</Quiet> : null}
       <Action label={busy ? "Working…" : "Import a book (EPUB or TXT)"} disabled={busy} onPress={importBook} />
       <Quiet live>{note}</Quiet>
-      {progress.running ? <Quiet live>{formatImportedBooksIndexStatus(importedIndexStatus())}</Quiet> : null}
+      {(progress.running || importedIndexStatus().meaning.state === "building") ? <Quiet live>{formatImportedBooksIndexStatus(importedIndexStatus())}</Quiet> : null}
       {books.length ? <Text style={styles.sub}>Imported</Text> : <Quiet>No books imported yet.</Quiet>}
       {books.map((book) => (
         <View key={book.id} style={styles.book}>

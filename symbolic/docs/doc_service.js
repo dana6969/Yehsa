@@ -19,6 +19,9 @@ import {
 import { documentText } from "./doc_text.js";
 import { documentSectionAnswer } from "./section_answer.js";
 import { MAX_VECTOR_SECTIONS, documentIndexStatus } from "./index_status.js";
+import {
+  START_BATCH, nextBatchSize, packByLength, preferIds, sectionContentHash, yieldToUi
+} from "./index_job.js";
 
 export { MAX_VECTOR_SECTIONS };
 
@@ -39,6 +42,7 @@ export function createDocService(io) {
   const indexing = new Map(); // id -> { done, total, phase }
   const meaningEpoch = new Map(); // id -> number; bump to cancel an in-flight meaning job
   const meaningRunning = new Map(); // id -> promise
+  const preferred = new Map(); // id -> Set of section ids to embed first
   const listeners = new Set();
   let key = null;
 
@@ -133,22 +137,72 @@ export function createDocService(io) {
     await writeSealed(`doc-${id}.v1`, value);
   }
 
+  function hashesOf(work) {
+    return work.hashes && typeof work.hashes === "object" ? { ...work.hashes } : {};
+  }
+
+  function hashIndexOf(work, sections) {
+    const map = new Map();
+    const hashes = hashesOf(work);
+    for (const section of sections) {
+      const hash = hashes[section.id] || sectionContentHash(section);
+      if (work.vectors?.[section.id] && !map.has(hash)) map.set(hash, work.vectors[section.id]);
+    }
+    // Rows whose section id changed but whose text did not still live under hashes.
+    for (const [id, hash] of Object.entries(hashes)) {
+      if (work.vectors?.[id] && hash && !map.has(hash)) map.set(hash, work.vectors[id]);
+    }
+    return map;
+  }
+
+  function adoptKnownVectors(work, sections) {
+    const hashes = hashesOf(work);
+    const known = hashIndexOf(work, sections);
+    let reused = 0;
+    const vectors = { ...(work.vectors && typeof work.vectors === "object" ? work.vectors : {}) };
+    for (const section of sections) {
+      const hash = sectionContentHash(section);
+      const storedHash = hashes[section.id];
+      if (vectors[section.id] && storedHash === hash) {
+        known.set(hash, vectors[section.id]);
+        continue;
+      }
+      if (vectors[section.id] && !storedHash) {
+        // Legacy vector with no hash: trust it once and record the hash.
+        hashes[section.id] = hash;
+        known.set(hash, vectors[section.id]);
+        reused += 1;
+        continue;
+      }
+      if (known.has(hash)) {
+        vectors[section.id] = known.get(hash);
+        hashes[section.id] = hash;
+        reused += 1;
+        continue;
+      }
+      delete vectors[section.id];
+    }
+    return { ...work, vectors, hashes, reused };
+  }
+
   async function runIndexVectors(id, epoch) {
     if (typeof io.embed !== "function") return false;
     const meta = catalog.docs.find((d) => d.id === id);
     const b = await body(id);
     if (!meta || !b?.sections?.length) return false;
     if (!liveMeaning(id, epoch)) return false;
-    const sections = b.sections.slice(0, MAX_VECTOR_SECTIONS);
-    let work = {
+    const sections = b.sections; // no cap: every section is meaning-indexed
+    let work = adoptKnownVectors({
       ...b,
-      vectors: b.vectors && typeof b.vectors === "object" ? { ...b.vectors } : {}
-    };
+      vectors: b.vectors && typeof b.vectors === "object" ? { ...b.vectors } : {},
+      hashes: hashesOf(b)
+    }, sections);
     const doneCount = () => sections.filter((s) => work.vectors[s.id]).length;
-    const step = 16;
     indexing.set(id, { phase: "meaning", done: doneCount(), total: sections.length });
     emit();
-    if (doneCount() === sections.length && work.model) {
+    if (doneCount() === sections.length && (work.model || meta.indexedModel)) {
+      work = { ...work, model: work.model || meta.indexedModel };
+      await saveBody(id, work);
       indexing.delete(id);
       emit();
       if (liveMeaning(id, epoch) && meta.indexedModel !== work.model) {
@@ -156,22 +210,25 @@ export function createDocService(io) {
       }
       return true;
     }
-    for (let i = 0; i < sections.length; i += step) {
+
+    let batchSize = START_BATCH;
+    while (doneCount() < sections.length) {
       if (!liveMeaning(id, epoch)) {
         indexing.delete(id);
         emit();
         return false;
       }
-      const slice = sections.slice(i, i + step);
-      const need = slice.filter((s) => !work.vectors[s.id]);
-      if (!need.length) {
-        indexing.set(id, { phase: "meaning", done: Math.min(i + step, sections.length), total: sections.length });
-        emit();
-        continue;
-      }
+      const missing = sections.filter((s) => !work.vectors[s.id]);
+      if (!missing.length) break;
+      const preferredIds = preferred.get(id);
+      const ordered = preferIds(missing, (s) => s.id, preferredIds);
+      const packed = packByLength(ordered, (s) => sectionDocument(catalog.docs.find((d) => d.id === id) || meta, s), batchSize);
+      const need = packed[0] || ordered.slice(0, batchSize);
       const row = catalog.docs.find((d) => d.id === id) || meta;
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
       // eslint-disable-next-line no-await-in-loop
       const got = await io.embed(need.map((s) => sectionDocument(row, s)));
+      const took = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
       if (!liveMeaning(id, epoch)) {
         indexing.delete(id);
         emit();
@@ -184,15 +241,32 @@ export function createDocService(io) {
       }
       if (work.model && got.model && work.model !== got.model) {
         // Different on-device model than the stored partial: start the meaning index over.
-        work = { ...work, vectors: {} };
+        work = { ...work, vectors: {}, hashes: {}, model: got.model };
       }
       work = mergeSectionVectors(work, need.map((s) => s.id), got.vectors, got.model);
+      const hashes = hashesOf(work);
+      const known = hashIndexOf(work, sections);
+      for (const section of need) {
+        const hash = sectionContentHash(section);
+        hashes[section.id] = hash;
+        if (work.vectors[section.id]) known.set(hash, work.vectors[section.id]);
+      }
+      // Same text under a new section id picks up the just-written vector.
+      for (const section of sections) {
+        const hash = sectionContentHash(section);
+        if (!work.vectors[section.id] && known.has(hash)) {
+          work.vectors[section.id] = known.get(hash);
+          hashes[section.id] = hash;
+        }
+      }
+      work = { ...work, hashes };
       // Seal after each batch so a kill loses at most one batch, never a half-written file
       // (native writes are atomic) and never a complete-looking corrupt index.
       await saveBody(id, work);
-      const done = Math.min(i + step, sections.length);
-      indexing.set(id, { phase: "meaning", done, total: sections.length });
+      indexing.set(id, { phase: "meaning", done: doneCount(), total: sections.length });
       emit();
+      if (doneCount() < sections.length) await yieldToUi();
+      batchSize = nextBatchSize(need.length, took);
     }
     if (!liveMeaning(id, epoch)) {
       indexing.delete(id);
@@ -201,10 +275,14 @@ export function createDocService(io) {
     }
     const allowed = new Set(sections.map((s) => s.id));
     const pruned = { ...work.vectors };
+    const prunedHashes = hashesOf(work);
     for (const key of Object.keys(pruned)) {
-      if (!allowed.has(key)) delete pruned[key];
+      if (!allowed.has(key)) {
+        delete pruned[key];
+        delete prunedHashes[key];
+      }
     }
-    work = { ...work, vectors: pruned, model: work.model };
+    work = { ...work, vectors: pruned, hashes: prunedHashes, model: work.model };
     await saveBody(id, work);
     indexing.set(id, { phase: "meaning", done: sections.length, total: sections.length });
     emit();
@@ -360,7 +438,15 @@ export function createDocService(io) {
       emit();
       const sections = buildSections(pages);
       // Pages (and therefore citation page numbers) stay as stored; only section packing is rebuilt.
-      await saveBody(id, { pages, sections, outline: b.outline || [], vectors: null, model: null });
+      // Keep existing int8 vectors and hashes so unchanged text is not re-embedded.
+      await saveBody(id, {
+        pages,
+        sections,
+        outline: b.outline || [],
+        vectors: b.vectors && typeof b.vectors === "object" ? b.vectors : null,
+        hashes: b.hashes && typeof b.hashes === "object" ? b.hashes : null,
+        model: b.model || null
+      });
       await saveCatalog(updateDocument(catalog, id, { sections: sections.length, indexedModel: null, meaningDone: 0 }));
       indexing.set(id, { phase: "sections", done: pages.length, total: pages.length });
       emit();
@@ -368,6 +454,27 @@ export function createDocService(io) {
       emit();
       const vectorsDone = indexVectors(id).catch(() => false);
       return { ok: true, sections: sections.length, vectorsDone };
+    },
+    /**
+     * Embed these sections (or those near a reader page) next, so a useful meaning
+     * answer is ready sooner while the rest of the book continues in the background.
+     */
+    prioritize(id, { page = null, sectionIds = [] } = {}) {
+      const set = preferred.get(id) || new Set();
+      for (const sid of sectionIds || []) if (sid) set.add(sid);
+      const b = bodies.get(id);
+      if (page != null && b?.sections) {
+        const n = Number(page);
+        for (const section of b.sections) {
+          if (Math.abs(section.page - n) <= 2) set.add(section.id);
+        }
+      }
+      if (set.size) preferred.set(id, set);
+      const meta = catalog.docs.find((d) => d.id === id);
+      if (meta && !meta.indexedModel && typeof io.embed === "function") {
+        indexVectors(id).catch(() => false);
+      }
+      return { ok: true, preferred: set.size };
     },
     /** Word and meaning status for one document, or every document. For Library / Settings. */
     indexStatus(id) {

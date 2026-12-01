@@ -4,8 +4,15 @@
 //
 // States: ready, building, pending (including a paused/resumable meaning index),
 // unavailable, idle, unreadable.
+//
+// There is no meaning-section cap: every section or imported note is meaning-indexed.
+// MAX_VECTOR_SECTIONS is Infinity so older callers that still slice with it do not truncate.
 
-export const MAX_VECTOR_SECTIONS = 1500;
+export const MAX_VECTOR_SECTIONS = Infinity;
+
+function finiteCap(maxVectors) {
+  return Number.isFinite(maxVectors) ? maxVectors : null;
+}
 
 /** One document's word and meaning index, shown separately. */
 export function documentIndexStatus(meta, { job = null, body = null, embedAvailable = true, maxVectors = MAX_VECTOR_SECTIONS } = {}) {
@@ -18,8 +25,9 @@ export function documentIndexStatus(meta, { job = null, body = null, embedAvaila
     total: wordBuilding ? (job.total || sectionCount) : sectionCount
   };
 
-  const meaningTotal = Math.min(sectionCount, maxVectors);
-  const capped = sectionCount > maxVectors;
+  const cap = finiteCap(maxVectors);
+  const meaningTotal = cap == null ? sectionCount : Math.min(sectionCount, cap);
+  const capped = cap != null && sectionCount > cap;
   const vectorCount = body?.vectors && typeof body.vectors === "object"
     ? Object.keys(body.vectors).length
     : (typeof meta?.meaningDone === "number" ? meta.meaningDone : 0);
@@ -78,8 +86,17 @@ export function formatDocumentIndexStatus(status) {
   return `${wordBit} · ${meaningBit}`;
 }
 
-/** Imported EPUB/TXT books: a word (token) index only. */
-export function importedBooksIndexStatus({ notes = 0, books = 0, progress = null, unreadable = false } = {}) {
+function asProgress(progress, kind) {
+  if (!progress) return null;
+  if (progress[kind] && typeof progress[kind] === "object") return progress[kind];
+  if (progress.kind === kind || (!progress.kind && kind === "word")) return progress;
+  return null;
+}
+
+/** Imported EPUB/TXT books: word token index plus an optional meaning index in a side file. */
+export function importedBooksIndexStatus({
+  notes = 0, books = 0, progress = null, unreadable = false, embedAvailable = true, meaningModel = null
+} = {}) {
   if (unreadable) {
     return {
       kind: "imported-books",
@@ -87,27 +104,43 @@ export function importedBooksIndexStatus({ notes = 0, books = 0, progress = null
       word: { kind: "word", state: "unreadable", done: 0, total: 0, notes: 0, books: 0 },
       meaning: {
         kind: "meaning",
-        state: "unavailable",
+        state: "unreadable",
         done: 0,
         total: 0,
-        reason: "Imported books use the word index only."
+        reason: "The imported meaning-index file could not be read. It was left untouched."
       }
     };
   }
-  const running = !!(progress && progress.running);
-  const total = running ? (progress.total || notes) : notes;
-  const done = running ? (progress.done || 0) : notes;
-  const wordState = running ? "building" : (notes > 0 ? "ready" : "idle");
+  const wordProg = asProgress(progress, "word");
+  const meaningProg = asProgress(progress, "meaning");
+  const wordRunning = !!(wordProg && wordProg.running);
+  const wordTotal = wordRunning ? (wordProg.total || notes) : notes;
+  const wordDone = wordRunning ? (wordProg.done || 0) : notes;
+  const wordState = wordRunning ? "building" : (notes > 0 ? "ready" : "idle");
+
+  const meaningRunning = !!(meaningProg && meaningProg.running);
+  const meaningTotal = meaningProg?.total ?? notes;
+  const meaningDone = meaningProg?.done ?? 0;
+  const model = meaningProg?.model || meaningModel || null;
+  let meaningState;
+  if (meaningRunning) meaningState = "building";
+  else if (model && notes > 0 && meaningDone >= notes) meaningState = "ready";
+  else if (!embedAvailable && meaningDone < notes) meaningState = "unavailable";
+  else if (notes > 0 && meaningDone > 0 && meaningDone < notes) meaningState = "pending";
+  else if (notes > 0) meaningState = embedAvailable ? "pending" : "unavailable";
+  else meaningState = "idle";
+
   return {
     kind: "imported-books",
     books,
-    word: { kind: "word", state: wordState, done, total, notes, books },
+    word: { kind: "word", state: wordState, done: wordDone, total: wordTotal, notes, books },
     meaning: {
       kind: "meaning",
-      state: "unavailable",
-      done: 0,
-      total: 0,
-      reason: "Imported books use the word index only."
+      state: meaningState,
+      done: meaningState === "ready" ? notes : meaningDone,
+      total: meaningTotal,
+      model,
+      reason: meaningState === "unavailable" ? "The on-device meaning model is not available." : null
     }
   };
 }
@@ -117,13 +150,21 @@ export function formatImportedBooksIndexStatus(status) {
   if (status.word.state === "unreadable") {
     return "The imported-books file could not be read. It was left untouched.";
   }
-  if (status.word.state === "building") {
-    return `Word index: ${status.word.done} of ${status.word.total} passages.`;
+  const n = status.word.books;
+  const bookWord = n === 1 ? "book" : "books";
+  const wordReady = status.word.state === "ready"
+    ? `Word index ready: ${status.word.notes} passages in ${n} ${bookWord}.`
+    : status.word.state === "building"
+      ? `Word index: ${status.word.done} of ${status.word.total} passages.`
+      : "No imported books yet.";
+  if (status.word.state === "idle") return wordReady;
+  if (status.meaning.state === "building") {
+    return `${status.word.state === "ready" ? wordReady + " " : ""}Meaning index: ${status.meaning.done} of ${status.meaning.total} passages.`.trim();
   }
-  if (status.word.state === "ready") {
-    const n = status.word.books;
-    const bookWord = n === 1 ? "book" : "books";
-    return `Word index ready: ${status.word.notes} passages in ${n} ${bookWord}.`;
+  if (status.word.state === "building") return wordReady;
+  if (status.meaning.state === "ready") return `${wordReady} Meaning index ready.`;
+  if (status.meaning.state === "pending" && status.meaning.done > 0) {
+    return `${wordReady} Meaning index paused ${status.meaning.done}/${status.meaning.total}.`;
   }
-  return "No imported books yet.";
+  return wordReady;
 }

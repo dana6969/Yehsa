@@ -17,7 +17,11 @@ import {
   documentIndexStatus, formatDocumentIndexStatus, formatImportedBooksIndexStatus,
   importedBooksIndexStatus, MAX_VECTOR_SECTIONS
 } from "./symbolic/docs/index_status.js";
+import { nextBatchSize, packByLength } from "./symbolic/docs/index_job.js";
 import { documentText } from "./symbolic/docs/doc_text.js";
+import {
+  buildImportedMeaning, emptyImportedMeaning, importedMeaningBytes, inspectImportedMeaning
+} from "./symbolic/imported_meaning.js";
 
 const WAR_PATH = "symbolic_books/story_of_the_great_war_vol_v.txt";
 const HERMETICA_PATH = "symbolic_books/spiritual/hermetica_mead_vol2.txt";
@@ -97,15 +101,24 @@ test("word and meaning index status are reported separately, including capped me
   assert.equal(none.meaning.state, "unavailable");
   assert.match(formatDocumentIndexStatus(none), /meaning index unavailable/);
 
-  const capped = documentIndexStatus(
-    { id: "d1", title: "Guide", sections: MAX_VECTOR_SECTIONS + 80, indexedModel: "test-model" },
-    { body: { sections: Array.from({ length: MAX_VECTOR_SECTIONS + 80 }, (_, i) => ({ id: `s${i}` })), vectors: Object.fromEntries(Array.from({ length: MAX_VECTOR_SECTIONS }, (_, i) => [`s${i}`, "x"])), model: "test-model" } }
+  const whole = documentIndexStatus(
+    { id: "d1", title: "Guide", sections: 4942, indexedModel: "test-model" },
+    { body: { sections: Array.from({ length: 4942 }, (_, i) => ({ id: `s${i}` })), vectors: Object.fromEntries(Array.from({ length: 4942 }, (_, i) => [`s${i}`, "x"])), model: "test-model" } }
   );
-  assert.equal(capped.meaning.state, "ready");
-  assert.equal(capped.meaning.capped, true);
-  assert.equal(capped.meaning.total, MAX_VECTOR_SECTIONS);
-  assert.equal(capped.word.total, MAX_VECTOR_SECTIONS + 80);
-  assert.match(formatDocumentIndexStatus(capped), /first 1500 of/);
+  assert.equal(MAX_VECTOR_SECTIONS, Infinity);
+  assert.equal(whole.meaning.state, "ready");
+  assert.equal(whole.meaning.capped, false);
+  assert.equal(whole.meaning.total, 4942);
+  assert.equal(whole.word.total, 4942);
+  assert.match(formatDocumentIndexStatus(whole), /meaning index ready/);
+  assert.doesNotMatch(formatDocumentIndexStatus(whole), /first 1500/);
+
+  const stillCappable = documentIndexStatus(
+    { id: "d1", title: "Guide", sections: 1580, indexedModel: "test-model" },
+    { body: { sections: Array.from({ length: 1580 }, (_, i) => ({ id: `s${i}` })), vectors: Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [`s${i}`, "x"])), model: "test-model" }, maxVectors: 1500 }
+  );
+  assert.equal(stillCappable.meaning.capped, true);
+  assert.equal(stillCappable.meaning.total, 1500);
 
   const sectionsJob = documentIndexStatus(
     { id: "d1", title: "Guide", sections: 40 },
@@ -114,14 +127,28 @@ test("word and meaning index status are reported separately, including capped me
   assert.equal(sectionsJob.word.state, "building");
   assert.equal(sectionsJob.word.done, 10);
 
-  const importedBuilding = importedBooksIndexStatus({ notes: 500, books: 2, progress: { done: 200, total: 500, running: true } });
+  const importedBuilding = importedBooksIndexStatus({ notes: 500, books: 2, progress: { done: 200, total: 500, running: true, kind: "word" } });
   assert.equal(importedBuilding.word.state, "building");
-  assert.equal(importedBuilding.meaning.state, "unavailable");
+  assert.equal(importedBuilding.meaning.state, "pending");
   assert.match(formatImportedBooksIndexStatus(importedBuilding), /Word index: 200 of 500 passages/);
 
-  const importedReady = importedBooksIndexStatus({ notes: 12, books: 1, progress: { done: 12, total: 12, running: false } });
+  const importedMeaning = importedBooksIndexStatus({
+    notes: 500, books: 2,
+    progress: { word: { done: 500, total: 500, running: false }, meaning: { done: 200, total: 500, running: true, model: "test-model" } }
+  });
+  assert.equal(importedMeaning.word.state, "ready");
+  assert.equal(importedMeaning.meaning.state, "building");
+  assert.match(formatImportedBooksIndexStatus(importedMeaning), /Meaning index: 200 of 500 passages/);
+
+  const importedReady = importedBooksIndexStatus({
+    notes: 12, books: 1,
+    progress: { word: { done: 12, total: 12, running: false }, meaning: { done: 12, total: 12, running: false, model: "test-model" } },
+    meaningModel: "test-model"
+  });
   assert.equal(importedReady.word.state, "ready");
+  assert.equal(importedReady.meaning.state, "ready");
   assert.match(formatImportedBooksIndexStatus(importedReady), /Word index ready: 12 passages in 1 book/);
+  assert.match(formatImportedBooksIndexStatus(importedReady), /Meaning index ready/);
 
   const bad = importedBooksIndexStatus({ unreadable: true });
   assert.equal(bad.word.state, "unreadable");
@@ -299,7 +326,7 @@ test("meaning-index progress reaches total, and a mid-index kill resumes without
   assert.equal(status.meaning.done, status.meaning.total);
   assert.equal(resumed.snapshot().catalog.docs[0].indexedModel, "test-model");
   const finished = await resumed.body(id);
-  const meaningSections = Math.min(finished.sections.length, MAX_VECTOR_SECTIONS);
+  const meaningSections = finished.sections.length;
   assert.equal(Object.keys(finished.vectors || {}).length, meaningSections);
   const answer = await resumed.answer("boil water for at least one minute");
   assert.match(answer.text, /Boil water for at least one minute/);
@@ -374,7 +401,139 @@ test("indexed documents stay searchable offline, and the hot path does not impor
   const a = await offline.answer("what is tinder");
   assert.match(a.text, /page 2/);
   const src = fs.readFileSync("symbolic/symbolic_dictionary.js", "utf8");
-  assert.ok(!/docs\/index_status|doc_service|book_import/.test(src));
+  assert.ok(!/docs\/index_status|docs\/index_job|doc_service|book_import|imported_meaning/.test(src));
+});
+
+// ---------- speed helpers, hash skip, imported meaning side file ----------
+
+test("length packing groups similar lengths, and the batch sizer does not jump more than 2x", () => {
+  const items = [3, 300, 8, 310, 12, 290].map((len, i) => ({ id: i, text: "x".repeat(len) }));
+  const batches = packByLength(items, (it) => it.text, 3);
+  assert.equal(batches.length, 2);
+  assert.ok(Math.max(...batches[0].map((it) => it.text.length)) < Math.min(...batches[1].map((it) => it.text.length)));
+  assert.equal(nextBatchSize(8, 100), 16); // 250/100 * 8 = 20, capped at 2x -> 16
+  assert.equal(nextBatchSize(16, 1000), 8); // floor at MIN_BATCH 8
+  assert.equal(nextBatchSize(8, 250), 8);
+});
+
+test("a re-index of unchanged document text does not re-embed, and every section gets a meaning vector", async () => {
+  const bodyBytes = manyPages({ pages: 40, words: 60 });
+  let embedded = 0;
+  const embed = async (texts) => {
+    embedded += texts.length;
+    return stubEmbed(texts);
+  };
+  const io = memoryIo(fakeFetch(bodyBytes), { embed });
+  const docs = createDocService(io);
+  const got = await docs.download({ url: TEXT_URL, title: "Field Notes" });
+  assert.equal(await got.vectorsDone, true);
+  const first = embedded;
+  assert.ok(first > 16, `expected many sections to embed, got ${first}`);
+  const body = await docs.body(got.meta.id);
+  assert.equal(Object.keys(body.vectors || {}).length, body.sections.length, "no meaning cap: every section is indexed");
+  assert.ok(body.hashes && Object.keys(body.hashes).length === body.sections.length);
+
+  const after = await docs.reindex(got.meta.id);
+  assert.equal(after.ok, true);
+  assert.equal(await after.vectorsDone, true);
+  assert.equal(embedded, first, "unchanged text must be skipped by content hash");
+  const status = docs.indexStatus(got.meta.id);
+  assert.equal(status.meaning.state, "ready");
+  assert.equal(status.meaning.total, body.sections.length);
+  assert.equal(status.meaning.capped, false);
+});
+
+test("priority sections are embedded in an early batch, not only at the end", async () => {
+  const bodyBytes = manyPages({ pages: 30, words: 50 });
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const batches = [];
+  const embed = async (texts) => {
+    batches.push(texts.slice());
+    if (batches.length === 1) await gate;
+    return stubEmbed(texts);
+  };
+  const io = memoryIo(fakeFetch(bodyBytes), { embed });
+  const docs = createDocService(io);
+  const got = docs.download({ url: TEXT_URL, title: "Field Notes" });
+  const deadline = Date.now() + 5000;
+  let id;
+  while (Date.now() < deadline) {
+    const snap = docs.snapshot();
+    id = snap.catalog?.docs?.[0]?.id;
+    if (id && batches.length === 1) break;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  assert.ok(id);
+  const pages = await docs.pages(id);
+  const last = (await docs.body(id)).sections.filter((s) => s.page === pages.length);
+  assert.ok(last.length);
+  docs.prioritize(id, { page: pages.length, sectionIds: last.map((s) => s.id) });
+  release();
+  assert.equal((await (await got).vectorsDone), true);
+  assert.ok(batches.length >= 2, "the first in-flight batch cannot change, so preferred ids land in the next one");
+  const second = batches[1].join(" ");
+  assert.ok(last.some((s) => second.includes(s.text.slice(0, 40))) || batches[1].some((t) => /part 30/.test(t)), "preferred page was in an early later batch");
+});
+
+test("imported meaning lives in a side file, skips unchanged notes, and fills a word-index miss", async () => {
+  const parsed = parseTxt("seams.txt", new TextEncoder().encode("Title: Birch\n\nCHAPTER 1 Birch bark\n\nBirch bark canoe seams are sealed with spruce gum mixed with charcoal and a little fat, heated and pressed into the seam. Re-gum the seams every season so the hull stays watertight on cold rivers."));
+  const store = addBook(emptyImported(), parsed).store;
+  assert.equal(inspectImportedMeaning(null).status, "empty");
+  assert.equal(inspectImportedMeaning("{nope").status, "unreadable");
+  assert.equal(inspectImportedMeaning("{nope").meaning, null);
+
+  let embedded = 0;
+  const embed = async (texts) => {
+    embedded += texts.length;
+    return stubEmbed(texts);
+  };
+  const first = await buildImportedMeaning(store, emptyImportedMeaning(), { embed, yieldFn: async () => {} });
+  assert.ok(first.meaning.model);
+  assert.equal(Object.keys(first.meaning.notes).length, store.notes.length);
+  const afterFirst = embedded;
+  assert.ok(afterFirst > 0);
+  const again = await buildImportedMeaning(store, first.meaning, { embed, yieldFn: async () => {} });
+  assert.equal(embedded, afterFirst, "unchanged imported notes are not re-embedded");
+  assert.equal(again.skipped, store.notes.length);
+  const size = importedMeaningBytes(again.meaning);
+  assert.ok(size.jsonBytes > size.int8RawBytes, "JSON includes the int8 payload plus ids and hashes");
+  assert.equal(size.int8RawBytes, store.notes.length * 384);
+
+  // A copy of imported.json is unchanged in shape (version, books, notes) when meaning is stored beside it.
+  const raw = JSON.stringify(store);
+  assert.equal(openImported(raw).notes.length, store.notes.length);
+  assert.ok(!/"vectors"|imported-meaning/.test(raw));
+
+  const q = new Float32Array(384).fill(1 / Math.sqrt(384));
+  const miss = retrieveImported("how can I stop a boat from leaking when the weather turns chilly", store, await buildImportIndex(store), { queryVector: q, meaning: again.meaning });
+  assert.ok(miss, "meaning can answer when the word-index score misses");
+  assert.equal(miss.meaning, true);
+  assert.match(miss.context, /Re-gum the seams/);
+});
+
+test("imported meaning indexes every note when passages vary in length", async () => {
+  const paras = Array.from({ length: 40 }, (_, i) => {
+    const body = ("A marked trail junction sits by the creek. ".repeat((i % 7) + 1)) + `Marker ${i} stays visible in snow.`;
+    return `CHAPTER ${i + 1}\n\n${body}`;
+  });
+  const parsed = parseTxt("trail.txt", new TextEncoder().encode(`Title: Trail Notes\n\n${paras.join("\n\n")}`));
+  const store = addBook(emptyImported(), parsed).store;
+  assert.ok(store.notes.length >= 20, store.notes.length);
+  let embedded = 0;
+  const first = await buildImportedMeaning(store, emptyImportedMeaning(), {
+    embed: async (texts) => { embedded += texts.length; return stubEmbed(texts); },
+    yieldFn: async () => {},
+    startBatch: 4
+  });
+  assert.equal(Object.keys(first.meaning.notes).length, store.notes.length);
+  const start = embedded;
+  const again = await buildImportedMeaning(store, first.meaning, {
+    embed: async () => { throw new Error("hash skip should not embed"); },
+    yieldFn: async () => {}
+  });
+  assert.equal(again.skipped, store.notes.length);
+  assert.equal(embedded, start);
 });
 
 // ---------- measured timings on the largest real books in the tree ----------
@@ -422,7 +581,7 @@ test("measured timings for word indexing and sectioning on the largest real book
     }
 
     // JS loop cost of attaching stub meaning vectors in batches of 16 (not an on-device model).
-    const take = Math.min(sections.length, MAX_VECTOR_SECTIONS);
+    const take = sections.length;
     const tMeaning = performance.now();
     let meaningBatches = 0;
     for (let i = 0; i < take; i += 16) {
@@ -444,7 +603,7 @@ test("measured timings for word indexing and sectioning on the largest real book
       capped: !!added.book.capped,
       pages: read.pages.length,
       sections: sections.length,
-      meaningCapped: sections.length > MAX_VECTOR_SECTIONS,
+      meaningCapped: false,
       parseMs,
       splitMs,
       wordIndexMs: indexMs,
