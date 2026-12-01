@@ -47,7 +47,7 @@ export function wireIndexGate() {
     Battery.getBatteryStateAsync().then((s) => indexGate.setCharging(charging(s))).catch(() => {});
     Battery.addBatteryStateListener(({ batteryState }) => indexGate.setCharging(charging(batteryState)));
   } catch {
-    // No battery module: "charging" then means "only when asked".
+    // No battery module: the "charging" choice then means "only when asked" (default "idle" is unaffected).
   }
 }
 

@@ -6,16 +6,16 @@
 //
 //   - never while the person is touching the screen or typing (it waits until they've been idle),
 //   - never while the app is in the background or the person has paused it,
-//   - policy "charging" (default): only while the phone is charging, or for a book the person asked
-//     for (opened it in the reader, downloaded or imported it, or tapped Build / Re-index),
-//   - policy "idle": whenever the person is idle,
+//   - policy "idle" (default, Dana's choice): whenever the person is idle,
+//   - policy "charging": only while the phone is charging, or for a book the person asked for
+//     (opened it in the reader, downloaded or imported it, or tapped Build / Re-index),
 //   - policy "manual": only for what the person asked for,
 //
 // and after each batch it rests at least twice as long as the batch took, so indexing uses at most
 // about a third of one core. Pure and timer-injected so tests run without a phone.
 
 export const INDEX_POLICIES = ["charging", "idle", "manual"];
-export const DEFAULT_INDEX_POLICY = "charging";
+export const DEFAULT_INDEX_POLICY = "idle";
 export const IDLE_MS = 4000;
 export const REST_RATIO = 2;
 export const MIN_REST_MS = 150;

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import test from "node:test";
 import nacl from "tweetnacl";
 import { createDocService } from "./symbolic/docs/doc_service.js";
-import { createIndexGate, formatIndexGate, CHECKPOINT_MS } from "./symbolic/docs/index_gate.js";
+import { createIndexGate, formatIndexGate, CHECKPOINT_MS, DEFAULT_INDEX_POLICY, IDLE_MS, INDEX_POLICIES } from "./symbolic/docs/index_gate.js";
 import { startLoopMonitor } from "./tools/perf/loop_monitor.mjs";
 
 const WAR = fs.readFileSync("symbolic_books/story_of_the_great_war_vol_v.txt");
@@ -74,9 +74,20 @@ function countingTimers() {
   };
 }
 
-test("gate: default policy blocks on battery; demand, idle, pause, queue and cancel behave", async () => {
+test("gate: default is 'idle'; charging/manual choices, demand, idle wait, pause, queue and cancel behave", async () => {
   let t = 0;
-  const gate = createIndexGate({ now: () => t, idleMs: 100, pollMs: 5 });
+  const idleDefault = createIndexGate({ now: () => t, idleMs: 100 });
+  assert.equal(idleDefault.status().policy, "idle");
+  assert.equal(DEFAULT_INDEX_POLICY, "idle");
+  assert.deepEqual(INDEX_POLICIES, ["charging", "idle", "manual"], "all three choices remain");
+  assert.equal(idleDefault.blockedBy({ key: "a" }), "in-use", "just created: counts as use (4 s wait on the phone)");
+  t = 1000;
+  assert.equal(idleDefault.blockedBy({ key: "a" }), null, "default runs on battery once idle");
+  idleDefault.setInteracting(true);
+  assert.equal(idleDefault.blockedBy({ key: "a" }), "in-use", "typing blocks the default too");
+  assert.equal(IDLE_MS, 4000);
+  t = 0;
+  const gate = createIndexGate({ now: () => t, idleMs: 100, pollMs: 5, policy: "charging" });
   t = 1000;
   assert.equal(gate.blockedBy({ key: "a" }), "not-charging");
   gate.demand("a");
@@ -116,35 +127,56 @@ test("gate: default policy blocks on battery; demand, idle, pause, queue and can
   assert.equal(gate.blockedBy({ key: "z" }), "manual");
 });
 
-test("launch on battery: no embedding, no writes, and a bounded number of timers", async () => {
+test("default policy: launch, touching and typing do nothing heavy; idle then indexes", async () => {
   const h = harness();
   await pendingDocs(h);
   const timers = countingTimers();
-  const gate = createIndexGate({ policy: "charging", idleMs: 50, pollMs: 20, ...timers });
-  gate.noteInteraction();
+  // idleMs scaled down from the phone's 4 s; same logic.
+  const gate = createIndexGate({ idleMs: 400, pollMs: 20, minRestMs: 1, ...timers });
+  gate.noteInteraction(); // the app shell does this at launch
   const svc = createDocService(h.io(h.embed, gate));
   h.log.on = true;
   await svc.load();
   await sleep(300);
-  assert.equal(h.log.embedCalls, 0, "no meaning batches at launch on battery");
-  assert.equal(h.log.writes.length, 0, "no file writes at launch");
+  assert.equal(h.log.embedCalls, 0, "no meaning batches in the first seconds after launch");
+  assert.equal(h.log.writes.length, 0, "no file writes in the first seconds after launch");
   assert.ok(timers.live.size <= DOCS.length, `timers at startup ${timers.live.size}`);
-  assert.equal(gate.status().reason, "not-charging");
-  assert.match(formatIndexGate(gate.status()), /charger/);
+  assert.equal(gate.status().reason, "in-use");
+  assert.match(formatIndexGate(gate.status()), /while you use the phone/);
+  // Touching every 100 ms for 1 s: still nothing.
+  for (let i = 0; i < 10; i += 1) { gate.noteInteraction(); await sleep(100); }
+  assert.equal(h.log.embedCalls, 0, "touching blocks indexing");
+  // Typing (keyboard open) for 0.8 s, longer than the idle wait: still nothing.
+  gate.setInteracting(true);
+  await sleep(800);
+  assert.equal(h.log.embedCalls, 0, "typing blocks indexing");
+  gate.setInteracting(false);
+  // Idle (on battery, default policy): it starts.
+  const deadline = Date.now() + 5000;
+  while (h.log.embedCalls === 0 && Date.now() < deadline) await sleep(20);
+  assert.ok(h.log.embedCalls > 0, "the default builds once the person is idle, on battery");
+  assert.equal(gate.status().charging, false);
+  // Touch again mid-index: the running job steps aside.
+  gate.noteInteraction();
+  await sleep(60);
+  const at = h.log.embedCalls;
+  for (let i = 0; i < 5; i += 1) { gate.noteInteraction(); await sleep(60); }
+  assert.ok(h.log.embedCalls - at <= 1, "a touch mid-index pauses it (at most the batch already in flight)");
   gate.pause(); // stop the background jobs for good
   await sleep(30);
 });
 
-test("on the charger: one book at a time, delta checkpoints, few long JS blocks", async () => {
+test("default policy, idle: one book at a time, delta checkpoints, few long JS blocks", async () => {
   const h = harness();
   const ids = await pendingDocs(h);
   const bodyBytes = Object.fromEntries(ids.map((id) => [id, (h.files.get(`doc-${id}.v1`) || "").length]));
-  const gate = createIndexGate({ policy: "charging", idleMs: 20, pollMs: 10, minRestMs: 1 });
+  const gate = createIndexGate({ idleMs: 20, pollMs: 10, minRestMs: 1 });
+  gate.pause(); // hold until measuring starts
   const svc = createDocService(h.io(h.embed, gate));
   await svc.load();
   h.log.on = true;
   const mon = startLoopMonitor();
-  gate.setCharging(true);
+  gate.resume(); // on battery: the default does not need the charger
   let maxBuilding = 0;
   const deadline = Date.now() + 60000;
   for (;;) {

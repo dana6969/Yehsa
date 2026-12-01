@@ -97,17 +97,23 @@ if (before) {
   svc = createDocService(io(embed));
   report.phases.push(await phase("launch + first 45 s (both pending jobs auto-resume at once)", capMs, null, () => svc.load()));
 } else {
-  // The phone's gate: default policy (charger), app just opened (launch counts as use), not charging.
-  const gate = createIndexGate({ policy: "charging" });
+  // The phone's gate: default policy ("idle"), on battery, app just opened (launch counts as use).
+  const gate = createIndexGate();
+  report.policy = gate.status().policy;
   gate.noteInteraction();
   svc = createDocService(io(embed, gate));
-  report.phases.push(await phase("launch + first 20 s, on battery (default policy)", 20000, gate, () => svc.load()));
+  report.phases.push(await phase("launch, first 3.5 s (default policy, on battery)", 3500, gate, () => svc.load()));
   // Person scrolls/taps every second: nothing may run.
   const touches = setInterval(() => gate.noteInteraction(), 1000);
-  gate.setCharging(true);
-  report.phases.push(await phase("on the charger but the person is using the phone (touch every 1 s), 15 s", 15000, gate));
+  report.phases.push(await phase("person using the phone (touch every 1 s), 15 s", 15000, gate));
   clearInterval(touches);
-  report.phases.push(await phase("on the charger, idle: one job at a time, paced, 45 s", capMs, gate));
+  gate.setInteracting(true);
+  report.phases.push(await phase("person typing (keyboard open), 10 s", 10000, gate));
+  gate.setInteracting(false);
+  report.phases.push(await phase("idle on battery: one job at a time, paced, 45 s", capMs, gate));
+  const taps = setInterval(() => gate.noteInteraction(), 1000);
+  report.phases.push(await phase("person picks the phone up again mid-index (touch every 1 s), 15 s", 15000, gate));
+  clearInterval(taps);
 }
 stopAll = true;
 const status = DOCS.map((d, i) => svc.indexStatuses()[i]?.meaning);

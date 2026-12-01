@@ -23,8 +23,8 @@ import { formatIndexGate } from "../../symbolic/docs/index_gate.js";
 import { setIndexPaused, setIndexPolicy, useIndexGate } from "./index_gate.js";
 
 const INDEX_POLICY_CHOICES = [
+  { id: "idle", label: "Whenever idle", hint: "Meaning indexes build whenever you're not using the phone, paced. (Default)" },
   { id: "charging", label: "While charging", hint: "Meaning indexes build on the charger, or for a book you open, add, or tap Build on." },
-  { id: "idle", label: "Whenever idle", hint: "Meaning indexes build whenever you're not using the phone, paced." },
   { id: "manual", label: "Only when I ask", hint: "A meaning index builds only for a book you open, add, or tap Build on." }
 ];
 
