@@ -183,8 +183,12 @@ test("the outbound query is only the topic: personal pieces are removed and it c
   assert.equal(outboundQuery("look up how to purify water, I am at 12 Main Street"), "how to purify water");
   assert.doesNotMatch(outboundQuery("email me at dana@example.com about Lyme disease"), /@|dana/);
   assert.equal(outboundQuery("x".repeat(500)).length <= 100, true);
+  assert.equal(outboundQuery("look up 2:23-cv-01234"), "2:23-cv-01234");
+  assert.match(outboundQuery("search ECF No. 45 in 2:23-cv-01234"), /2:23-cv-01234/);
+  assert.match(outboundQuery("search ECF No. 45 in 2:23-cv-01234"), /ECF No\. 45/);
   assert.equal(queryAllowed("").ok, false);
   assert.equal(queryAllowed("moose").ok, true);
+  assert.equal(queryAllowed("2:23-cv-01234").ok, true);
   assert.match(describeRequest("wikipedia", { query: "a moose" }), /only the words "a moose" to en\.wikipedia\.org/);
   assert.match(describeRequest("wikipedia", { query: "a moose" }), /Not sent: your position/);
 });

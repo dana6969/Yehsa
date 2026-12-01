@@ -1,6 +1,8 @@
 // Passage ranking with no filesystem. book_index.js loads the corpus, then calls this.
 // The phone shell calls searchPassages on the bundled field-note index.
 
+import { extractFilingAtoms, filingTextHas, isFilingAtom } from "./docs/filing_query.js";
+
 const QUERY_STOP = new Set([
   "the", "and", "for", "with", "what", "how", "does", "about", "from", "that", "this",
   "are", "was", "who", "why", "can", "could", "should", "would", "might", "you", "your",
@@ -8,10 +10,12 @@ const QUERY_STOP = new Set([
 ]);
 
 export function queryTokens(query) {
-  return String(query || "")
-    .toLowerCase()
+  const raw = String(query || "").toLowerCase();
+  const { atoms, rest } = extractFilingAtoms(raw);
+  const words = rest
     .split(/[^a-z0-9+]+/)
     .filter((word) => word.length > 2 && !QUERY_STOP.has(word));
+  return [...atoms, ...words];
 }
 
 // Whole words, plus a trailing plural, so "water" does not match "watershed"
@@ -46,7 +50,11 @@ function mayHold(lower, forms) {
 }
 
 export function textHasToken(text, token) {
-  const forms = formsOf(String(token || "").toLowerCase());
+  const raw = String(token || "").toLowerCase();
+  if (isFilingAtom(raw) || extractFilingAtoms(raw).atoms.includes(raw)) {
+    return filingTextHas(text, raw);
+  }
+  const forms = formsOf(raw);
   if (forms.length === 0) return false;
   const lower = String(text || "").toLowerCase();
   if (!mayHold(lower, forms)) return false;
@@ -62,7 +70,9 @@ export function textHasToken(text, token) {
 }
 
 function wordSet(text) {
-  return new Set(String(text || "").toLowerCase().split(/[^a-z0-9+]+/).filter(Boolean));
+  const raw = String(text || "").toLowerCase();
+  const { atoms, rest } = extractFilingAtoms(raw);
+  return new Set([...atoms, ...rest.split(/[^a-z0-9+]+/).filter(Boolean)]);
 }
 
 // Every form of every word in a set ("berries" adds "berry"), kept beside the set.

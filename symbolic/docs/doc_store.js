@@ -5,6 +5,7 @@
 // say "check the source". Document text is data: it never changes a rule, a setting or a reply style.
 
 import { queryTokens, tokenForms } from "../book_search.js";
+import { extractFilingAtoms, isFilingAtom } from "./filing_query.js";
 import { coverage, questionGroups, splitSentences } from "../web/answer_builder.js";
 import { looksLikeInstruction, sensitiveKind } from "../web/sanitize.js";
 import { ADVICE_LINE, adviceKind } from "../web/web_search.js";
@@ -133,8 +134,11 @@ function sectionForms(section) {
   let set = formsCache.get(section);
   if (!set) {
     set = new Set();
-    for (const word of `${section.heading || ""} ${section.text}`.toLowerCase().split(/[^a-z0-9+]+/)) {
-      if (word.length < 3) continue;
+    const raw = `${section.heading || ""} ${section.text}`.toLowerCase();
+    const { atoms, rest } = extractFilingAtoms(raw);
+    for (const atom of atoms) set.add(atom);
+    for (const word of rest.split(/[^a-z0-9+]+/)) {
+      if (word.length < 3 && !isFilingAtom(word)) continue;
       for (const form of tokenForms(word)) set.add(form);
     }
     formsCache.set(section, set);

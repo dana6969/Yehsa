@@ -59,6 +59,7 @@ export function DocumentResults({ found, onSaved }) {
       {found.candidates.map((c) => (
         <View key={c.id} style={styles.item}>
           <Text style={styles.title}>{c.title}</Text>
+          {c.matchLabel ? <Text style={styles.meta}>{c.matchLabel}</Text> : null}
           <Text style={styles.meta}>{c.line}</Text>
           {c.pageUrl ? <Quiet>File from the catalog page {c.pageUrl}</Quiet> : null}
           <Pressable accessibilityRole="link" accessibilityLabel={`Open link to ${c.site}`} onPress={() => Linking.openURL(c.url).catch(() => {})}>

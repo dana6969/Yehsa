@@ -12,6 +12,7 @@ import { useBackLayer } from "./back_layers.js";
 import { closeReader, openLibrary, openReader, useReaderState } from "./reader_store.js";
 import { libraryEntries, loadBook } from "./library_source.js";
 import { chapterAt, emptyReaderPrefs, findPages, loadReaderPrefs, saveReaderPrefs, withPlace, withSize, withoutPlace } from "../../symbolic/library/reader_prefs.js";
+import { filingNotFoundMessage, hasFilingIdentifier } from "../../symbolic/docs/filing_query.js";
 
 let prefsCache = null;
 
@@ -180,7 +181,7 @@ function BookView({ bookId, startPage, prefs, setPrefs, onLibrary }) {
               <Action label="Search" onPress={() => runFind()} disabled={query.trim().length < 2} />
               <VoiceSearchButton label="Find by voice" onText={(t) => { setQuery(t); setHits(null); }} onDone={(t) => { setQuery(t); runFind(t); }} />
               {hits?.length > 1 ? <Action label="Next match" tone="quiet" onPress={nextHit} /> : null}
-              {hits ? <Text style={styles.meta}>{hits.length ? `Found on ${hits.length} ${hits.length === 1 ? "page" : "pages"}` : "Not in this book"}</Text> : null}
+              {hits ? <Text style={styles.meta}>{hits.length ? `Found on ${hits.length} ${hits.length === 1 ? "page" : "pages"}` : (hasFilingIdentifier(query) && filingNotFoundMessage(query, { where: "book" })) || "Not in this book"}</Text> : null}
             </View>
           </View>
         ) : null}
