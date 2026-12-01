@@ -48,6 +48,7 @@ export const SETTINGS_CATEGORIES = [
     hint: "Helpers, optional models, learned notes, indexing",
     items: [
       { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
+      { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
       { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
       { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
       { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · in Field", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "field", tile: "library" } }
@@ -94,11 +95,12 @@ export const SETTINGS_CATEGORIES = [
     id: "about",
     label: "About & Transparency",
     icon: "information-circle-outline",
-    hint: "What Yehsa did, trust pledge, tests, version",
+    hint: "What Yehsa did, trust pledge, tests, version, AI speed test",
     items: [
       { id: "did", label: "What Yehsa did", hint: "Action log and undo", words: "log undo history did actions", go: { kind: "screen", screen: "did" } },
       { id: "about", label: "Trust pledge and test results", hint: "The pledge and the 411-question test", words: "about trust pledge test results eval score", go: { kind: "screen", screen: "about" } },
-      { id: "build", label: "Version and build", hint: "App version, build number, and runtime", words: "version build number about update runtime developer", go: { kind: "screen", screen: "build" } }
+      { id: "build", label: "Version and build", hint: "App version, build number, and runtime", words: "version build number about update runtime developer", go: { kind: "screen", screen: "build" } },
+      { id: "bench", label: "AI speed test (airplane mode)", hint: "Times Ask on this phone: cold start, first and full answer, memory, storage, accuracy; network refused", words: "ai speed test benchmark bench airplane offline timing performance memory ram accuracy developer", go: { kind: "screen", screen: "bench" } }
     ]
   }
 ];
@@ -160,7 +162,8 @@ export const SCREEN_TITLES = {
   hotspot: "Hotspot and mesh",
   trust: "Trust",
   about: "About",
-  build: "Version and build"
+  build: "Version and build",
+  bench: "AI speed test"
 };
 
 export const STACK_SCREENS = Object.keys(SCREEN_TITLES);
