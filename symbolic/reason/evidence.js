@@ -173,7 +173,9 @@ const ARCHAIC = {
   speak: ["speech", "tongue", "lips", "mouth", "words"], speech: ["tongue", "lips", "mouth", "words"], silenc: ["peace", "refraineth", "still", "speech"], silence: ["peace", "refraineth", "still", "speech"], silent: ["peace", "still"],
   content: ["contentedness", "contented", "enough"], contentment: ["contentedness", "contented", "enough"], wealth: ["riches", "treasure"], rich: ["riches"],
   kill: ["slay", "slain", "slew", "slayeth"], killed: ["slain", "slay"], die: ["perish", "death"], condemn: ["abomination", "woe"],
-  patienc: ["longsuffering", "patient"], patience: ["longsuffering", "patient"], greed: ["covetousness", "covet", "covetous", "greedy"], greedi: ["covetousness", "covet", "covetous"]
+  patienc: ["longsuffering", "patient"], patience: ["longsuffering", "patient"], greed: ["covetousness", "covet", "covetous", "greedy"], greedi: ["covetousness", "covet", "covetous"],
+  // v7: everyday wording of a stated theme ("not to force outcomes") to the books' words ("results").
+  outcome: ["result", "results", "effect", "consequence"], outcomes: ["result", "results", "effect", "consequence"]
 };
 // v6: the base word of a derived noun or verb form ("laziness" -> "lazy", "speaking" -> "speak",
 // "contentment" -> "content"): its dictionary synonyms and old wording count for the asked word.
@@ -498,7 +500,7 @@ export function scoreCandidate(c, passageVector, queryVector, { dense = true } =
  * Phase 1: candidates for every (intent, target). Returns { slots, missing, needVectors: [text] }.
  * slots: [{ intent, target, candidates }]. intentVectors[i]: the meaning vector of that clause (or null).
  */
-export function gatherCandidates(plan, lib, { queryVector = null, intentVectors = null } = {}) {
+export function gatherCandidates(plan, lib, { queryVector = null, intentVectors = null, themeVectors = null } = {}) {
   const { targets, missing } = resolveTargets(plan, lib);
   const slots = [];
   const exactDone = new Map();
@@ -508,6 +510,7 @@ export function gatherCandidates(plan, lib, { queryVector = null, intentVectors 
     if (!seenMissing.has(k)) { seenMissing.add(k); missing.push(m); }
   };
   plan.intents.forEach((intent, ii) => {
+    const qvFor = (cid) => themeVectors?.[ii]?.[cid] || intentVectors?.[ii] || queryVector;
     const qv = intentVectors?.[ii] || queryVector;
     for (const target of targets) {
       const cid = target.catalog?.id;
@@ -534,25 +537,25 @@ export function gatherCandidates(plan, lib, { queryVector = null, intentVectors 
         const spans = unitSpans(chunk, { verse: target.source.kind === "verses" });
         const span = spans.find((x) => x.raw.toLowerCase().replace(/[^a-z0-9]+/g, " ").includes(want.split(" ").slice(0, 4).join(" "))) || spans[0] || { start: 0, end: chunk.text.length, raw: chunk.text };
         const lineItem = item(target.source, chunk, span, { exact: true, cov: 1, cos: null, score: 2, claim: readClaim(span.raw), line: true });
-        const more = candidatesFor(target.source, focus, { queryVector: qv, scripture: lib?.scripture, k: 4, speakers: intent.speakers }).filter((c) => c.id !== lineItem.id);
+        const more = candidatesFor(target.source, focus, { queryVector: qvFor(cid), scripture: lib?.scripture, k: 4, speakers: intent.speakers }).filter((c) => c.id !== lineItem.id);
         slots.push({ intent: ii, target, candidates: [lineItem], exact: true });
         if (more.length && intent.lines?.length === 0) slots.push({ intent: ii, target, candidates: more, exact: false, side: "both" });
         continue;
       }
       const deep = ((intent.kind === "conflict" || intent.kind === "agree") && plan.sources.length <= 1) || intent.against != null;
-      const candidates = candidatesFor(target.source, focus, { queryVector: qv, scripture: lib?.scripture, k: deep ? 14 : EVIDENCE.candidates, speakers: intent.speakers });
+      const candidates = candidatesFor(target.source, focus, { queryVector: qvFor(cid), scripture: lib?.scripture, k: deep ? 14 : EVIDENCE.candidates, speakers: intent.speakers });
       slots.push({ intent: ii, target, candidates, exact: false, side: "both", deep });
       // Two ideas: each one on its own too, so a link through a third idea can be found in what is read.
       if (intent.pair) {
         for (const [side, f] of [["a", intent.pair[0]], ["b", intent.pair[1]]]) {
-          const own = candidatesFor(target.source, f, { queryVector: qv, scripture: lib?.scripture, k: 5 });
+          const own = candidatesFor(target.source, f, { queryVector: qvFor(cid), scripture: lib?.scripture, k: 5 });
           slots.push({ intent: ii, target, candidates: own, exact: false, side });
         }
       }
     }
   });
   const needVectors = [...new Set(slots.flatMap((s) => s.candidates.filter((c) => c.cos == null && !c.exact).map((c) => c.text)))];
-  return { slots, missing, needVectors, intentVectors };
+  return { slots, missing, needVectors, intentVectors, themeVectors };
 }
 
 const OLD_RULE = /\b(?:ye have heard|it hath been said|it was said|said by them of old|of old time|in times past|formerly)\b/i;
@@ -596,7 +599,7 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       const pair = plan?.intents?.[slot.intent]?.pair;
       if (pair && c.cov < 1) continue; // two ideas: "both" sentences name both, each side names its own
       // Meaning alone admits a passage only in a source the question names, never across the library.
-      const s = scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector, { dense: plan?.scope !== "library" });
+      const s = scoreCandidate(c, passageVector, gathered.themeVectors?.[slot.intent]?.[slot.target.catalog?.id] || gathered.intentVectors?.[slot.intent] || queryVector, { dense: plan?.scope !== "library" });
       if (s && c.spk) s.score += c.spk * 0.5;
       if (!s) continue;
       if (qPairs.size) {
@@ -654,7 +657,7 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       for (const t of focusHere) {
         const again = candidatesFor(slot.target.source, [t], { k: 4 }).filter((c) => c.verified && (c.cov >= 1 || namesSubject(c.raw, [t], null)));
         const sided = intent && /^(?:agree|conflict|compare)$/.test(intent.kind);
-        const best = again.map((c) => ({ c, s: scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector) })).filter((x) => x.s)
+        const best = again.map((c) => ({ c, s: scoreCandidate(c, passageVector, gathered.themeVectors?.[slot.intent]?.[slot.target.catalog?.id] || gathered.intentVectors?.[slot.intent] || queryVector) })).filter((x) => x.s)
           .filter((x) => x.s.cos == null || x.s.cos >= EVIDENCE.minCos)
           .map((x) => (sided && stanceOn(x.c.raw, t).pol ? { ...x, s: { ...x.s, score: x.s.score + 0.1 } } : x)).sort((a, b) => b.s.score - a.s.score)[0];
         if (best) { chosen.push({ ...best.c, ...best.s, cov: 0.5, score: best.s.score * 0.8, loose: true, claim: readClaim(best.c.raw) }); break; }
@@ -700,6 +703,19 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
         if (namesSubject(c.raw, focusHere, c.cos) || (c.cos != null && c.cos >= EVIDENCE.denseCos)) continue;
         chosen.splice(i, 1);
       }
+    }
+    // v7: a book whose teaching was stated in the user's words ("not to force outcomes") may
+    // word it differently ("doing nothing"). When nothing names the theme's words, the nearest
+    // passage in meaning of that stated theme is quoted if it is clearly on topic.
+    const themeKey = intent?.themeOf && (slot.target.catalog?.id || slot.target.source?.id);
+    if (!chosen.length && themeKey && intent.themeOf[themeKey] && (!slot.side || slot.side === "both")) {
+      const tv = gathered.themeVectors?.[slot.intent]?.[themeKey] || gathered.intentVectors?.[slot.intent] || queryVector;
+      const ranked = slot.candidates.filter((c) => c.verified && c.cos != null && c.cos >= 0.60).map((c) => {
+        const s = scoreCandidate(c, passageVector, tv, { dense: true });
+        return s ? { c, s } : null;
+      }).filter(Boolean).sort((a, b) => b.s.score - a.s.score);
+      const best = ranked[0];
+      if (best) chosen.push({ ...best.c, ...best.s, claim: readClaim(best.c.raw) });
     }
     kept.push({ ...slot, evidence: chosen });
   }

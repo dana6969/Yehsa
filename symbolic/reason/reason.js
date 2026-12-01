@@ -189,7 +189,7 @@ function agreementHolds(v, sides, it, intent, plan) {
   return true;
 }
 
-export const REASON_VERSION = "nr6";
+export const REASON_VERSION = "nr7";
 
 // The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
@@ -203,8 +203,8 @@ function surface(s, items, question) {
 }
 
 /** Phase 1 (sync). lib: { verses: Map, plain: [source], scripture: { index, passages } | null }. */
-export function reasonCandidates(plan, lib, { queryVector = null, intentVectors = null } = {}) {
-  const gathered = gatherCandidates(plan, lib, { queryVector, intentVectors });
+export function reasonCandidates(plan, lib, { queryVector = null, intentVectors = null, themeVectors = null } = {}) {
+  const gathered = gatherCandidates(plan, lib, { queryVector, intentVectors, themeVectors });
   // Two ideas asked about together: also look for a third idea each one travels with (the concept
   // graph), so a link can be shown through it when no passage names both.
   gathered.bridgeSlots = [];
@@ -224,6 +224,10 @@ export function reasonCandidates(plan, lib, { queryVector = null, intentVectors 
     }
   });
   for (const s of gathered.bridgeSlots) for (const c of s.candidates) if (c.cos == null) gathered.needVectors.push(c.text);
+  for (const it of plan.intents) {
+    if (it.choice) gathered.needVectors.push(...it.choice);
+    if (it.themeOf) gathered.needVectors.push(...Object.values(it.themeOf));
+  }
   gathered.needVectors = [...new Set(gathered.needVectors)];
   return gathered;
 }
@@ -287,6 +291,7 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
     };
   });
   addVerdicts(plan, intents, { sim: termSim });
+  addChoiceFindings(plan, intents, { passageVector });
   // Bridge items live in their own group for numbering; requested-source gaps are per real source only.
   const forWriting = intents.map((it) => ({ ...it, groups: it.groups }));
   const written = synthesize(plan, forWriting, { missing: gathered.missing, mode });
@@ -332,6 +337,163 @@ export function reasonAnswer(question, lib, { entries = [], plan = null, queryVe
   if (!p) return null;
   const gathered = reasonCandidates(p, lib, { queryVector });
   return reasonCompose(p, gathered, { queryVector, passageVector, vectorOf, mode });
+}
+
+
+function vecCos(a, b) {
+  if (!a || !b) return null;
+  let s = 0, na = 0, nb = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i += 1) { s += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+  return na && nb ? s / Math.sqrt(na * nb) : null;
+}
+
+const CHOICE_STOP = /^(?:the|a|an|to|of|our|we|us|it|its|how|with|without|from|into|for|and|or|be|being|is|are|do|meant|that|this|them|they|their|him|his|her|hers)$/i;
+
+// Small, general kins used only to read an either/or, so "not to force outcomes" can be
+// weighed against "control our reality", and "mastery of mind" against "master how we respond".
+const CHOICE_KIN = {
+  control: ["force", "forcing", "govern", "compel", "assert", "dominion"],
+  reality: ["world", "outcome", "result", "fruit", "effect"],
+  respond: ["response", "react", "mind", "self", "heart"],
+  response: ["respond", "react", "mind", "self"],
+  master: ["mastery"],
+  mastery: ["master"],
+  result: ["fruit", "outcome", "effect"],
+  results: ["fruit", "outcome", "effect"],
+  outcome: ["result", "fruit", "effect"],
+  outcomes: ["result", "fruit", "effect"],
+  gentle: ["soft", "kind", "kindness", "meek"],
+  kindness: ["kind", "love", "gentle", "gentleness"],
+  danger: ["destruction", "ruin", "calamity", "fall"],
+  diligent: ["diligence", "labour", "labor"],
+  lazy: ["idle", "idleness", "sluggard", "sloth"],
+  mental: ["mind"],
+  material: ["matter", "physical"],
+  fleeting: ["vanity", "bubble", "vapour", "passing"],
+  passing: ["fleeting", "vanity", "bubble"],
+  harshness: ["harsh", "anger", "hate", "hatred"],
+  gentleness: ["gentle", "soft", "kind"],
+  meekness: ["meek", "humble", "lowly"],
+  domination: ["dominion", "force"],
+  virtue: ["boast"]
+};
+
+function choiceBag(option) {
+  const bag = new Set();
+  const add = (t) => {
+    const s = String(t || "").toLowerCase();
+    if (!s || s.length < 3 || CHOICE_STOP.test(s)) return;
+    if (bag.has(s)) return;
+    bag.add(s);
+    for (const x of CHOICE_KIN[s] || []) add(x);
+    for (const x of archaicOfSafe(s)) add(x);
+  };
+  for (const t of contentStems(option)) add(t);
+  for (const w of String(option || "").toLowerCase().split(/[^a-z']+/)) add(contentStems(w)[0] || w);
+  return [...bag];
+}
+
+function archaicOfSafe(t) {
+  return [];
+}
+
+function choiceNegSpans(text) {
+  const raw = String(text || "");
+  const out = [];
+  const rx = /\b(?:not to|never|without|do not|don't|detachment from|free from|warns? against|against|not)\s+([^.,;:?]+)/gi;
+  for (const m of raw.matchAll(rx)) out.push(m[0]);
+  return out;
+}
+
+function inNeg(term, text) {
+  return choiceNegSpans(text).some((sp) => namesSubject(sp, [term], 1));
+}
+
+function optionHead(option) {
+  const words = String(option || "").toLowerCase().split(/[^a-z']+/).filter((w) => w.length >= 3 && !CHOICE_STOP.test(w));
+  return contentStems(words[0] || "")[0] || words[0] || "";
+}
+
+function otherActsOnYou(term, text) {
+  return new RegExp(`\\b(?:that|which|who|whoe?ver)\s+${String(term).replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(?:e?s|ed|ing)?\\s+(?:you|us|me|them)\\b`, "i").test(text);
+}
+
+function choicePolarity(text, bag, head) {
+  if (!text || !bag.length) return 0;
+  let n = 0;
+  for (const t of bag) {
+    if (!namesSubject(text, [t], 1)) continue;
+    if (otherActsOnYou(t, text) && t === head) continue;
+    if (otherActsOnYou(t, text) && t !== head) continue;
+    const w = head && t === head ? 1.6 : 0.4;
+    n += inNeg(t, text) ? -1.2 * w : w;
+  }
+  return n;
+}
+
+function choiceScore(passage, theme, option, other, passageVector) {
+  const bag = choiceBag(option);
+  const head = optionHead(option);
+  const lex = choicePolarity(theme, bag, head) + choicePolarity(passage, bag, head);
+  const pv = typeof passageVector === "function" ? passageVector(passage) : null;
+  const ov = typeof passageVector === "function" ? passageVector(option) : null;
+  const tv = theme && typeof passageVector === "function" ? passageVector(theme) : null;
+  const c1 = vecCos(pv, ov);
+  const c2 = tv ? vecCos(tv, ov) : null;
+  const meaning = [c1, c2].filter((x) => x != null);
+  const mean = meaning.length ? meaning.reduce((a, b) => a + b, 0) / meaning.length : 0;
+  // Meaning is a tie-breaker only: a clear lexical or negation reading wins.
+  return lex * 0.55 + (meaning.length ? 0.2 * mean : 0);
+}
+
+function clipPhrase(text, n = 9) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  if (words.length <= n) return words.join(" ");
+  return `${words.slice(0, n).join(" ")}…`;
+}
+
+/** Either/or synthesis from the retrieved passages only. A hedge when the lean is not clear. */
+function addChoiceFindings(plan, intents, { passageVector } = {}) {
+  for (const it of intents) {
+    const choice = it.intent.choice;
+    if (!choice || choice.length < 2) continue;
+    const [left, right] = choice;
+    const leads = it.groups.filter((g) => !g.bridge && g.items[0]).map((g) => ({ g, e: g.items[0] }));
+    if (!leads.length) continue;
+    const leans = leads.map(({ g, e }) => {
+      const theme = it.intent.themeOf?.[g.source.id] || it.intent.themeOf?.[e.sourceId] || "";
+      const sl = choiceScore(e.raw || e.text, theme, left, right, passageVector);
+      const sr = choiceScore(e.raw || e.text, theme, right, left, passageVector);
+      const margin = sl - sr;
+      let side = "none";
+      if (Math.abs(margin) >= 0.12 || (Math.max(sl, sr) >= 0.2 && Math.abs(margin) >= 0.08)) side = margin > 0 ? "left" : "right";
+      return { id: e.id, side, sl, sr, phrase: clipPhrase(e.text, 9) };
+    });
+    const decided = leans.filter((x) => x.side !== "none");
+    const sides = new Set(decided.map((x) => x.side));
+    let how = "unsettle";
+    let toward = null;
+    if (decided.length >= Math.max(2, leads.length - (leads.length >= 3 ? 1 : 0)) && sides.size === 1) {
+      how = "unanimous";
+      toward = decided[0].side;
+    } else if (sides.size >= 2) {
+      how = "split";
+    }
+    const evidence = leads.map((x) => x.e.id);
+    it.findings.unshift({
+      type: "choice",
+      how,
+      evidence,
+      toward,
+      left,
+      right,
+      win: toward === "left" ? left : toward === "right" ? right : null,
+      lose: toward === "left" ? right : toward === "right" ? left : null,
+      leans,
+      strength: how === "unanimous" ? 0.8 : how === "split" ? 0.72 : 0.55
+    });
+  }
 }
 
 /** A vector for any evidence item: scripture rows from the int8 index, others from the cache. */

@@ -75,8 +75,22 @@ export async function runReasoning(planIn, io) {
       iv.push(text === plan.question ? qv : await io.queryVector(text).catch(() => null));
     }
   }
+  // v7: each named book in a premise-listing question is retrieved by its stated theme, not the mixed either/or.
+  let themeVectors = null;
+  if (qv && io.queryVector && plan.intents.some((it) => it.themeOf)) {
+    themeVectors = [];
+    for (const it of plan.intents) {
+      const map = {};
+      for (const [id, theme] of Object.entries(it.themeOf || {})) {
+        if (io.deadline && now() > io.deadline) break;
+        // eslint-disable-next-line no-await-in-loop
+        map[id] = await io.queryVector(theme).catch(() => null);
+      }
+      themeVectors.push(map);
+    }
+  }
   const t1 = now();
-  const gathered = reasonCandidates(plan, io.lib, { queryVector: qv, intentVectors: iv });
+  const gathered = reasonCandidates(plan, io.lib, { queryVector: qv, intentVectors: iv, themeVectors });
   const t2 = now();
   const need = gathered.needVectors;
   let embedded = 0;

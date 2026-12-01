@@ -309,6 +309,14 @@ Set 5 (`eval/reasoning/fresh_set5.mjs`, 36 items) was written and scored before 
 - **Routing.** One named book asked without a question word ("Give me the Bible's advice on anger") goes to reasoning; open/read/download orders do not; the first-aid manual stays core.
 - Fresh sets: `fresh_set6.mjs` (49 items, written before v6 changes) and `fresh_set7.mjs` (26 items, held out from tuning); `node eval/reasoning/fresh_run.mjs <out> --set6|--set7`.
 
+## v7 (nr7)
+
+- **Premise-listing either/or.** "If A teaches X, B teaches Y, … is it P or Q?" (any library books, any alternatives): each named book is read on its stated theme, not on a mix of every theme and the either/or. One best passage per book is quoted when that is enough.
+- **Grounded synthesis.** A short analysis line, built only from those passages (and the question's own words), says when they all point to one alternative, or which side each leans, or that the passages do not settle it. Conflicts and negation in the theme or passage ("not to force outcomes", "detachment from the fruits", "without claiming the results") are read before a direction is stated. No invented claims; a hedge if the lean is not clear.
+- **Voice.** These answers stay on the reasoning path (no "Sit with this one" opener, at most one short "not a verdict" line in the analysis heading).
+- Retrieval for a stated theme that the book words differently ("not to force outcomes" / "acts without claiming the results") uses the theme's own meaning vector and everyday/old-wording kins (outcome → result).
+- Fresh sets: `fresh_set8.mjs` (18 items, written before v7 changes) and `fresh_set9.mjs` (12 items, held out from tuning); `node eval/reasoning/fresh_run.mjs <out> --set8|--set9`.
+
 ## Commands (box, x86 node; not phone numbers)
 
 * Any questions: `node eval/reasoning/run_questions.mjs questions.jsonl out.json` (one `{"q": "..."}`

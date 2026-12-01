@@ -184,6 +184,81 @@ function mentions(text, source) {
   return firstAt(text, source) >= 0;
 }
 
+
+/** Alternatives in an either/or question: "are we meant to P or Q?" -> [P, Q] or null. */
+export function eitherOptions(text) {
+  const raw = String(text || "").replace(/[?.!]+$/g, "").trim();
+  const cue = /\b(?:are we(?: meant)? to|should we|shall we|are we to|is it|is that|is there|do they point to|does (?:that|this|it) mean(?: we should)?|which is it,|whether(?: we should)?|is the (?:path|teaching|universe|way)|is (?!never\b|not\b|only\b))/gi;
+  let start = -1;
+  for (const m of raw.matchAll(cue)) start = m.index;
+  const tail = start >= 0 ? raw.slice(start) : raw;
+  let body = tail.replace(/^(?:are we(?: meant)? to|should we(?: be)?|shall we|are we to|is it|is that|is there|do they point to|does (?:that|this|it) mean(?: we should)?|which is it,|whether(?: we should)?|is the (?:path|teaching|universe|way)|is)\s+/i, "").trim();
+  // "is pride a virtue or a danger" -> "a virtue or a danger"
+  body = body.replace(/^(?:[\w']+\s+)(?=(?:a|an|the)\s+\w+\s+or\s+(?:a|an|the)\s+)/i, "");
+  const bits = body.split(/\s+or\s+(?:to\s+|with\s+|in\s+|being\s+)?/i).map((x) => x.replace(/^(?:to|with|in|a|an|the)\s+/i, "").replace(/[?,;:]+$/g, "").trim()).filter((x) => x.split(/\s+/).length >= 1 && x.length >= 2);
+  if (bits.length < 2) return null;
+  const left = bits[bits.length - 2];
+  const right = bits[bits.length - 1];
+  if (left.split(/\s+/).length > 14 || right.split(/\s+/).length > 14) return null;
+  if (left.toLowerCase() === right.toLowerCase()) return null;
+  return [left, right];
+}
+
+const TEACH_VERB = /\b(?:teaches?|says?|said|holds?|shows?|tells?\s+us(?:\s+to)?|asks\s+us(?:\s+to)?|warns?(?:\s+against|\s+of)?|urges?|calls\s+for|points?\s+to|describes?|presents?|offers?|speaks?\s+(?:of|about)|praises?)\b/i;
+
+/**
+ * "If A teaches X, B teaches Y, … is it P or Q?": per-source themes and the two alternatives.
+ * Generic: any library sources, any either/or. A shared "A and B both teach X" assigns X to both.
+ */
+
+function themeFocus(theme, sources) {
+  const f = focusOf(theme, sources, []);
+  const light = /^(?:that|this|they|them|their|with|from|into|have|has|had|been|were|was|are|for|the|and|our|own|one|ones|should|would|could|must|does|did|not|but|over|never|also|than|then|very)$/i;
+  const extra = [];
+  for (const w of String(theme || "").toLowerCase().split(/[^a-z']+/)) {
+    if (w.length < 3 || light.test(w)) continue;
+    extra.push(contentStems(w)[0] || w);
+  }
+  return [...new Set([...f, ...extra])].slice(0, 8);
+}
+
+export function premiseThemes(text, sources) {
+  const raw = String(text || "");
+  const choice = eitherOptions(raw);
+  const listed = (sources || []).map((s) => ({ s, at: firstAt(raw, s) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+  const both = raw.match(/\bboth\s+(?:teach|say|hold|speak)(?:es|s)?(?:\s+(?:of|about|on))?\s+(.+?)(?:,\s*(?:are|is|should|do|does|which|whether)|$)/i);
+  const qAt = raw.search(/,\s*(?:then\s+)?(?:are we|is it|is that|is there|is (?:strength|pride|mind|the|lasting|wanting|humility)|should we|shall we|are we to|do they point|does (?:that|this|it)|which(?: is it)?|whether\b)/i);
+  const focusBy = {};
+  const themeOf = {};
+  if (both && listed.length >= 2) {
+    const theme = both[1].replace(/[?!,;.\s]+$/g, "").replace(/(?:[,;\s]+(?:and|or|the|a|an))+$/i, "").replace(/^[\s,]*?(?:about|on|regarding|concerning)\s+/i, "").trim();
+    const f = themeFocus(theme, sources);
+    for (const x of listed) {
+      if (f.length) focusBy[x.s.id] = f;
+      themeOf[x.s.id] = theme;
+    }
+  } else if (listed.length >= 1) {
+    for (let i = 0; i < listed.length; i += 1) {
+      const end = i + 1 < listed.length ? listed[i + 1].at : (qAt >= listed[i].at ? qAt : raw.length);
+      const seg = raw.slice(listed[i].at, end);
+      const m = TEACH_VERB.exec(seg);
+      if (!m) continue;
+      let theme = seg.slice(m.index + m[0].length).replace(/^(?:\s*(?:us(?:\s+to)?|that(?:\s+we|\s+one|\s+the|\s+a|\s+an)?|one)\s+)/i, " ").replace(/[,\s]+$/g, "").replace(/^\s+/, "").trim();
+      if (/^the same\b/i.test(theme) && i) {
+        const prev = themeOf[listed[i - 1].s.id];
+        if (prev) theme = prev;
+      }
+      theme = theme.replace(/(?:[,;\s]+(?:and|or|the|a|an))+$/i, "").replace(/^[\s,]*?(?:about|on|regarding|concerning)\s+/i, "").replace(/[?!.]+$/g, "").trim();
+      if (!theme || theme.split(/\s+/).length > 16) continue;
+      const f = themeFocus(theme, sources);
+      if (f.length) focusBy[listed[i].s.id] = f;
+      themeOf[listed[i].s.id] = theme;
+    }
+  }
+  const ready = Object.keys(focusBy).length >= 1 && (listed.length >= 2 || choice);
+  return { focusBy: ready ? focusBy : null, themeOf: ready || choice ? (Object.keys(themeOf).length ? themeOf : null) : null, choice };
+}
+
 /** Exact places in one clause, each bound to its own book: [{ sourceId, ref }]. */
 const BOOK_WORD = { tao: /\b(?:tao|laozi|lao[\s-]?tzu)\b/i, gita: /\b(?:gita|bhagavad)\b/i, dhammapada: /\bdhammapada\b/i, kybalion: /\bkybalion\b/i };
 function ownsRef(text, r) {
@@ -340,6 +415,7 @@ export function planReasoning(text, { entries: entriesIn = [], single = false } 
     // "what does it say about the internet": "it" is the book, not the last subject, once this part has its own.
     const sourcePronoun = /\b(?:does|do|did)\s+(?:it|they|he|she)\s+(?:say|teach|tell|mention|write|describe)\b|\b(?:it|they)\s+(?:says?|teach(?:es)?|tells?|mentions?|writes?)\b/gi;
     const back = /\b(?:it|them|this|that|they|these|those|each|either|him|her|his|instead|so|too|also)\b/i.test(lineFree.replace(/\b(?:that|which)\s+(?:says|said)\b/gi, " ").replace(focus.length ? sourcePronoun : /$^/, " "));
+    const ownFocus = focus.slice();
     if (intents.length && (!focus.length || back)) focus = [...new Set([...intents[intents.length - 1].focus, ...focus])];
     if (!focus.length && myLines.length) {
       const ls = [...new Set(myLines.flatMap((l) => contentStems(l.line)))].filter((x) => !FILLER.has(x) && !isFiller(x));
@@ -372,8 +448,21 @@ export function planReasoning(text, { entries: entriesIn = [], single = false } 
       const distinct = new Set(Object.values(per).map((f) => f.join(" ")));
       if (Object.keys(per).length >= 2 && distinct.size >= 2) focusBy = per;
     }
+    // v7: "If A teaches X, B teaches Y, is it P or Q?": each named book is read on its stated theme,
+    // and the either/or is kept for a grounded synthesis, not mixed into retrieval.
+    const prem = premiseThemes(clause, ownReal.length ? ownReal : sources);
+    if (prem.focusBy) focusBy = { ...(focusBy || {}), ...prem.focusBy };
+    if (prem.focusBy && Object.keys(prem.focusBy).length) {
+      const union = [...new Set(Object.values(prem.focusBy).flat())];
+      if (union.length) focus = union;
+    }
+    // A later part with its own book and subject ("...and what the Dhammapada says about compassion")
+    // is read on that subject, not on the part before's words mixed in.
+    if (intents.length && ownReal.length === 1 && ownFocus.length) {
+      focusBy = { ...(focusBy || {}), [ownReal[0].id]: ownFocus };
+    }
     const about = subjectText(lineFree, named, [...sec.names, ...ownAbsent.map((a) => a.name), ...absent.flatMap((a) => [a.name.replace(/^the\s+/i, ""), ...(a.owner ? [a.owner] : [])])]);
-    const intent = { kind, text: clause, about, focus, focusBy, pair, sources: ids, refs, speakers, lines: myLines.map((l) => l.line), absent: ownAbsent.map((a) => a.name), against: null, ...(oneOfHere ? { oneOf: { name: dn.unclear[dn.oneOf.indexOf(oneOfHere)], cands: oneOfHere.ids.map((id) => resolve(entries.find((e) => e.id === id)?.title || "", entries).find((s) => s.id === id)).filter(Boolean) } } : {}) };
+    const intent = { kind, text: clause, about, focus, focusBy, pair, sources: ids, refs, speakers, lines: myLines.map((l) => l.line), absent: ownAbsent.map((a) => a.name), against: null, ...(prem.choice ? { choice: prem.choice, themeOf: prem.themeOf || null } : prem.themeOf ? { themeOf: prem.themeOf } : {}), ...(oneOfHere ? { oneOf: { name: dn.unclear[dn.oneOf.indexOf(oneOfHere)], cands: oneOfHere.ids.map((id) => resolve(entries.find((e) => e.id === id)?.title || "", entries).find((s) => s.id === id)).filter(Boolean) } } : {}) };
     // A clause that answers, reverses or is weighed against the one before ("and what does Jesus say
     // instead?", "how does Krishna answer him?"): its passages are compared with that clause's.
     if (intents.length && (ANSWERS.test(clause) || (kind === "conflict" || kind === "agree") && back && !own.length)) {

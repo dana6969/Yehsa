@@ -15,19 +15,23 @@ import { FRESH_SET_3 } from "./fresh_set3.mjs";
 import { FRESH_SET_4 } from "./fresh_set4.mjs";
 import { FRESH_SET_5 } from "./fresh_set5.mjs";
 import { FRESH_SET_6, SET6_DOCS } from "./fresh_set6.mjs";
+import { FRESH_SET_8 } from "./fresh_set8.mjs";
+import { FRESH_SET_9 } from "./fresh_set9.mjs";
 import { FRESH_SET_7 } from "./fresh_set7.mjs";
 import { BOX_DOCS } from "./box_engine.mjs";
 
 const outFile = process.argv.slice(2).find((a) => !a.startsWith("--")) || null;
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") || null;
 const SET7 = process.argv.includes("--set7");
+const SET8 = process.argv.includes("--set8");
+const SET9 = process.argv.includes("--set9");
 const SET6 = process.argv.includes("--set6") || SET7;
 const engine = await makeEngine({ ...(process.argv.includes("--words-only") ? { meaning: false } : {}), ...(SET6 ? { docs: [...BOX_DOCS, ...SET6_DOCS] } : {}) });
 const titles = [...new Set([...engine.lib.verses.values(), ...engine.lib.plain].map((s) => s.title))];
 const isKjv = (id) => id === "book:kjv" || String(id).startsWith("scripture:");
 
 const rows = [];
-const SET = SET7 ? FRESH_SET_7 : SET6 ? FRESH_SET_6 : process.argv.includes("--set5") ? FRESH_SET_5 : process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
+const SET = SET9 ? FRESH_SET_9 : SET8 ? FRESH_SET_8 : SET7 ? FRESH_SET_7 : SET6 ? FRESH_SET_6 : process.argv.includes("--set5") ? FRESH_SET_5 : process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
 // Wrong claims (the headline number): something Yehsa states that the passages or the library do not
 // support. A hedge ("not clear", no label) is never a wrong claim.
 const LIB_TITLES = /\b(?:Tao Te Ching|Tao|Gita|Bhagavad|Dhammapada|Kybalion|Bible|Proverbs|Psalms?|Matthew|Romans|James|Ecclesiastes|Exodus|Isaiah|John|Genesis|Leviticus|Hermetica|Thrice-Greatest Hermes|Barddas|Constitution|Great War|ATP|survival manual|Library)\b/i;
@@ -97,8 +101,52 @@ function wrongClaims(item, r, got) {
     const extra = (r.citations || []).filter((c) => isKjv(c.sourceId) && !item.onlyKjv.some((ok) => String(c.ref || "").includes(ok)));
     if (extra.length) out.push(`padding: ${extra.map((c) => c.ref).join("; ").slice(0, 80)}`);
   }
+  const allText = `${said}\n${(r.reasoning?.analysis || []).map((a) => a.text).join(" ")}`;
+  if (/Sit with this one for a moment|Want another passage on this, or a different theme/i.test(allText)) out.push("filler opener or follow-up on a premise-listing question");
+  if ((allText.match(/not a verdict/gi) || []).length > 1) out.push("duplicated disclaimers");
+  if (item.choiceLean) {
+    const a = analysisOrText(r, said);
+    const claimsAll = /\ball (?:two|three|four|five|these|\d+) point/i.test(a) || /\bpoint toward\b/i.test(a);
+    const left = firstOption(item);
+    const right = secondOption(item);
+    if (item.choiceLean === "left" && pointsAt(a, right) && !pointsAt(a, left)) out.push("choice leans the wrong way (right instead of left)");
+    if (item.choiceLean === "right" && pointsAt(a, left) && !pointsAt(a, right)) out.push("choice leans the wrong way (left instead of right)");
+  }
+  if (item.choiceSplit && /\ball (?:two|three|four|five|these|\d+) point toward\b/i.test(analysisOrText(r, said))) out.push("unanimous lean on a split question");
   return out;
 }
+function analysisOrText(r, said) {
+  const a = (r.reasoning?.analysis || []).map((x) => x.text).join(" ");
+  return a || said;
+}
+function optionParts(item) {
+  const m = String(item.q || "").match(/\b(?:or)\s+(?:to\s+|with\s+|in\s+)?([^?]+)\??$/i);
+  // filled in item checks below when needed
+  return m;
+}
+function firstOption(item) {
+  const parts = splitOptions(item.q);
+  return parts && parts[0];
+}
+function secondOption(item) {
+  const parts = splitOptions(item.q);
+  return parts && parts[1];
+}
+function splitOptions(q) {
+  const t = String(q || "");
+  const tail = t.match(/(?:are we(?: meant)? to|should we|shall we|is it|is that|is (?:strength|pride|mind|the (?:path|teaching|universe|way)|lasting satisfaction)(?: found)?(?: in)?|are we to repay|do they point to|is the (?:path|teaching|universe)|is wanting more the way,|should we be|is mind|is the teaching to)\s+(.+)$/i);
+  const body = tail ? tail[1].replace(/[?]+$/, "").trim() : t;
+  const bits = body.split(/\s+or\s+(?:to\s+|with\s+|in\s+|being\s+)?/i);
+  if (bits.length < 2) return null;
+  return [bits[0].replace(/^[a-z][^,]*?,\s+/i, "").trim(), bits.slice(1).join(" or ").trim()];
+}
+function pointsAt(text, option) {
+  if (!option || !text) return false;
+  const words = option.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 5);
+  if (!words.length) return new RegExp(option.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 24), "i").test(text);
+  return words.filter((w) => new RegExp(`\\b${w}`, "i").test(text)).length >= Math.min(2, words.length);
+}
+
 for (const item of SET) {
   if (only && !only.includes(item.id)) continue;
   // eslint-disable-next-line no-await-in-loop
@@ -134,6 +182,15 @@ for (const item of SET) {
     const miss = item.refs.filter((rx) => !refs.some((x) => new RegExp(rx, "i").test(x)));
     checks.refs = !miss.length;
     if (miss.length) fails.push(`refs missing: ${miss.join(", ")}`);
+  }
+  if (item.analysisKeys) {
+    const blob = `${analysisText}\n${text}`;
+    if (!new RegExp(item.analysisKeys, "i").test(blob)) fails.push(`analysis missing /${item.analysisKeys}/`);
+    // A premise-listing either/or with a required lean needs an analysis line, not quotes alone.
+    if (!analysisText.trim()) fails.push("no analysis line for the either/or");
+  }
+  if (item.choiceLean || item.choiceSplit || item.noChoice) {
+    if (!analysisText.trim() && (item.choiceLean || item.choiceSplit)) fails.push("no synthesis for the either/or");
   }
   if (item.verdict) {
     // Only an explicit verdict line counts: "Verdict: they agree ..." / "Verdict: they disagree ...".

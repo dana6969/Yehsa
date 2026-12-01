@@ -26,7 +26,7 @@ const TEMPLATE_VOCAB = new Set(("could agrees disagrees words warns brings keep 
   + " negates does clearly agree disagree neither nor emphasise be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither"
   + " verdict they agree disagree take takes side urges protects refuses well overcome needed reverses earlier rule answered given gives partly clear"
   + " agreeing disagreeing can these passages enough evidence your library found nothing whether nothing quoted named had sources"
-  +  " see below one answering way what treats to get better approval disapproval negates says not by is how").split(/\s+/));
+  +  " see below one answering way what treats to get better approval disapproval negates says not by is how toward towards rather than leans lean leaning settle settles settled").split(/\s+/));
 
 function words(text) {
   return String(text || "").toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9'/]+/).filter(Boolean).map((w) => w.replace(/^'+|'+$/g, ""));
@@ -150,6 +150,7 @@ export const REASON_MODES = ["conservative", "full"];
 export const DEFAULT_REASON_MODE = "conservative";
 const HP_HOWS = new Set(["forbid", "command", "refuse"]);
 export function ruleBacked(f) {
+  if (f && f.type === "choice" && f.evidence?.length && (f.how === "unanimous" || f.how === "split" || f.how === "unsettle")) return true;
   if (!f || f.type !== "verdict") return false;
   if (f.how === "reversal" || f.how === "means") return true;
   if (f.how !== "stance" || !/^(?:agree|disagree)$/.test(f.verdict) || !f.lead) return false;
@@ -189,6 +190,20 @@ function sentenceFor(f, ctx) {
   const w = (s) => ctx.wordOf(s) || s;
   const F = ctx.focusWord;
   switch (f.type) {
+    case "choice": {
+      if (f.how === "unanimous" && f.win && f.lose) {
+        const nsrc = f.evidence.length;
+        const who = nsrc === 2 ? "These passages" : nsrc === 3 ? "All three" : `All ${nsrc}`;
+        const bits = (f.leans || []).filter((l) => l.side === f.toward).map((l) => `${t(l.id)} ${n(l.id)} ("${clip(l.phrase, 9)}")`);
+        return `${who} point toward "${f.win}" rather than "${f.lose}": ${list(bits)}.`;
+      }
+      if (f.how === "split") {
+        const bits = (f.leans || []).filter((l) => l.side !== "none").map((l) => `${t(l.id)} ${n(l.id)} leans toward "${l.side === "left" ? f.left : f.right}" ("${clip(l.phrase, 9)}")`);
+        if (!bits.length) return null;
+        return `${list(bits)}.`
+      }
+      return `The passages do not settle whether ${f.left} or ${f.right}.`;
+    }
     case "agree": {
       const [a, b] = f.evidence;
       if (f.overcome) {
@@ -356,6 +371,7 @@ export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_
     }
     for (const it of intents) for (const g of it.groups) {
       const [a, b] = g.items;
+      if (it.intent.choice) continue;
       if (!g.bridge && a && b && !b.loose && quotes.length < LIMITS.quotes - 1 && !numbers.has(b.id) && (b.score ?? 0) >= 0.85 * (a.score ?? 1)) number(b.id);
     }
   }
@@ -460,7 +476,7 @@ export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_
         const name = book || (g.source.id === "book:kjv" ? "the Bible" : shortTitle(g.source.title));
         if (conservative) {
           // v5: the subject as the question wrote it ("the meek", "punishment for injury"), not search stems.
-          const asked = (it.intent.about || "").trim();
+          const asked = (it.intent.themeOf?.[g.source.id] || it.intent.about || "").trim();
           const said = asked && asked.split(/\s+/).length <= 8 ? asked : it.focusWord;
           const line = `I couldn't find a passage in ${name} on ${said}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`;
           if (!foundSources.has(g.source.id) && !emptyNamed.some((x) => x.name === name)) emptyNamed.push({ name, word: it.focusWord });
