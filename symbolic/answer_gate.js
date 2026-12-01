@@ -54,9 +54,7 @@ export function compoundParts(raw) {
   return { math, other };
 }
 
-export function isEmergency(raw) {
-  return /\b(nosebleed|choking|can'?t breathe|cannot breathe|not breathing|cpr|anaphyla|epinephrine|seizure|heart attack|chest pressure|shock|chemical.{0,12}eye|unresponsive|severe bleeding|tourniquet)\b/i.test(String(raw || ""));
-}
+export { isEmergency } from "./emergency_cue.js";
 
 export function reassurance() {
   return "You can be afraid and still do the next care step.";

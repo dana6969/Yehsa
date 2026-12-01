@@ -9,7 +9,7 @@
 import { stem } from "../reasoning/bm25.js";
 import { EXACT_REF, hasCompareCue, namedSources, refNearSource, topicOf } from "../reasoning/compare_sources.js";
 import { scriptureContext } from "../scripture_guard.js";
-import { isEmergency } from "../answer_gate.js";
+import { isEmergency } from "../emergency_cue.js";
 import { calculate } from "../calculator.js";
 import { contentStems } from "./claims.js";
 
