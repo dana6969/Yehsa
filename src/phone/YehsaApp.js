@@ -10,7 +10,8 @@ import {
   Image,
   Text,
   TextInput,
-  View
+  View,
+  InteractionManager
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -120,6 +121,8 @@ import MapLayersSection from "./MapLayersSection.js";
 import { useMapExtras } from "./map_extras.js";
 import { useRoute } from "./route/useRoute.js";
 import { routeIntent, routeIntentReply } from "../../symbolic/routing/route_intent.js";
+import { preRoute, preRouteSkips } from "../../symbolic/intent/action_first.js";
+import { docSearchNotice, documentQuery } from "../../symbolic/docs/doc_find.js";
 import { SourcesFold, followUps } from "./parts/AskTidy.js";
 import { NavBanner, RouteCard, RouteResults, RouteSearchBar, StepsSheet } from "./route/RoutePanel.js";
 import { routeMapView } from "./route/route_view.js";
@@ -152,13 +155,18 @@ import { pendingLine } from "../../symbolic/library/book_request.js";
 import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answer.js";
 import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relation.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
+import { probePlan } from "../../symbolic/reason/plan.js";
+import { probeSaysNone, singleSourceReads } from "../../symbolic/reason/reason.js";
 import { isExactRef } from "../../symbolic/library/exact_ref.js";
 import { compareAnswer } from "../../symbolic/reasoning/compare_sources.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
 import { allSources, docSource, loadCompareSources, savedDocs } from "./reasoning_sources.js";
 import { libraryPassages } from "./grounded_provider.js";
+import { noteInteraction, wireIndexGate } from "./index_gate.js";
 import { useLibraryPassagesSetting } from "./library_passages_setting.js";
+import { REASONING_SETTING_LABEL, reasoningAcrossBooksOn, useReasoningSetting } from "./reasoning_setting.js";
 import LibraryPassages from "./parts/LibraryPassages.js";
+import { reasonMessage, reasonOnPhone } from "./reason_provider.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
 import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
 import FieldPane from "./FieldPane.js";
@@ -394,6 +402,9 @@ export default function YehsaApp() {
 
   // The reader's "Library" closes the book and opens Field > Library (one Library, not two lists).
   useEffect(() => onLibraryRequest(openFieldLibrary), []);
+  // Background meaning indexing waits while the phone is in use (touch, keyboard), in the
+  // background, and (by default) off the charger. See index_gate.js.
+  useEffect(() => wireIndexGate(), []);
 
   function askFromAnywhere(text) {
     go({ type: "closeCommand" });
@@ -435,7 +446,7 @@ export default function YehsaApp() {
     <BackLayers.Provider value={layers}>
     <DisplayContext.Provider value={display}>
     <ShellContext.Provider value={shell}>
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false} onTouchStart={noteInteraction} onTouchEnd={noteInteraction}>
       <StatusBar style={themeKey === "sunlight" ? "dark" : "light"} />
       {/* R12: everything sits right on the system keyboard through react-native-keyboard-controller
           (KeyboardFrame is its avoiding view); every text box is inside this frame. */}
@@ -804,6 +815,8 @@ function sameQuestionKey(text) {
 }
 
 function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, mapPacks, onActions }) {
+  // Loads the saved "Reasoning across books (experimental)" switch (off until loaded); runAsk reads it.
+  useReasoningSetting();
   // Look it up: kept web answers, and the review cards for fresh ones.
   const web = useWebLearn();
   const [question, setQuestion] = useState("");
@@ -1121,14 +1134,47 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     pushMessage({ role: "yehsa", text: decision.undo ? "Undone on this phone." : "That one cannot be undone." });
   }
 
-  function runAsk(raw, { speak } = {}) {
+  // Compare two or more named sources (R8): a quotation from each, or a clear "not retrieved" line.
+  function compareInto(msg, compare, effective, speak) {
+    const names = compare.sources.map((s) => s.title).join(" and ");
+    Promise.all([
+      loadScriptureIndex().catch(() => null),
+      loadCompareSources(compare.sources)
+    ]).then(([index, docSources]) => {
+      const got = compareAnswer(effective, {
+        passages: index?.passages || [],
+        docSources: docSources || [],
+        entries: libraryEntriesNow()
+      }, compare);
+      patchMessage(msg, got
+        ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
+        : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
+      if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+    }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
+  }
+
+  function runAsk(raw, { speak, skipReason = false } = {}) {
     const typed = String(raw ?? "").trim();
     if (!typed) {
       setPhase("empty");
       setNotice("Type a message first.");
       return;
     }
-    if (/\b(nearest water|show water|where is water)\b/i.test(typed) || /\belevation here\b/i.test(typed)) {
+    // R17: an explicit command ("download X", "navigate to X", "calculate X") binds to its own handler
+    // before any subject engine reads the words (symbolic/intent/action_first.js, docs/intent-routing.md).
+    const bound = preRoute(typed);
+    if (bound?.family === "cannot" || bound?.family === "import") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: bound.family === "import"
+        ? `To bring in a file that is already on this phone, open Library and tap "Import a book or ZIM" (EPUB, TXT or a Kiwix ZIM file). To get a document from the web, say "download" and its title or number.`
+        : "I can't translate on this phone. Yehsa has no offline translator yet, and I won't send your words to an online one. Nothing was sent." });
+      return;
+    }
+    if (!preRouteSkips(bound, "map-query") && (/\b(nearest water|show water|where is water)\b/i.test(typed) || /\belevation here\b/i.test(typed))) {
       const kind = /\belevation\b/i.test(typed) ? "elevation" : "water";
       pushMessage({ role: "you", text: typed });
       const proposed = proposeAction(gateRef.current, {
@@ -1177,7 +1223,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       return;
     }
     // A hello, a thanks, or a yes to my last offer. Anything else goes to the notes.
-    const social = socialTurn(typed, threadMem.current);
+    const social = preRouteSkips(bound, "social") ? null : socialTurn(typed, threadMem.current);
     if (social && social.kind !== "ask") {
       stopProse();
       setQuestion("");
@@ -1191,7 +1237,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     const effective = social?.kind === "ask" ? social.ask : typed;
     // "Directions to X", "how far to X", "take me to X": open the Map with X searched and a route ready.
-    const wantsRoute = onRoute && !/\b(?:last|that|my) (?:point|waypoint|mark)\b/i.test(effective) ? routeIntent(effective) : null;
+    const wantsRoute = onRoute && !preRouteSkips(bound, "route") && !/\b(?:last|that|my) (?:point|waypoint|mark)\b/i.test(effective) ? (bound?.route || routeIntent(effective)) : null;
     if (wantsRoute) {
       stopProse();
       setQuestion("");
@@ -1204,7 +1250,37 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     // "Summary of kubark", "chapters of ATP 3-50.21", "chapter 2 of the Kybalion", "open the Bible":
     // answered from the book or document itself, never from a web search.
-    const route = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
+    // R17: "navigate to the X file" / "go to chapter 3 of X" is read as "open X" by the book routes.
+    const effectiveForRoutes = bound?.family === "library" && bound.action === "route" ? `open ${bound.bare}` : effective;
+    // Settings > "Reasoning across books (experimental)", on by default since v5: off, Ask is exactly the core
+    // path it was before reasoning (no plan, no probe); on, reasoning runs in conservative mode.
+    const reasoningOn = reasoningAcrossBooksOn();
+    const routed = preRouteSkips(bound, "book-routes") ? null : routeAsk(effectiveForRoutes, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs(), reasoning: reasoningOn });
+    const route = skipReason && routed?.kind === "reason" ? null : routed;
+    // nr2: one named source asked about one subject ("what does the Bible say about dinosaurs?"): check
+    // that source first, and say "not enough evidence in your library" when it has nothing on it. When
+    // it has something, the ordinary answer runs as before.
+    // An explicit command that skips book-routes (download, calculate, navigate-to-a-place) must not
+    // be turned into a library probe or a reasoning answer, even when the switch is on.
+    const probe = reasoningOn && !skipReason && !preRouteSkips(bound, "book-routes") && (!route || (route.kind === "book" && route.book?.entry)) ? probePlan(effective, { entries: libraryEntriesNow() }) : null;
+    if (probe) {
+      reasonOnPhone(effective, probe).then((got) => {
+        // v5: a one-source subject question (any book, manual or saved document but the first-aid
+        // manual) is answered by reading that source: its quotes, or "I couldn't find a passage".
+        if (!probeSaysNone(got?.result) && !(singleSourceReads(probe) && got?.result?.answered)) {
+          runAsk(raw, { speak, skipReason: true });
+          return;
+        }
+        stopProse();
+        setQuestion("");
+        setNotice(null);
+        pushMessage({ role: "you", text: typed });
+        setPhase("ready");
+        pushMessage({ role: "yehsa", ...reasonMessage(got.result) });
+        if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+      }).catch(() => runAsk(raw, { speak, skipReason: true }));
+      return;
+    }
     const wantsBook = route?.kind === "book" ? route.book : null;
     if (wantsBook) {
       stopProse();
@@ -1213,6 +1289,12 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       pushMessage({ role: "you", text: typed });
       setPhase("ready");
       const { req } = wantsBook;
+      if (wantsBook.ambiguous?.length) {
+        // v5: two saved documents fit the name: ask which, never pick one by score.
+        const titles = wantsBook.ambiguous.map((e) => `"${e.title}"`);
+        pushMessage({ role: "yehsa", text: `"${req.target}" fits more than one saved document: ${titles.slice(0, -1).join(", ")} or ${titles[titles.length - 1]}. Which one do you mean? Ask again with its title.` });
+        return;
+      }
       if (wantsBook.entry) {
         const msg = pushMessage({ role: "yehsa", text: `Opening "${wantsBook.entry.title}"...` });
         loadBook(wantsBook.entry.id).then((book) => {
@@ -1230,7 +1312,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         pushMessage({ role: "yehsa", text: pendingLine(req, wantsBook.offer.query || req.target, wantsBook.offer), docFound: wantsBook.offer, pendingDoc: req });
         return;
       }
-      const searchMsg = pushMessage({ role: "yehsa", text: `"${req.target}" isn't on this phone yet. Searching for it. Only the words "${req.target}" (plus "pdf") leave this phone.` });
+      const searchMsg = pushMessage({ role: "yehsa", text: `"${req.target}" isn't on this phone yet. Searching for it. Only the words "${documentQuery(wantsBook.search)}" leave this phone.` });
       documents.find(wantsBook.search).then((found) => {
         if (found.ok) lastFound.current = { ...found, query: found.query || req.target };
         patchMessage(searchMsg, found.ok
@@ -1323,6 +1405,34 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       }).catch(() => patchMessage(msg, { text: relationClarify(route.relation) }));
       return;
     }
+    // R17: reasoning across named sources or the library (symbolic/reason): numbered quotes as written,
+    // Yehsa's labeled analysis that cites them, and how sure. A comparison it can't ground falls back to
+    // the side-by-side quotes below; any other reasoning question falls back to the ordinary answer.
+    if (!skipReason && (route?.kind === "reason" || (route?.kind === "compare" && route.plan))) {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      const youId = pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      priorRef.current = { utterance: typed };
+      const names = route.plan.sources.map((s) => s.title).join(" and ");
+      const msg = pushMessage({ role: "yehsa", text: names ? `Reading ${names} and weighing what they say...` : "Reading across the books on this phone and weighing what they say..." });
+      reasonOnPhone(effective, route.plan).then((got) => {
+        if (got?.result?.answered) {
+          patchMessage(msg, reasonMessage(got.result));
+          if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+          return;
+        }
+        if (route.kind === "compare") {
+          compareInto(msg, route.compare, effective, speak);
+          return;
+        }
+        // Nothing grounded to reason over: the ordinary answer instead, as if reasoning was never tried.
+        setMessages((current) => current.filter((item) => item.id !== msg && item.id !== youId));
+        runAsk(typed, { speak, skipReason: true });
+      }).catch(() => (route.kind === "compare" ? compareInto(msg, route.compare, effective, speak) : patchMessage(msg, { text: `I couldn't read ${names || "the library"} on this phone just now.` })));
+      return;
+    }
     // Compare two or more named sources: a quotation from each, or a clear "not retrieved" line,
     // then a labeled interpretation. Exact chapter/verse lookup is left to the quote path.
     if (route?.kind === "compare") {
@@ -1334,31 +1444,39 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       priorRef.current = { utterance: typed };
       const names = route.compare.sources.map((s) => s.title).join(" and ");
       const msg = pushMessage({ role: "yehsa", text: `Looking in ${names}...` });
-      Promise.all([
-        loadScriptureIndex().catch(() => null),
-        loadCompareSources(route.compare.sources)
-      ]).then(([index, docSources]) => {
-        const got = compareAnswer(effective, {
-          passages: index?.passages || [],
-          docSources: docSources || [],
-          entries: libraryEntriesNow()
-        }, route.compare);
-        patchMessage(msg, got
-          ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
-          : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
-        if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
-      }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
+      compareInto(msg, route.compare, effective, speak);
       return;
     }
     // "Download FM 21-76", "find the Maine hunting regulations PDF": search for documents; nothing downloads until a tap.
+    // R17: an "open/read/navigate to" command for a document that is not on this phone: say so, send nothing.
+    if (bound?.family === "library") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: bound.object === "part"
+        ? `Which book or document? For example "open ${bound.bare} of the Kybalion". Nothing was sent.`
+        : `"${bound.bare}" isn't on this phone. Say "download ${bound.bare}" and I'll search for it. Nothing was sent.` });
+      return;
+    }
     const wantsDoc = documentIntent(effective);
+    if (bound?.family === "document" && !wantsDoc) {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: "Which document should I look for? Say its title or its number. Nothing was sent." });
+      return;
+    }
     if (wantsDoc) {
       stopProse();
       setQuestion("");
       setNotice(null);
       pushMessage({ role: "you", text: typed });
       setPhase("ready");
-      const docMsg = pushMessage({ role: "yehsa", text: `Searching for documents. Only the words "${wantsDoc.query}" (plus "pdf") leave this phone.` });
+      const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
         ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Tap Download on the one you want, and I'll read it and learn from it on this phone.`, docFound: found })
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
@@ -1377,7 +1495,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       here = origin;
       hereLabel = "the center of this blank canvas, not a city";
     }
-    const intent = readAssistant(effective, { here, hereLabel, held, waypoints });
+    const intent = preRouteSkips(bound, "assistant") ? { kind: "talk" } : readAssistant(effective, { here, hereLabel, held, waypoints });
     stopProse();
     setQuestion("");
     setNotice(null);
@@ -1412,7 +1530,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       if (askGen.current !== generation) return;
       const answerOne = async (text) => {
         // Weather questions go to the one weather service (live or saved copy, plus the barometer), not to the notes.
-        if (weatherIntent(text)) {
+        if (bound?.family === "weather" || (!preRouteSkips(bound, "weather") && weatherIntent(text))) {
           try {
             return await answerWeatherQuestion(text, { position });
           } catch {
@@ -1562,7 +1680,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           // A miss offers Look it up. With live look-ups on, it looks right away; the answer still waits for Keep or Toss.
           setPhase("miss");
           if (web.store.enabled) {
-            const id = pushMessage({ role: "yehsa", text: `Not in my notes yet. Searching the web now. Only the words "${webLearn.query(text, { homeState: homeStateNow() })}" leave this phone.`, question: text });
+            const id = pushMessage({ role: "yehsa", text: `Not enough evidence in your library to answer this offline. Live look-ups are on, so I'm searching the web now. Only the words "${webLearn.query(text, { homeState: homeStateNow() })}" leave this phone.`, question: text });
             lookUpLive(text, id);
           } else {
             const missId = pushMessage({ role: "yehsa", text: MISS_OFFER, lookupOffer: { question: text }, question: text });
@@ -1769,7 +1887,10 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   // Yehsa's integrated answer: verified passages from the library, added to the answer already on
   // screen within a short budget, or not at all. Offline; skipped for safety, medical and number answers.
   function attachLibrary(id, question, result, generation) {
-    libraryPassages(question, result).then((got) => {
+    // R16.1: starts only after the answer has rendered, steps aside between books, and stops the
+    // moment a newer question is asked, so typing the next question never waits on it.
+    const stale = () => askGen.current !== generation;
+    libraryPassages(question, result, { isStale: stale, afterRender: () => new Promise((resolve) => InteractionManager.runAfterInteractions(() => resolve())) }).then((got) => {
       if (!got?.passages?.length || askGen.current !== generation) return;
       patchMessage(id, { libraryPassages: got.passages, libraryLead: got.lead });
     }).catch(() => {});
@@ -1876,7 +1997,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
                 ))}
               </View>
             ) : null}
-            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} onOpen={openReader} /> : null}
+            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} kicker={item.libraryKicker || null} numbered={Boolean(item.libraryNumbered)} onOpen={openReader} /> : null}
             {item.role === "yehsa" ? <SourcesFold source={item.source ? `Source: ${item.source}` : ""} chips={item.chips} label={friendlySource} /> : (item.chips?.length ? <SourcesFold chips={item.chips} label={friendlySource} /> : null)}
             {item.role === "yehsa" && item.feedbackEligible === true ? (
               <FeedbackNote
@@ -2591,6 +2712,7 @@ function ModeButtons({ display, onChange, compact }) {
 function HelpersPane({ position, onConsent, models, onOpen, onBack, backLabel }) {
   const consented = position?.consent === true;
   const [passagesOn, setPassagesOn] = useLibraryPassagesSetting();
+  const [reasoningOn, setReasoningOn] = useReasoningSetting();
   const modelOn = Boolean(models?.selectedId);
   const rows = [
     { id: "location", label: "Location", state: consented ? "On" : "Off", toggle: () => (consented ? onConsent(false) : requestLocation({ position, confirm: confirmLocation, onConsent })) },
@@ -2607,6 +2729,13 @@ function HelpersPane({ position, onConsent, models, onOpen, onBack, backLabel })
           <Text style={styles.note}>{passagesOn ? "On: verified quotes from your books and documents can join an answer. Offline; no network." : "Off: answers show only Yehsa's core answer."}</Text>
         </View>
         <Switch accessibilityLabel="Also in your library passages" value={passagesOn} onValueChange={setPassagesOn} />
+      </View>
+      <View style={styles.helperRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.switchLabel}>{REASONING_SETTING_LABEL}</Text>
+          <Text style={styles.note}>{reasoningOn ? "On: questions across books get numbered quotes, and a verdict only when a strict rule gives one. Offline; no network." : "Off: Ask answers as it always has, without reasoning across books."}</Text>
+        </View>
+        <Switch accessibilityLabel={REASONING_SETTING_LABEL} value={reasoningOn} onValueChange={setReasoningOn} />
       </View>
       {rows.map((row) => (
         <View key={row.id} style={styles.helperRow}>

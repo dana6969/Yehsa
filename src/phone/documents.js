@@ -6,7 +6,8 @@ import { createDocService } from "../../symbolic/docs/doc_service.js";
 import { documentIntent } from "../../symbolic/docs/doc_find.js";
 import { getVector } from "../../symbolic/meaning/vector_cache.js";
 import { docFiles } from "./doc_files";
-import { embedNotes } from "./meaning_provider";
+import { embedForIndex } from "./meaning_provider";
+import { indexGate } from "./index_gate.js";
 import { createAdapter } from "./secure_adapter";
 
 export {
@@ -27,7 +28,10 @@ export const documents = createDocService({
   get fetchImpl() {
     return globalThis.fetch ? globalThis.fetch.bind(globalThis) : null;
   },
-  embed: (texts) => embedNotes(texts),
+  // Meaning indexing: a one-thread model session, and the gate decides when a batch may run
+  // (not at launch, not while you use the phone, paced; see index_gate.js).
+  embed: (texts) => embedForIndex(texts),
+  indexGate,
   randomBytes: (n) => nacl.randomBytes(n)
 });
 

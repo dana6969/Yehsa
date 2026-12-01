@@ -20,8 +20,9 @@ import { documentText } from "./doc_text.js";
 import { documentSectionAnswer } from "./section_answer.js";
 import { MAX_VECTOR_SECTIONS, documentIndexStatus } from "./index_status.js";
 import {
-  START_BATCH, nextBatchSize, packByLength, preferIds, sectionContentHash, yieldToUi
+  START_BATCH, nextBatchSize, packByLength, sectionContentHash, yieldToUi
 } from "./index_job.js";
+import { CHECKPOINT_MS } from "./index_gate.js";
 
 export { MAX_VECTOR_SECTIONS };
 
@@ -49,6 +50,7 @@ export function createDocService(io) {
   const bumpEpoch = (id) => {
     const n = (meaningEpoch.get(id) || 0) + 1;
     meaningEpoch.set(id, n);
+    io.indexGate?.poke?.(); // a job waiting at the gate sees it was cancelled
     return n;
   };
   const liveMeaning = (id, epoch) => (meaningEpoch.get(id) || 0) === epoch && catalog.docs.some((d) => d.id === id);
@@ -124,10 +126,57 @@ export function createDocService(io) {
     await writeSealed("catalog.v1", catalog);
   }
 
+  // R16.1: meaning progress is checkpointed as small sealed delta files (docv-<id>-<n>.v1, only
+  // the vectors added since the last checkpoint), not by re-sealing the whole body. On a 1,500-page
+  // PDF the body is ~15 MB; R16 re-sealed and rewrote it after every 8-32 sections, which froze the
+  // JS thread for hundreds of ms each time. The body is sealed once, when the index completes, and
+  // the deltas are then removed. A body read merges any deltas left by a kill.
+  const deltaSeq = new Map(); // id -> number of delta files on disk
+  const deltaName = (id, n) => `docv-${id}-${n}.v1`;
+
+  async function readDeltas(id, value) {
+    let n = 0;
+    for (;;) {
+      // eslint-disable-next-line no-await-in-loop
+      const got = await readSealed(deltaName(id, n + 1)).catch(() => ({ status: "empty" }));
+      if (got.status !== "ok" || !got.value) break;
+      n += 1;
+      const d = got.value;
+      if (value.model && d.model && d.model !== value.model) continue; // another model's partial
+      value.vectors = { ...(value.vectors && typeof value.vectors === "object" ? value.vectors : {}), ...(d.vectors || {}) };
+      value.hashes = { ...(value.hashes && typeof value.hashes === "object" ? value.hashes : {}), ...(d.hashes || {}) };
+      if (!value.model && d.model) value.model = d.model;
+    }
+    deltaSeq.set(id, n);
+    return value;
+  }
+
+  async function dropDeltas(id) {
+    let n = deltaSeq.get(id);
+    if (n == null) {
+      // Body never opened this session: count what is on disk.
+      n = 0;
+      // eslint-disable-next-line no-await-in-loop
+      while (await io.readFile(deltaName(id, n + 1)).catch(() => null)) n += 1;
+    }
+    for (let i = 1; i <= n; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      try { await io.deleteFile(deltaName(id, i)); } catch { /* gone */ }
+    }
+    deltaSeq.set(id, 0);
+  }
+
+  async function writeDelta(id, delta) {
+    const n = (deltaSeq.get(id) || 0) + 1;
+    await writeSealed(deltaName(id, n), delta);
+    deltaSeq.set(id, n);
+  }
+
   async function body(id) {
     if (bodies.has(id)) return bodies.get(id);
     const got = await readSealed(`doc-${id}.v1`);
-    const value = got.status === "ok" ? got.value : null;
+    let value = got.status === "ok" ? got.value : null;
+    if (value) value = await readDeltas(id, value);
     if (value) bodies.set(id, value);
     return value;
   }
@@ -135,6 +184,8 @@ export function createDocService(io) {
   async function saveBody(id, value) {
     bodies.set(id, value);
     await writeSealed(`doc-${id}.v1`, value);
+    // The whole body now holds every vector: the checkpoint deltas are no longer needed.
+    if (deltaSeq.get(id)) await dropDeltas(id);
   }
 
   function hashesOf(work) {
@@ -185,22 +236,74 @@ export function createDocService(io) {
     return { ...work, vectors, hashes, reused };
   }
 
+  // R16.1: when a batch may run is decided by io.indexGate (src/phone/index_gate.js on the phone):
+  // not at launch, not while the person is using the phone, paced after each batch. Without a gate
+  // (tests, CLI) the job only yields between batches, as before.
+  const gateKey = (id) => `doc:${id}`;
+  const gateWait = (id, epoch) => (io.indexGate
+    ? io.indexGate.wait({ key: gateKey(id), cancelled: () => !liveMeaning(id, epoch) })
+    : Promise.resolve());
+  const gateRest = (ms) => (io.indexGate ? io.indexGate.rest(ms) : yieldToUi());
+  const gateFinish = (id) => io.indexGate?.finish?.(gateKey(id));
+  const gateDemand = (id) => io.indexGate?.demand?.(gateKey(id));
+  const gateBlocked = (id) => Boolean(io.indexGate && !io.indexGate.allowed({ key: gateKey(id) }));
+  const preferSeq = new Map(); // id -> bumped when prioritize() changes what goes first
+  const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  const checkpointMs = Number.isFinite(io.checkpointMs) ? io.checkpointMs : CHECKPOINT_MS;
+
   async function runIndexVectors(id, epoch) {
     if (typeof io.embed !== "function") return false;
+    if (!catalog.docs.some((d) => d.id === id)) return false;
+    // Nothing is opened or decrypted before the gate says go, so a launch does no indexing work.
+    await gateWait(id, epoch);
+    const stop = () => {
+      indexing.delete(id);
+      emit();
+      // A superseded job (re-index started) leaves the new job's request in place.
+      if ((meaningEpoch.get(id) || 0) === epoch) gateFinish(id);
+      return false;
+    };
+    if (!liveMeaning(id, epoch)) return stop();
     const meta = catalog.docs.find((d) => d.id === id);
     const b = await body(id);
-    if (!meta || !b?.sections?.length) return false;
-    if (!liveMeaning(id, epoch)) return false;
+    if (!meta || !b?.sections?.length) return stop();
+    if (!liveMeaning(id, epoch)) return stop();
     const sections = b.sections; // no cap: every section is meaning-indexed
     let work = adoptKnownVectors({
       ...b,
       vectors: b.vectors && typeof b.vectors === "object" ? { ...b.vectors } : {},
       hashes: hashesOf(b)
     }, sections);
-    const doneCount = () => sections.filter((s) => work.vectors[s.id]).length;
-    indexing.set(id, { phase: "meaning", done: doneCount(), total: sections.length });
+    work.vectors = { ...work.vectors };
+    work.hashes = { ...work.hashes };
+
+    // One pass over the book, not one per batch: the content hash of every section, the vectors
+    // already known by hash, and the sections still missing one, grouped by hash so the same text
+    // under two ids is embedded once.
+    const hashOf = new Map();
+    for (const section of sections) hashOf.set(section.id, sectionContentHash(section));
+    const known = new Map();
+    let done = 0;
+    const waitingByHash = new Map(); // hash -> sections still missing a vector
+    const resetMissing = () => {
+      known.clear();
+      waitingByHash.clear();
+      done = 0;
+      for (const section of sections) {
+        const hash = hashOf.get(section.id);
+        if (work.vectors[section.id]) {
+          done += 1;
+          if (!known.has(hash)) known.set(hash, work.vectors[section.id]);
+        } else {
+          if (!waitingByHash.has(hash)) waitingByHash.set(hash, []);
+          waitingByHash.get(hash).push(section);
+        }
+      }
+    };
+    resetMissing();
+    indexing.set(id, { phase: "meaning", done, total: sections.length });
     emit();
-    if (doneCount() === sections.length && (work.model || meta.indexedModel)) {
+    if (done === sections.length && (work.model || meta.indexedModel)) {
       work = { ...work, model: work.model || meta.indexedModel };
       await saveBody(id, work);
       indexing.delete(id);
@@ -208,71 +311,117 @@ export function createDocService(io) {
       if (liveMeaning(id, epoch) && meta.indexedModel !== work.model) {
         await saveCatalog(updateDocument(catalog, id, { indexedModel: work.model, meaningDone: sections.length }));
       }
+      gateFinish(id);
       return true;
     }
 
-    let batchSize = START_BATCH;
-    while (doneCount() < sections.length) {
-      if (!liveMeaning(id, epoch)) {
-        indexing.delete(id);
-        emit();
-        return false;
-      }
-      const missing = sections.filter((s) => !work.vectors[s.id]);
-      if (!missing.length) break;
-      const preferredIds = preferred.get(id);
-      const ordered = preferIds(missing, (s) => s.id, preferredIds);
-      const packed = packByLength(ordered, (s) => sectionDocument(catalog.docs.find((d) => d.id === id) || meta, s), batchSize);
-      const need = packed[0] || ordered.slice(0, batchSize);
+    // The order is worked out once (and again only when prioritize() changes it): what the person is
+    // reading first, then the rest, each part grouped by length so a batch isn't padded to one long row.
+    let queue = [];
+    let qpos = 0;
+    let seenPrefer = null;
+    const rebuildQueue = () => {
+      seenPrefer = preferSeq.get(id) || 0;
       const row = catalog.docs.find((d) => d.id === id) || meta;
-      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const pending = [...waitingByHash.values()].map((group) => group[0]);
+      const pref = preferred.get(id);
+      const first = pref?.size ? pending.filter((s) => pref.has(s.id)) : [];
+      const rest = pref?.size ? pending.filter((s) => !pref.has(s.id)) : pending;
+      const lengthOrder = (list) => packByLength(list, (s) => sectionDocument(row, s), list.length || 1).flat();
+      queue = [...lengthOrder(first), ...lengthOrder(rest)];
+      qpos = 0;
+    };
+    rebuildQueue();
+
+    let batchSize = START_BATCH;
+    let dirty = false;
+    let saved = false;
+    let lastSave = clock();
+    let delta = { vectors: {}, hashes: {} }; // vectors added since the last checkpoint
+    const checkpoint = async () => {
+      const out = delta;
+      delta = { vectors: {}, hashes: {} };
+      if (Object.keys(out.vectors).length) await writeDelta(id, { ...out, model: work.model || null });
+      dirty = false;
+      saved = true;
+      lastSave = clock();
+    };
+    let firstBatch = true;
+    while (done < sections.length) {
+      if (!liveMeaning(id, epoch)) return stop();
+      if ((preferSeq.get(id) || 0) !== seenPrefer) rebuildQueue();
+      const need = [];
+      while (need.length < batchSize && qpos < queue.length) {
+        const section = queue[qpos];
+        qpos += 1;
+        if (waitingByHash.has(hashOf.get(section.id))) need.push(section);
+      }
+      if (!need.length) break;
+      if (!firstBatch) {
+        // About to wait (paused, in use, charger, another book's turn): save what is done first, so
+        // nothing waits unsaved, and show it as paused rather than building.
+        if (gateBlocked(id)) {
+          if (dirty) await checkpoint();
+          indexing.set(id, { phase: "meaning", done, total: sections.length, waiting: true });
+          emit();
+          // eslint-disable-next-line no-await-in-loop
+          await gateWait(id, epoch);
+          if (!liveMeaning(id, epoch)) return stop(); // deleted or re-index started while waiting
+          indexing.set(id, { phase: "meaning", done, total: sections.length });
+          emit();
+        }
+      }
+      firstBatch = false;
+      const row = catalog.docs.find((d) => d.id === id) || meta;
+      const t0 = clock();
       // eslint-disable-next-line no-await-in-loop
       const got = await io.embed(need.map((s) => sectionDocument(row, s)));
-      const took = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
-      if (!liveMeaning(id, epoch)) {
-        indexing.delete(id);
-        emit();
-        return false; // deleted or re-index started while this batch ran
-      }
+      const took = clock() - t0;
+      if (!liveMeaning(id, epoch)) return stop(); // deleted or re-index started while this batch ran
       if (!got?.vectors) {
-        indexing.delete(id);
-        emit();
-        return false; // no model on this phone: answers still work by words
+        if (dirty) await checkpoint().catch(() => {});
+        return stop(); // no model on this phone: answers still work by words
       }
       if (work.model && got.model && work.model !== got.model) {
         // Different on-device model than the stored partial: start the meaning index over.
         work = { ...work, vectors: {}, hashes: {}, model: got.model };
+        delta = { vectors: {}, hashes: {} };
+        await saveBody(id, work); // once; drops the old model's deltas
+        resetMissing();
+        rebuildQueue();
+        continue;
       }
-      work = mergeSectionVectors(work, need.map((s) => s.id), got.vectors, got.model);
-      const hashes = hashesOf(work);
-      const known = hashIndexOf(work, sections);
-      for (const section of need) {
-        const hash = sectionContentHash(section);
-        hashes[section.id] = hash;
-        if (work.vectors[section.id]) known.set(hash, work.vectors[section.id]);
-      }
-      // Same text under a new section id picks up the just-written vector.
-      for (const section of sections) {
-        const hash = sectionContentHash(section);
-        if (!work.vectors[section.id] && known.has(hash)) {
-          work.vectors[section.id] = known.get(hash);
-          hashes[section.id] = hash;
+      work.model = got.model || work.model;
+      need.forEach((section, i) => {
+        const merged = mergeSectionVectors({ vectors: {} }, [section.id], [got.vectors?.[i]], got.model).vectors[section.id];
+        if (!merged) return;
+        const hash = hashOf.get(section.id);
+        known.set(hash, merged);
+        // Same text under another section id picks up the just-written vector.
+        for (const sibling of waitingByHash.get(hash) || [section]) {
+          if (!work.vectors[sibling.id]) done += 1;
+          work.vectors[sibling.id] = merged;
+          work.hashes[sibling.id] = hash;
+          delta.vectors[sibling.id] = merged;
+          delta.hashes[sibling.id] = hash;
         }
-      }
-      work = { ...work, hashes };
-      // Seal after each batch so a kill loses at most one batch, never a half-written file
-      // (native writes are atomic) and never a complete-looking corrupt index.
-      await saveBody(id, work);
-      indexing.set(id, { phase: "meaning", done: doneCount(), total: sections.length });
+        waitingByHash.delete(hash);
+      });
+      // Answers see the new vectors at once (memory). Progress is sealed as a small delta file at
+      // checkpoints (the first batch, then every few seconds, and before any wait), never by
+      // re-sealing the whole body. A kill loses at most one checkpoint's batches, never a
+      // half-written file (native writes are atomic) and never a complete-looking corrupt index
+      // (the catalog is marked done only after the full body is sealed).
+      work = { ...work };
+      bodies.set(id, work);
+      dirty = true;
+      if (!saved || clock() - lastSave >= checkpointMs) await checkpoint();
+      indexing.set(id, { phase: "meaning", done, total: sections.length });
       emit();
-      if (doneCount() < sections.length) await yieldToUi();
+      if (done < sections.length) await gateRest(took);
       batchSize = nextBatchSize(need.length, took);
     }
-    if (!liveMeaning(id, epoch)) {
-      indexing.delete(id);
-      emit();
-      return false;
-    }
+    if (!liveMeaning(id, epoch)) return stop();
     const allowed = new Set(sections.map((s) => s.id));
     const pruned = { ...work.vectors };
     const prunedHashes = hashesOf(work);
@@ -288,6 +437,7 @@ export function createDocService(io) {
     emit();
     indexing.delete(id);
     await saveCatalog(updateDocument(catalog, id, { indexedModel: work.model, meaningDone: sections.length }));
+    gateFinish(id);
     return true;
   }
 
@@ -356,7 +506,9 @@ export function createDocService(io) {
       await saveBody(id, { pages: read.pages, sections, outline: Array.isArray(read.outline) ? read.outline : [], vectors: null, model: null });
       await saveCatalog(addDocument(catalog, meta));
       onStep?.({ phase: "saved" });
-      // Meaning vectors after the save, in the background. Answers work by words meanwhile.
+      // Meaning vectors after the save, in the background (asked for: the person downloaded it), paced
+      // by the gate. Answers work by words meanwhile.
+      gateDemand(id);
       const vectorsDone = indexVectors(id).catch(() => false);
       return { ok: true, meta, vectorsDone };
     },
@@ -401,6 +553,7 @@ export function createDocService(io) {
     async remove(id) {
       await load();
       bumpEpoch(id);
+      gateFinish(id);
       bodies.delete(id);
       indexing.delete(id);
       await saveCatalog(deleteDocument(catalog, id));
@@ -409,6 +562,7 @@ export function createDocService(io) {
       } catch {
         // Already gone.
       }
+      await dropDeltas(id).catch(() => {});
       bodies.delete(id);
       emit();
       return { ok: true };
@@ -452,6 +606,7 @@ export function createDocService(io) {
       emit();
       indexing.delete(id);
       emit();
+      gateDemand(id);
       const vectorsDone = indexVectors(id).catch(() => false);
       return { ok: true, sections: sections.length, vectorsDone };
     },
@@ -469,12 +624,25 @@ export function createDocService(io) {
           if (Math.abs(section.page - n) <= 2) set.add(section.id);
         }
       }
-      if (set.size) preferred.set(id, set);
+      if (set.size) {
+        preferred.set(id, set);
+        preferSeq.set(id, (preferSeq.get(id) || 0) + 1);
+      }
       const meta = catalog.docs.find((d) => d.id === id);
       if (meta && !meta.indexedModel && typeof io.embed === "function") {
+        // Opening a book is asking for it: its meaning index may run (paced) even off the charger.
+        gateDemand(id);
         indexVectors(id).catch(() => false);
       }
       return { ok: true, preferred: set.size };
+    },
+    /** Library "Build meaning index": run this document's meaning index now (paced, pausable). */
+    buildMeaning(id) {
+      const meta = catalog.docs.find((d) => d.id === id);
+      if (!meta || meta.indexedModel || typeof io.embed !== "function") return { ok: false };
+      gateDemand(id);
+      indexVectors(id).catch(() => false);
+      return { ok: true };
     },
     /** Word and meaning status for one document, or every document. For Library / Settings. */
     indexStatus(id) {
@@ -499,6 +667,8 @@ export function createDocService(io) {
         bumpEpoch(meta.id);
         // eslint-disable-next-line no-await-in-loop
         try { await io.deleteFile(`doc-${meta.id}.v1`); } catch { /* gone */ }
+        // eslint-disable-next-line no-await-in-loop
+        await dropDeltas(meta.id).catch(() => {});
       }
       try { await io.deleteFile("catalog.v1"); } catch { /* gone */ }
       try { await io.deleteSecret?.("key.v1"); } catch { /* gone */ }

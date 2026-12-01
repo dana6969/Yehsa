@@ -5,6 +5,7 @@
 .npm/
 .expo/
 node_modules/
+node_modules
 *.class
 *.zip
 *.log

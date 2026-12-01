@@ -1,3 +1,4 @@
+import { preRoute } from "./intent/action_first.js";
 import { fileURLToPath, pathToFileURL } from "url";
 import fs from "fs";
 import path from "path";
@@ -93,6 +94,18 @@ export function ask(input, options = {}) {
   const expanded = expandParaphrase(original);
   const question = parseQuestion(expanded);
   question.original = original;
+  // R17: an explicit document command ("download Mexico City Station") is never answered from the
+  // notes or the great-circle tools. Documents are searched from the phone's Ask, after a tap.
+  const bound = preRoute(original);
+  if (bound?.family === "document") {
+    return {
+      question,
+      answered: false,
+      kind: "document-command",
+      command: { verb: bound.verb, query: bound.bare },
+      text: `That's a request for the document "${bound.bare}". Documents are searched for and downloaded from Ask on the phone, with a connection, and only after you tap Download. Nothing was sent.`
+    };
+  }
   if (!question.topic && !calculate(original) && !routesToSpiritual(original, question)) {
     return { question, answered: false, text: null };
   }

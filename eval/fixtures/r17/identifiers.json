@@ -1,0 +1,24 @@
+{
+  "note": "Real document identifiers checked from the box on 2026-12-01 (America/New_York). Each one was fetched at sourceUrl; evidence is what that page or file showed. None is the 104-10414-10124 example from Dana's report.",
+  "identifiers": [
+    { "id": "104-10059-10235", "kind": "NARA JFK record number (RIF)", "sourceUrl": "https://www.archives.gov/files/research/jfk/releases/2023/104-10059-10235.pdf", "evidence": "HTTP 200 application/pdf; listed on https://www.archives.gov/research/jfk/release-2023" },
+    { "id": "202-10002-10104", "kind": "NARA JFK record number (RIF)", "sourceUrl": "https://www.archives.gov/files/research/jfk/releases/2018/202-10002-10104.pdf", "evidence": "HTTP 200 application/pdf" },
+    { "id": "ISBN 978-0-14-044913-6", "kind": "ISBN-13", "sourceUrl": "https://openlibrary.org/isbn/9780140449136.json", "evidence": "Open Library: Crime and punishment" },
+    { "id": "0-8044-2957-X", "kind": "ISBN-10 with X check digit", "sourceUrl": "https://openlibrary.org/isbn/080442957X.json", "evidence": "Open Library: The tales of Henry James" },
+    { "id": "0-8021-3030-5", "kind": "ISBN-10", "sourceUrl": "https://openlibrary.org/isbn/0802130305.json", "evidence": "Open Library: Ficciones" },
+    { "id": "0-19-852663-6", "kind": "ISBN-10 (leading zero)", "sourceUrl": "https://openlibrary.org/isbn/0198526636.json", "evidence": "Open Library: Taking chances" },
+    { "id": "10.1038/nphys1170", "kind": "DOI", "sourceUrl": "https://doi.org/10.1038/nphys1170", "evidence": "Nature Physics: Measured measurement" },
+    { "id": "arXiv:1706.03762", "kind": "arXiv id", "sourceUrl": "https://arxiv.org/abs/1706.03762", "evidence": "[1706.03762] Attention Is All You Need" },
+    { "id": "ISSN 0028-0836", "kind": "ISSN", "sourceUrl": "https://www.nature.com/nature/", "evidence": "itemprop=issn 0028-0836" },
+    { "id": "U.S. Patent No. 4,405,829", "kind": "US patent", "sourceUrl": "https://patents.google.com/patent/US4405829A/en", "evidence": "US4405829A - Cryptographic communications system and method" },
+    { "id": "US 4405829 A", "kind": "US patent (publication form)", "sourceUrl": "https://patents.google.com/patent/US4405829A/en", "evidence": "same patent" },
+    { "id": "5 U.S.C. § 552(b)(1)", "kind": "US Code cite", "sourceUrl": "https://www.law.cornell.edu/uscode/text/5/552", "evidence": "5 U.S. Code § 552 - Public information" },
+    { "id": "36 CFR 1250.2", "kind": "CFR cite", "sourceUrl": "https://www.law.cornell.edu/cfr/text/36/1250.2", "evidence": "36 CFR § 1250.2 - Presumption of Openness" },
+    { "id": "FM 3-05.70", "kind": "Army field manual", "sourceUrl": "https://archive.org/advancedsearch.php?q=title%3A%28%22FM+3-05.70%22%29&fl%5B%5D=identifier&fl%5B%5D=title&rows=2&output=json", "evidence": "archive.org item fm-3-05.70-survival-2002: FM 3-05.70 Survival 2002" },
+    { "id": "TM 9-1005-319-10", "kind": "Army technical manual", "sourceUrl": "https://archive.org/advancedsearch.php?q=title%3A%28%22TM+9-1005-319-10%22%29&fl%5B%5D=identifier&fl%5B%5D=title&rows=3&output=json", "evidence": "archive.org item manuallib-id-2671392: TM 9-1005-319-10 manual" },
+    { "id": "1:20-cv-03010", "kind": "federal case number (PACER)", "sourceUrl": "https://www.govinfo.gov/app/details/USCOURTS-dcd-1_20-cv-03010", "evidence": "UNITED STATES OF AMERICA et al v. GOOGLE LLC - USCOURTS-dcd-1_20-cv-03010" },
+    { "id": "Executive Order 12333", "kind": "executive order", "sourceUrl": "https://www.archives.gov/federal-register/codification/executive-order/12333.html", "evidence": "Executive Order 12333--United States intelligence activities" },
+    { "id": "Public Law 88-408", "kind": "public law", "sourceUrl": "https://www.senate.gov/about/resources/pdf/redline-tonkin-gulf-1964-nara.pdf", "evidence": "PDF text: Public Law 88-408" },
+    { "id": "CIA-RDP89B01330R000400610010-6", "kind": "CIA CREST document number", "sourceUrl": "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf", "evidence": "returned by the DuckDuckGo search fixture (eval/fixtures/r17/search/executive_order_12333_pdf.json); a direct fetch from the box got the site's HTML bot check, not the PDF" }
+  ]
+}

@@ -32,7 +32,9 @@ export function documentIndexStatus(meta, { job = null, body = null, embedAvaila
     ? Object.keys(body.vectors).length
     : (typeof meta?.meaningDone === "number" ? meta.meaningDone : 0);
   const model = meta?.indexedModel || body?.model || null;
-  const meaningBuilding = job?.phase === "meaning";
+  // A job waiting its turn at the index gate (R16.1) is paused, not building.
+  const meaningBuilding = job?.phase === "meaning" && !job.waiting;
+  const meaningWaitingDone = job?.phase === "meaning" && job.waiting ? job.done || 0 : null;
 
   let meaningState;
   if (meaningBuilding) meaningState = "building";
@@ -43,7 +45,7 @@ export function documentIndexStatus(meta, { job = null, body = null, embedAvaila
 
   const done = meaningBuilding
     ? Math.min(job.done || vectorCount, meaningTotal)
-    : (meaningState === "ready" ? meaningTotal : Math.min(vectorCount, meaningTotal));
+    : (meaningState === "ready" ? meaningTotal : Math.min(meaningWaitingDone ?? vectorCount, meaningTotal));
 
   return {
     id: meta?.id || null,

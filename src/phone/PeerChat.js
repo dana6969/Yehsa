@@ -161,10 +161,8 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
     AsyncStorage.getItem(DISAPPEAR_KEY).then((raw) => {
       if (live && raw) setTimers(JSON.parse(raw) || {});
     }).catch(() => {});
-    const tick = setInterval(() => setClock((n) => n + 1), 30 * 1000);
     return () => {
       live = false;
-      clearInterval(tick);
     };
   }, []);
   useEffect(() => {
@@ -183,6 +181,16 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
   useEffect(() => {
     onView?.(view);
   }, [view]);
+
+  // Redraw every 30 s only while a disappearing message is on this phone, so it leaves the screen
+  // on time; otherwise no timer re-renders People in the background (R16.1).
+  const hasExpiring = practiceMessages.some((m) => m.expireAt)
+    || Object.values(online.state?.contacts || {}).some((c) => (c.messages || []).some((m) => m.expireAt));
+  useEffect(() => {
+    if (!hasExpiring) return undefined;
+    const tick = setInterval(() => setClock((n) => n + 1), 30 * 1000);
+    return () => clearInterval(tick);
+  }, [hasExpiring]);
 
   const myCode = useMemo(() => (me ? pairingCode(me) : ""), [me]);
   const cells = useMemo(() => (myCode ? qrCells(myCode) : []), [myCode]);

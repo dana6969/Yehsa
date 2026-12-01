@@ -11,6 +11,10 @@ export async function embedNotes() {
   return null;
 }
 
+export async function embedForIndex() {
+  return null;
+}
+
 export async function loadedScripture() {
   return null;
 }

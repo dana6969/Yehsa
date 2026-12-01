@@ -7,7 +7,7 @@
 //                           downloads until a tap), then answer once one is saved
 //   null                    not a book question: the ordinary Ask path
 import { docRequest } from "../docs/doc_intents.js";
-import { matchTitle } from "./library.js";
+import { matchTitle, sameNameDocs } from "./library.js";
 
 // Bundled books whose passages are in the scripture index: "what does the Dhammapada say about X"
 // is answered by the scripture quoting path (exact refs, meaning), not the whole-book path.
@@ -34,7 +34,19 @@ export function inBookRequest(text, entries = []) {
   if (!hit || hit.score < 1 || !isPlainBook(hit.entry)) return null;
   const topic = m[1].replace(QUESTION_LEAD, "").split(/\s+/).filter((w) => w && !TOPIC_STOP.has(w.toLowerCase())).join(" ");
   if (topic.replace(/[^a-z0-9]/gi, "").length < 3) return null;
-  return { req: { kind: "about", target: m[2].trim(), topic, needsMatch: true }, entry: hit.entry };
+  const req = { kind: "about", target: m[2].trim(), topic, needsMatch: true };
+  return hit.entry.kind === "document" ? oneDoc(entries, req, hit.entry, text) : { req, entry: hit.entry };
+}
+
+// v5: a name two saved documents share ("my Wells book"): the asked subject picks the one whose title
+// names it; otherwise the person is asked which, rather than one being picked by score.
+function oneDoc(entries, req, entry, text) {
+  const same = sameNameDocs(entries, req.target, entry);
+  if (same.length < 2) return { req, entry };
+  const subject = String(req.topic || String(text || "").replace(req.target, " ")).toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4);
+  const named = same.filter((e) => subject.some((w) => String(e.title).toLowerCase().split(/[^a-z]+/).some((t) => t.length >= 4 && (t.startsWith(w) || w.startsWith(t)))));
+  if (named.length === 1) return { req, entry: named[0] };
+  return { req, ambiguous: same };
 }
 
 export function planBookRequest(text, { entries = [], recentFound = null } = {}) {
@@ -46,6 +58,7 @@ export function planBookRequest(text, { entries = [], recentFound = null } = {})
   // submarines", "... the Constitution say about the president") is answered from that book; it was
   // falling through to scripture by meaning (a Jeremiah verse, a Hermes passage).
   if (hit && req.kind === "about" && (hit.entry.kind === "manual" || (hit.entry.kind === "book" && !isPlainBook(hit.entry)))) return null;
+  if (hit && hit.entry.kind === "document") return oneDoc(entries, req, hit.entry, text);
   if (hit) return { req, entry: hit.entry };
   if (recentFound?.candidates?.length) {
     const names = [{ id: "query", title: recentFound.query || "" }, ...recentFound.candidates.map((c) => ({ id: c.id, title: c.title }))];

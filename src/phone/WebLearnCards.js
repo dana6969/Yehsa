@@ -30,7 +30,7 @@ function Citations({ note }) {
   );
 }
 
-/** Under a miss in Ask: "I don't have that yet. Save it to look up next time you're online?" */
+/** Under a miss in Ask: "Not enough evidence in your library to answer this offline. Save it to look up next time you're online?" */
 export function LookupOffer({ question, done, onSaved, onLookUpNow, live }) {
   const [busy, setBusy] = useState(false);
   if (done) return <Quiet>{done}</Quiet>;
