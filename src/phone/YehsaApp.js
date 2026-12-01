@@ -151,6 +151,7 @@ import { pendingLine } from "../../symbolic/library/book_request.js";
 import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answer.js";
 import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relation.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
+import { isExactRef } from "../../symbolic/library/exact_ref.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
 import { allSources, docSource, savedDocs } from "./reasoning_sources.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
@@ -1385,7 +1386,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       // Downloaded documents answer after the notes miss, or when the question names one ("in the canning guide").
       const runWithDocs = async () => {
         // R10: "what does section 3 of the canning guide say": that exact heading in a downloaded document.
-        const partRef = parseSectionRef(text);
+        // An exact place in a Library book ("Tao Te Ching 59:2") is answered from that book, never from a
+        // downloaded document's "Chapter 59".
+        const partRef = isExactRef(text) ? null : parseSectionRef(text);
         if (partRef) {
           try {
             // "article 1 section 8" with no document that has it: the Constitution on the phone.
@@ -1397,6 +1400,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           }
         }
         const found = await run();
+        if (found?.exact) return found;
         try {
           const fromDoc = await documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true });
           if (fromDoc) return fromDoc;

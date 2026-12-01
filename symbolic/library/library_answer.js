@@ -53,9 +53,15 @@ export function chaptersAnswer(book) {
   });
 }
 
-function excerpt(book, from, to, chars = 900) {
+function excerpt(book, from, to, chars = 900, { start = 0, end = null } = {}) {
   let text = "";
-  for (let p = from; p <= to && text.length < chars; p += 1) text += `${text ? "\n\n" : ""}${book.pages[p - 1] || ""}`;
+  const last = end ? Math.max(to, end.page) : to;
+  for (let p = from; p <= last && text.length < chars; p += 1) {
+    let page = book.pages[p - 1] || "";
+    if (end && p === end.page) page = page.slice(0, p === from ? Math.max(end.at, start) : end.at);
+    if (p === from) page = page.slice(start);
+    if (page.trim()) text += `${text ? "\n\n" : ""}${page.trim()}`;
+  }
   if (text.length <= chars) return text.trim();
   const cut = text.lastIndexOf(". ", chars);
   return `${text.slice(0, cut > chars * 0.5 ? cut + 1 : chars).trim()} …`;
@@ -68,9 +74,10 @@ export function chapterAnswer(book, n) {
     const text = `"${book.title}" doesn't have a chapter ${n === -1 ? "that I can call the last" : n}. I found ${count} chapters. Ask for its chapters to see the list.`;
     return done(book, { kind: "chapter-missing", text, sections: [{ title: null, text }], reader: { bookId: book.id, page: 1, title: book.title } });
   }
-  const { chapter, from, to } = range;
+  const { chapter, from, start, end } = range;
+  const to = end ? Math.max(from, end.at > 0 ? end.page : end.page - 1) : range.to;
   const head = `${chapter.title}, from "${book.title}" (${pageLabel(book, from)}${to > from ? ` to ${to}` : ""}). It begins:`;
-  const body = `"${excerpt(book, from, to)}"`;
+  const body = `"${excerpt(book, from, to, 900, { start, end })}"`;
   const tail = book.kind === "document" ? UNVERIFIED_DOC : "The whole chapter is in the reader.";
   return done(book, {
     kind: "chapter",

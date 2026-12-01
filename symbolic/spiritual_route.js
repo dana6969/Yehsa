@@ -1,5 +1,6 @@
 // Decide when a question is about the texts, not a field note.
 // No file access, so the phone shell can use the same check.
+import { isExactRef } from "./library/exact_ref.js";
 
 export function isFieldLightQuestion(raw) {
   return /\b(daylight|sunlight|hours of light|summer light|winter dark|arctic|tundra|headlamp|camp(?:site)? light|field light|night light)\b/i.test(String(raw || ""));
@@ -20,5 +21,6 @@ export function isSpiritualQuestion(raw) {
 export function routesToSpiritual(raw, parsed) {
   if (isFieldLightQuestion(raw)) return false;
   if (/\b(life-threatening|tourniquet|splint|dehydration|frostbite)\b/i.test(String(raw || ""))) return false;
-  return isSpiritualQuestion(raw) || parsed?.domain === "spiritual";
+  // "Tao Te Ching 59:2", "1 Kings 3:9": an exact place in a Library book always reads the scripture index.
+  return isSpiritualQuestion(raw) || parsed?.domain === "spiritual" || isExactRef(raw);
 }

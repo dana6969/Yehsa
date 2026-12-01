@@ -71,9 +71,12 @@ function gutenbergParts(raw) {
   };
 }
 
-/** Chapter starts in a plain-text book: a short line set off by blank lines that reads like a heading. */
-export function textChapters(body, { headings = null } = {}) {
-  const lines = body.split("\n");
+/**
+ * The headings the reader has always split pages at (before Dec 1). Kept as they were so the pages,
+ * and the reading positions saved as page numbers, stay exactly where they were; the chapter list
+ * comes from textChapters() and is mapped onto these pages.
+ */
+function pageMarksOf(lines, headings) {
   const marks = [];
   const rule = headings === "kjv" ? KJV_HEAD : GENERIC_HEAD;
   for (let i = 0; i < lines.length; i += 1) {
@@ -103,7 +106,56 @@ export function textChapters(body, { headings = null } = {}) {
     const stop = k + 1 < kept.length ? kept[k + 1].line : lines.length;
     return lines.slice(m.line + 1, stop).join(" ").trim().length >= 150;
   });
-  return { lines, marks: kept };
+  return kept;
+}
+
+/** Chapter starts in a plain-text book: a short line set off by blank lines that reads like a heading. */
+export function textChapters(body, { headings = null } = {}) {
+  const lines = body.split("\n");
+  const marks = [];
+  const rule = headings === "kjv" ? KJV_HEAD : GENERIC_HEAD;
+  let taoNext = 1;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line || line.length > 80) continue;
+    const blankBefore = i === 0 || !lines[i - 1].trim();
+    const blankAfter = i + 1 >= lines.length || !lines[i + 1].trim() || headings !== "kjv";
+    // The Legge Tao Te Ching sets each of its 81 chapters off by two blank lines and opens it with its
+    // number: "Ch. 1. 1. ...", "59. 1. For regulating", "58." alone, or "11. The thirty spokes" (one
+    // paragraph). Chapters come in order, so a paragraph number ("2.") is never read as a chapter.
+    let taoNumber = null;
+    if (headings === "tao" && blankBefore && (i < 2 || !lines[i - 2].trim())) {
+      const head = /^(?:Ch\. )?(\d{1,2})\.(?:\s|$)/.exec(line);
+      if (head && Number(head[1]) === taoNext) taoNumber = taoNext;
+    }
+    const tao = taoNumber != null;
+    if (tao) taoNext += 1;
+    if (!(blankBefore && blankAfter) && !tao) continue;
+    if (!rule.test(line) && !(tao && headings !== "kjv")) continue;
+    // A contents list ("Chapter 1: The Twin Verses" with the next chapters on the lines under it) is not a chapter.
+    if (!tao && /^(?:CHAPTER|Chapter|BOOK|Book|PART|Part)\s+[\dIVXLC]+\b/.test(line)) {
+      const after = lines.slice(i + 1, i + 8).map((l) => l.trim()).filter(Boolean).slice(0, 4);
+      if (after.filter((l) => /^(?:CHAPTER|Chapter|BOOK|Book|PART|Part)\s+[\dIVXLC]+\b/.test(l)).length >= 2) continue;
+    }
+    // A heading word on its own ("CHAPTER" over a list of chapter names) takes the next line too.
+    let title = tao ? `Chapter ${taoNumber}` : line;
+    if (/^(?:CHAPTER|BOOK|PART|SECTION)\.?$/i.test(title)) continue;
+    const next = lines[i + 1]?.trim();
+    if (!tao && /^(?:CHAPTER|Chapter|BOOK|PART)\s+[IVXLC\d]+\.?$/.test(title) && next === "" && lines[i + 2]?.trim() && lines[i + 2].trim().length < 70 && !/[.]$/.test(lines[i + 2].trim())) {
+      title = `${title} ${lines[i + 2].trim()}`;
+    }
+    marks.push({ line: i, title: title.replace(/\s+/g, " ").slice(0, 90) });
+  }
+  // A table of contents at the front lists every heading in a run; keep the later, real ones.
+  const seen = new Map();
+  for (const m of marks) seen.set(m.title.toLowerCase(), m);
+  let kept = marks.filter((m) => seen.get(m.title.toLowerCase()) === m);
+  // Contents lists: headings with almost nothing under them before the next one are dropped.
+  kept = kept.filter((m, k) => {
+    const stop = k + 1 < kept.length ? kept[k + 1].line : lines.length;
+    return lines.slice(m.line + 1, stop).join(" ").trim().length >= 150;
+  });
+  return { lines, marks: kept, pageMarks: pageMarksOf(lines, headings) };
 }
 
 /**
@@ -120,26 +172,52 @@ export function unwrapProse(text) {
   }).join("\n\n");
 }
 
+function sameMarks(a, b) {
+  return a.length === b.length && a.every((m, i) => m.line === b[i].line && m.title === b[i].title);
+}
+
 /** A bundled or imported plain-text book -> a reader book. */
 export function bookFromText({ id, title, kind = "book", source = "", raw, headings = null, author = "" }) {
   const { front, body, back } = gutenbergParts(raw);
-  const { lines, marks } = textChapters(body, { headings });
+  const { lines, marks: chapterMarks, pageMarks: marks } = textChapters(body, { headings });
   const pages = [];
   const chapters = [];
-  const addPart = (name, text) => {
+  const spans = [];
+  const addPart = (name, text, line = null) => {
     const part = paginate(unwrapProse(text));
     if (!part.join("").trim()) return;
     chapters.push({ title: name, page: pages.length + 1 });
+    if (line != null) spans.push({ line, page: pages.length + 1, last: pages.length + part.length });
     pages.push(...part);
   };
   if (front.trim()) addPart("About this edition", front);
   if (marks.length >= 2) {
     const lead = lines.slice(0, marks[0].line).join("\n");
-    if (lead.trim().length > 200) addPart("Opening", lead);
+    if (lead.trim().length > 200) addPart("Opening", lead, 0);
     marks.forEach((m, k) => {
       const stop = k + 1 < marks.length ? marks[k + 1].line : lines.length;
-      addPart(m.title, lines.slice(m.line, stop).join("\n"));
+      addPart(m.title, lines.slice(m.line, stop).join("\n"), m.line);
     });
+    // The chapter list: every real chapter, on the page its heading line is on. When it differs from
+    // the page splits (the Tao's 81 chapters, a contents list that is not a chapter), the pages stay.
+    if (chapterMarks.length >= 2 && !sameMarks(chapterMarks, marks)) {
+      const listed = [];
+      for (const m of chapterMarks) {
+        const span = [...spans].reverse().find((sp) => sp.line <= m.line);
+        if (!span) continue;
+        const words = lines[m.line].trim().split(/\s+/).slice(0, 8).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        const rx = new RegExp(`(?:^|\\n)\\s*${words.join("\\s+")}`);
+        let page = span.page;
+        let at = 0;
+        for (let p = span.page; p <= span.last; p += 1) {
+          const hit = rx.exec(pages[p - 1]);
+          if (hit) { page = p; at = hit.index + (hit[0].startsWith("\n") ? 1 : 0); break; }
+        }
+        listed.push({ title: m.title, page, at });
+      }
+      const lead = chapters.filter((c) => /^(?:About this edition|Opening)$/.test(c.title));
+      chapters.splice(0, chapters.length, ...lead, ...listed);
+    }
   } else {
     // No headings found: parts of about 20 pages, so the list still jumps somewhere useful.
     const all = paginate(unwrapProse(body));
@@ -352,13 +430,20 @@ export function chapterRange(book, n) {
   const all = book.chapters || [];
   const content = contentChapters(book);
   // "Chapter 3" names the chapter numbered 3 when the titles carry numbers.
+  // A chapter titled "Chapter n" wins over "Part n"; when the titles carry numbers and none is n, there is
+  // no chapter n (the nth heading would be a different chapter, quoted under the wrong number).
   let pick = null;
-  if (n > 0) pick = content.find((c) => new RegExp(`^(?:chapter|part|book|section)\\s+(?:${n}|${toRoman(n)})\\b`, "i").test(c.title)) || content[n - 1] || null;
+  const numbered = (word) => new RegExp(`^(?:${word})\\s+(?:${n}|${toRoman(n)})\\b`, "i");
+  const hasNumbers = content.some((c) => /^(?:chapter|part|book|section)\s+(?:\d+|[ivxlc]+)\b/i.test(c.title));
+  if (n > 0) pick = content.find((c) => numbered("chapter").test(c.title)) || content.find((c) => numbered("part|book|section").test(c.title)) || (hasNumbers ? null : content[n - 1]) || null;
   else if (n === -1) pick = content[content.length - 1] || null;
   if (!pick) return null;
   const index = all.indexOf(pick);
   const next = all.slice(index + 1).find((c) => c.page > pick.page);
-  return { chapter: pick, index, from: pick.page, to: next ? next.page - 1 : book.pages.length };
+  // A chapter that starts part-way down a page (the Tao's short chapters) ends where the next one starts.
+  const following = all[index + 1] || null;
+  const end = following && following.at != null ? { page: following.page, at: following.at } : null;
+  return { chapter: pick, index, from: pick.page, to: next ? next.page - 1 : book.pages.length, start: pick.at || 0, end };
 }
 
 function toRoman(n) {

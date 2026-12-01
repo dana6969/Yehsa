@@ -235,6 +235,8 @@ export function askField(input, passages, options = {}) {
       });
     }
     return fieldResult({
+      // An exact citation is settled: the phone skips the embedder for it.
+      settled: Boolean(spiritual.exact),
       answered: true,
       text: spiritual.text,
       cue: null,
@@ -243,7 +245,9 @@ export function askField(input, passages, options = {}) {
       kind: "spiritual",
       symbol: spiritual.symbol || null,
       title: spiritual.title || spiritual.hits?.[0]?.title || null,
-      hits: spiritual.hits || []
+      hits: spiritual.hits || [],
+      exact: spiritual.exact || null,
+      citations: spiritual.citations || []
     });
   }
   const emotion = readEmotion(question.raw);
