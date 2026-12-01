@@ -50,3 +50,8 @@ symbolic_memory/track_log.json
 /ios/
 /dist/
 __pycache__/
+
+# Benchmark model weights: fetched at prebuild by plugins/withYehsaBenchLlm.js (URL + SHA-256), never committed.
+*.gguf
+*.gguf.part
+modules/*/android/build/
