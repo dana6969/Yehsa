@@ -34,7 +34,7 @@ export const LIMITS = Object.freeze({
   minQuoteChars: 50,
   minVectorScore: 0.66, // bge-small cosine for a scripture passage to count as on-topic
   minCoverage: 0.5,     // share of the question's subject words a passage must contain
-  minSentenceScore: 0.7, // bge-small cosine between the question and a library sentence
+  minSentenceScore: 0.71, // bge-small cosine between the question and a library sentence (R16: 0.70 let a 0.70x off-topic desert-radio line through)
   perSource: 4           // word-index sentences per book checked by meaning
 });
 
