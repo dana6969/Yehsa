@@ -28,7 +28,7 @@ export const DEV_SET = [
   { id: "s13", q: "Does the Bhagavad Gita contradict itself about action?", route: "reason", quoted: ["book:gita"] },
   { id: "s14", q: "What does the Bible say about mercy, and how does that relate to what the Dhammapada says about compassion?", route: "reason", quoted: ["book:kjv", "book:dhammapada"] },
   { id: "s15", q: "Compare what the Tao Te Ching and the Kybalion say about opposites", route: "reason", quoted: ["book:tao", "book:kybalion"] },
-  { id: "s16", q: "Compare Psalms 46:10 and the Gita on stillness", route: "reason", exact: [{ source: "scripture:psalms", ref: "46:10" }], quoted: ["book:gita"] },
+  { id: "s16", q: "Compare Psalms 46:10 and the Gita on stillness", route: "reason", exact: [{ source: "scripture:psalm", ref: "46:10" }], quoted: ["book:gita"] },
   // across the library
   { id: "l1", q: "How is knowledge related to power across my books?", route: "reason" },
   { id: "l2", q: "How are courage and fear connected across my books?", route: "reason" },

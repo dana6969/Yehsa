@@ -97,7 +97,9 @@ export function coreOnly(text) {
 }
 
 function resolve(raw, entries) {
-  const context = scriptureContext(raw) || hasCompareCue(raw) || AGREE.test(raw) || CONFLICT.test(raw) || RELATE.test(raw);
+  // A Bible book whose name is also an ordinary word ("Romans", "Acts", "Numbers") only with a
+  // scripture cue or an exact place, not from "compare" alone ("what Wells writes about the Romans").
+  const context = scriptureContext(raw) || EXACT_REF.test(raw);
   const named = namedSources(raw, { entries, includeAmbiguous: context });
   return context ? named : named.filter((s) => !s.ambiguous);
 }

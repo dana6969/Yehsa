@@ -22,7 +22,7 @@ const TEMPLATE_VOCAB = new Set(("you asked from the sources quoted as written ye
   + "lists synonyms place has an for intent part parts question questions also does do say words word use uses using whose where second first third fourth "
   + "and/or or but at most two three four five six seven fewer those that's it's isn't don't can't did didn't loosely topic their own all requested sources"
   + " library whole across domains domain field manual notes philosophy scripture history law reference document"
-  + " clearly agree disagree neither nor emphasise be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
+  + " negates does clearly agree disagree neither nor emphasise be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
 
 function words(text) {
   return String(text || "").toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9'/]+/).filter(Boolean).map((w) => w.replace(/^'+|'+$/g, ""));
@@ -98,7 +98,7 @@ function sentenceFor(f, ctx) {
         const [pro, con] = f.aSign > 0 ? [a, b] : [b, a];
         return `On ${w(f.on)}, ${t(a)} ${n(a)} and ${t(b)} ${n(b)} pull in different directions: one speaks of it with approval ("${ph(pro, f.on)}"), the other with disapproval ("${ph(con, f.on)}"). This may reflect context rather than a real contradiction.`;
       }
-      return `${t(a)} ${n(a)} says "${ph(a, f.on)}", while ${t(b)} ${n(b)} says "${ph(b, f.on)}"; on ${w(f.on)} these point in opposite directions. This may reflect context rather than a real contradiction.`;
+      return `${t(a)} ${n(a)} says "${f.negA || ph(a, f.on)}", while ${t(b)} ${n(b)} says "${f.negB || ph(b, f.on)}": one negates ${w(f.on)}, the other does not. This may reflect context rather than a real contradiction.`;
     }
     case "self-tension": {
       const [a, b] = f.evidence;
@@ -263,6 +263,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   // Conflict asked of one source and nothing found pulling apart: say so, with what was read.
   for (const [ii, it] of intents.entries()) {
     if (it.intent.kind !== "conflict" && it.intent.kind !== "agree") continue;
+    if ((it.intent.sources || []).length > 1) continue; // two sources asked: "neither agree nor disagree" covers it
     if (analysis.some((a) => a.intent === ii && /tension/.test(a.type))) continue;
     const g = it.groups.filter((x) => x.items.length && !x.bridge);
     if (g.length !== 1) continue;

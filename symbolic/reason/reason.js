@@ -102,7 +102,7 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       } else if (sideA[0] && sideB.find((y) => y.id !== sideA[0].id)) {
         const y = sideB.find((e) => e.id !== sideA[0].id);
         groups.push({ source: { id: "separate", title: "separate" }, items: [sideA[0], y], bridge: true });
-        al.findings.push({ type: "separate", evidence: [sideA[0].id, y.id], aWord: surface(a, [sideA[0]], plan.question) || a, bWord: surface(b, [y], plan.question) || b, strength: 0.2 });
+        al.findings.push({ type: "separate", evidence: [sideA[0].id, y.id], a, b, aWord: surface(a, [sideA[0]], plan.question) || a, bWord: surface(b, [y], plan.question) || b, strength: 0.2 });
       }
     }
     // Bridge: only when no passage named both ideas.

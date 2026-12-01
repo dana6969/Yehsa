@@ -29,7 +29,7 @@ const NONE = /\b(?:no one|none|never|nothing|no man|nobody|neither)\b/i;
 const SOME = /\b(?:some|many|often|sometimes|most|few|several|usually|generally|may|can|might|perhaps)\b/i;
 
 // Cause and effect cues. "X leads to Y", "Y comes from X", "because X", "X, therefore Y".
-const FORWARD = /\b(?:leads? to|led to|leadeth to|causes?|caused|causeth|results? in|resulted in|brings? (?:about|forth|on)|bringeth (?:forth|on)|brought (?:about|forth|on)|produces?|produced|begets?|begetteth|gives? rise to|breeds?)\b/i;
+const FORWARD = /\b(?:[Ll]eads? to|led to|leadeth to|causes?|caused|causeth|results? in|resulted in|brings? (?:about|forth|on)|bringeth (?:forth|on)|brought (?:about|forth|on)|produces?|produced|begets?|begetteth|gives? rise to|breeds?)\b/; // case-sensitive: a capitalised "Causes" is a noun (the Kybalion)
 const BACKWARD = /\b(?:comes? from|came from|springs? from|sprang from|arises? from|arose from|is born of|are born of|born of|proceeds? from|grows? from|stems? from|results? from|is due to|are due to|due to|because of|on account of|caused by)\b/i;
 const BECAUSE = /\b(?:because|for this reason|for that reason)\b/i;
 // Only a "therefore" that joins two clauses of this sentence ("X; therefore Y"), not one that points

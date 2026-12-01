@@ -76,7 +76,11 @@ const NEGATOR = /^(?:not|no|never|nor|neither|cannot|can't|without|none|nothing|
 const SKIP = /^(?:the|a|an|his|her|thy|thine|my|your|our|their|its|any|all|be|is|to|from|of)$/i;
 const LIST = /^(?:and|or|nor)$/i;
 
-export function negatedHere(text, s) {
+// "Gather not my soul", "fear not": in the older English a "not" after a main verb negates that verb.
+const AUX = /^(?:is|am|are|was|were|be|been|do|does|did|doth|dost|shall|shalt|will|wilt|can|canst|could|may|mayest|might|must|should|would|have|hast|hath|had|i|thou|ye|we|you|he|she|it|they|and|or|but|that|who|which|if|when|let)$/i;
+
+/** The words from the negator to the word when a negation governs it ("free from passion and desire"), else null. */
+export function negatedSpan(text, s) {
   const toks = String(text || "").split(/[^A-Za-z']+/).filter(Boolean);
   for (let i = 0; i < toks.length; i += 1) {
     if (contentStems(toks[i].toLowerCase())[0] !== s) continue;
@@ -84,9 +88,12 @@ export function negatedHere(text, s) {
     let listed = false;
     for (let j = i - 1; j >= 0 && budget > 0; j -= 1) {
       if (NEGATOR.test(toks[j])) {
+        if (/^not$/i.test(toks[j]) && j > 0 && !AUX.test(toks[j - 1])) break;
         // "cannot ... be without knowledge": two negations cancel.
-        for (let k = j - 1; k >= Math.max(0, j - 4); k -= 1) if (NEGATOR.test(toks[k])) return false;
-        return true;
+        let cancelled = false;
+        for (let k = j - 1; k >= Math.max(0, j - 4); k -= 1) if (NEGATOR.test(toks[k])) cancelled = true;
+        if (cancelled) break;
+        return toks.slice(j, i + 1).join(" ");
       }
       if (LIST.test(toks[j])) { listed = true; continue; }
       if (SKIP.test(toks[j])) continue;
@@ -94,7 +101,11 @@ export function negatedHere(text, s) {
       budget -= 1;
     }
   }
-  return false;
+  return null;
+}
+
+export function negatedHere(text, s) {
+  return negatedSpan(text, s) != null;
 }
 
 // "overcome anger", "master lust and anger", "leave anger": the subject as something to get the
@@ -182,8 +193,12 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       if (c.cause) {
         const cs = contentStems(c.cause.cause);
         const es = contentStems(c.cause.effect);
-        if (A.some((s) => cs.includes(s)) && B.some((s) => es.includes(s))) how = "a-causes-b";
-        else if (B.some((s) => cs.includes(s)) && A.some((s) => es.includes(s))) how = "b-causes-a";
+        // Only when each side is wholly on one side of the cue ("fear ... because fear hath torment"
+        // has fear on both sides and says nothing about which leads to which).
+        const inC = (side) => side.some((s) => cs.includes(s));
+        const inE = (side) => side.some((s) => es.includes(s));
+        if (inC(A) && !inE(A) && inE(B) && !inC(B)) how = "a-causes-b";
+        else if (inC(B) && !inE(B) && inE(A) && !inC(A)) how = "b-causes-a";
       }
       const rel = statedRelation(e.text);
       let phrase = null;
@@ -255,7 +270,7 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         continue;
       }
       if (flips) {
-        findings.push({ type: "tension", evidence: [p.a.id, p.b.id], on: fa, why: "negation", strength: 0.5 });
+        findings.push({ type: "tension", evidence: [p.a.id, p.b.id], on: fa, why: "negation", negA: negatedSpan(p.a.text, fa), negB: negatedSpan(p.b.text, fa), strength: 0.5 });
         seen.add(key);
         continue;
       }
@@ -292,7 +307,8 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
     const own = words.map(({ g, counts }) => {
       const others = new Set(words.filter((w) => w.g !== g).flatMap((w) => [...w.counts.keys()]));
       const list = [...counts.entries()].filter(([s]) => !others.has(s)).sort((x, y) => y[1] - x[1] || docFreq(x[0]) - docFreq(y[0])).slice(0, 2).map(([s]) => s);
-      const ev = g.items.filter((e) => list.some((s) => e.claim.set.has(s))).slice(0, 2).map((e) => e.id);
+      // The quotes cited must hold every word named: for each word, the first quote that has it.
+      const ev = [...new Set(list.map((s) => g.items.find((e) => e.claim.set.has(s))?.id).filter(Boolean))];
       return { sourceId: g.source.id, title: g.source.title, stems: list, evidence: ev, modality: g.items.map((e) => e.claim.modality), hasFocus: g.items.some((e) => ev.includes(e.id) && [...focus].some((f) => e.claim.set.has(f))), focusIn: [...focus].filter((f) => g.items.some((e) => ev.includes(e.id) && e.claim.set.has(f))) };
     });
     if (intent.kind !== "how" && own.every((o) => o.stems.length && o.evidence.length)) findings.push({ type: "emphasis", evidence: own.flatMap((o) => o.evidence), sides: own, strength: 0.45 });
