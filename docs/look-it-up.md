@@ -7,7 +7,7 @@ something up only when you ask, and keeps it only when you say Keep.
 ## The flow
 
 1. **A miss offers to save.** When the field notes have nothing, Ask replies
-   "I don't have that yet. Save it to look up next time you're online?" with **Save it** and
+   "Not enough evidence in your library to answer this offline. Save it to look up next time you're online?" with **Save it** and
    **No thanks**. Save it puts the question in **Look it up later**, a private list on this phone.
 2. **Fetch.** Under Me, Learned, each saved question has **Fetch** (and **Fetch all**). With
    **Look up live questions when I'm online** turned on, a missed question is looked up right away.

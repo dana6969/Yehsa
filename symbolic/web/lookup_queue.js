@@ -5,7 +5,7 @@
 import { outboundQuery, queryAllowed } from "./sources.js";
 
 export const MAX_QUEUE = 50;
-export const MISS_OFFER = "I don't have that yet. Save it to look up next time you're online?";
+export const MISS_OFFER = "Not enough evidence in your library to answer this offline. Save it to look up next time you're online?";
 
 let counter = 0;
 

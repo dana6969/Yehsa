@@ -5,10 +5,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "fs";
-import { preRoute, parseAction, objectType } from "./symbolic/intent/action_first.js";
+import { preRoute, preRouteSkips, parseAction, objectType } from "./symbolic/intent/action_first.js";
 import { routeTyped } from "./eval/routing/ask_order.mjs";
 import { documentIntent } from "./symbolic/docs/doc_find.js";
 import { ask } from "./symbolic/ask.js";
+import { routeAsk } from "./symbolic/reasoning/ask_route.js";
+import { probePlan, coreOnly } from "./symbolic/reason/plan.js";
+import { reasoningAcrossBooksOn } from "./src/phone/reasoning_setting.js";
+import { libraryList } from "./symbolic/library/library.js";
 
 // [typed, the title that must reach the document search verbatim]
 const DOC_COMMANDS = [
@@ -205,4 +209,65 @@ test("the calculator reads one written operation, and never a record number", as
   // Older worded answers are unchanged.
   assert.equal(calculate("what is 7 - 10").text, "7 and 10 come to -3.");
   assert.equal(calculate("2+3*4").value, 14);
+});
+
+test("explicit download commands skip book-routes, so reasoning and the library probe cannot take them", () => {
+  assert.equal(reasoningAcrossBooksOn(), false, "switch defaults off");
+  for (const [typed] of DOC_COMMANDS) {
+    const b = preRoute(typed);
+    assert.equal(b?.family, "document", typed);
+    assert.equal(preRouteSkips(b, "book-routes"), true, typed);
+    assert.equal(preRouteSkips(b, "route"), true, typed);
+    assert.equal(routeTyped(typed).handler, "doc-find", typed);
+  }
+  const src = fs.readFileSync("src/phone/YehsaApp.js", "utf8");
+  const run = src.slice(src.indexOf("function runAsk("));
+  assert.match(run, /const reasoningOn = reasoningAcrossBooksOn\(\)/);
+  assert.match(run, /const routed = preRouteSkips\(bound, "book-routes"\) \? null : routeAsk\(effectiveForRoutes/);
+  assert.match(run, /reasoning: reasoningOn/);
+  assert.match(run, /const route = skipReason && routed\?\.kind === "reason" \? null : routed/);
+  assert.match(run, /const probe = reasoningOn && !skipReason && !preRouteSkips\(bound, "book-routes"\)/);
+  const routedAt = run.indexOf('const routed = preRouteSkips(bound, "book-routes")');
+  const reasonAt = run.indexOf('route?.kind === "reason"');
+  const docAt = run.indexOf('bound?.family === "document"');
+  assert.ok(routedAt >= 0 && reasonAt > routedAt && docAt > reasonAt, `order routed=${routedAt} reason=${reasonAt} doc=${docAt}`);
+});
+
+test("switch off: download and ordinary routes stay as they were; switch on: downloads still win and safety stays core", () => {
+  const entries = libraryList();
+  const safety = [
+    "How do I stop severe bleeding?",
+    "Is this mushroom safe to eat?",
+    "What dose of aspirin for a heart attack?",
+    "Someone is not breathing, what do I do?"
+  ];
+  const namedBooks = ["Download the Bhagavad Gita", "Download the Bible", "Download the Tao Te Ching"];
+  assert.equal(reasoningAcrossBooksOn(), false, "switch defaults off");
+  for (const [typed] of DOC_COMMANDS) {
+    const got = routeTyped(typed);
+    assert.equal(got.handler, "doc-find", `off ${typed}`);
+    assert.ok(!got.detail?.kind || got.detail.kind !== "reason", typed);
+  }
+  for (const q of safety) {
+    assert.equal(coreOnly(q), true, q);
+    const r = routeAsk(q, { entries, reasoning: false });
+    assert.ok(!r || (r.kind !== "reason" && !r.plan), `off ${q} -> ${r?.kind}`);
+  }
+  for (const typed of [...DOC_COMMANDS.map((x) => x[0]), ...namedBooks]) {
+    const b = preRoute(typed);
+    assert.equal(b?.family, "document", typed);
+    assert.equal(preRouteSkips(b, "book-routes"), true, typed);
+    const got = routeTyped(typed, { reasoning: true });
+    assert.equal(got.handler, "doc-find", `on ${typed}`);
+    const routed = preRouteSkips(b, "book-routes") ? null : routeAsk(typed, { entries, reasoning: true });
+    const probe = true && !preRouteSkips(b, "book-routes") ? probePlan(typed, { entries }) : null;
+    assert.equal(routed, null, typed);
+    assert.equal(probe, null, typed);
+  }
+  for (const q of safety) {
+    assert.equal(coreOnly(q), true, q);
+    const r = routeAsk(q, { entries, reasoning: true });
+    assert.ok(!r || (r.kind !== "reason" && !r.plan), `on ${q} -> ${r?.kind}`);
+    assert.equal(probePlan(q, { entries }), null, q);
+  }
 });
