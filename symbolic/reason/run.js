@@ -50,9 +50,42 @@ export async function runReasoning(plan, io) {
     await io.passageVectors(need).catch(() => null);
     embedded = need.length;
   }
+  // Subject words of a comparison asked in different words ("pride" and "haughty"): one vector each
+  // (a few words, only before the deadline) so the verdict compares the same subject on both sides.
+  let termSim = null;
+  const subjects = new Map();
+  if (qv && plan.intents.length) {
+    const qwords = String(plan.question || "").split(/[^A-Za-z']+/).filter(Boolean);
+    for (const it of plan.intents) {
+      for (const t of [...(it.focus || []), ...Object.values(it.focusBy || {}).flat()]) {
+        if (subjects.has(t) || subjects.size >= 6) continue;
+        const w = qwords.find((x) => contentStems(x.toLowerCase())[0] === t);
+        if (w) subjects.set(t, w.toLowerCase());
+      }
+    }
+  }
+  if (subjects.size >= 2 && io.queryVector && !(io.deadline && now() > io.deadline)) {
+    const vec = new Map();
+    for (const [t, w] of subjects) {
+      if (io.deadline && now() > io.deadline) break;
+      // eslint-disable-next-line no-await-in-loop
+      const v = await io.queryVector(w).catch(() => null);
+      if (v) vec.set(t, v);
+    }
+    termSim = (a, b) => {
+      const x = vec.get(a);
+      const y = vec.get(b);
+      if (!x || !y) return null;
+      let d = 0;
+      let nx = 0;
+      let ny = 0;
+      for (let i = 0; i < x.length; i += 1) { d += x[i] * y[i]; nx += x[i] * x[i]; ny += y[i] * y[i]; }
+      return nx && ny ? d / Math.sqrt(nx * ny) : null;
+    };
+  }
   const t3 = now();
   const pv = (t) => (io.passageVector ? io.passageVector(t) : null);
-  const result = reasonCompose(plan, gathered, { queryVector: qv, passageVector: pv, vectorOf: evidenceVectors(io.lib.scripture, pv) });
+  const result = reasonCompose(plan, gathered, { queryVector: qv, passageVector: pv, vectorOf: evidenceVectors(io.lib.scripture, pv), termSim });
   const t4 = now();
   if (io.book) {
     for (const p of result.passages) {

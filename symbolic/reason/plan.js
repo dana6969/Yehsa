@@ -20,7 +20,7 @@ import { calculate } from "../calculator.js";
 import { parseExactRefs } from "../library/exact_ref.js";
 import { parseSectionRef } from "../docs/section_ref.js";
 import { contentStems } from "./claims.js";
-import { BIBLE_NAMES, WHICH_BOOK, absentNames, authorsIn, bibleBooksIn, quotedLines, speakersIn } from "./names.js";
+import { BIBLE_NAMES, WHICH_BOOK, absentNames, authorsIn, bibleBooksIn, quotedLines, speakersIn, withSectionRefs } from "./names.js";
 
 const SAFETY = /\b(?:bleed\w*|not breathing|unconscious|overdose|poison\w*|toxic|venom\w*|seiz\w*|chok\w*|heart attack|stroke|anaphyla\w*|sos|911|112|suicid\w*|mg|dose|dosage|medicat\w*|medicine|pills?|tablets?|wound\w*|fractur\w*|burns?|frostbite|hypotherm\w*|infect\w*|symptoms?|edible|eat (?:this|that|it)|safe to eat|mushroom\w*|berr(?:y|ies)|forecast|weather|storm|lightning|tornado|hurricane|flood\w*)\b/i;
 const AGREE = /\b(?:agree\w*|agreement|consistent|in common|have in common|share[sd]?|same (?:view|thing|idea|teaching|point|lesson)|both (?:say|teach|hold|agree|warn|praise)|common ground|alike|similar\w*|echo\w*|support\w*)\b/i;
@@ -34,7 +34,9 @@ const HOW = /^(?:how (?:do|does|can|should|to|might)|what (?:should|can|must) (?
 const LIBRARY = /\b(?:my (?:books|library|texts|sources|documents|manuals)|(?:the|these|all the|different|several|other) (?:books|texts|scriptures|sources|traditions|documents)(?: (?:on this phone|i have|you have|in (?:my|the) library))?|across (?:the |my |all |these |different |several )?(?:books|texts|library|sources|traditions|domains|fields)|in (?:my|the|your) library|on this phone|you have read|you've read|of my books|any of (?:my|the) books)\b/i;
 const QWORD = /\b(?:what|how|why|which|where|when|who|whom|does|do|did|is|are|can|could|would|should|explain|compare|contrast|describe|list|name|identify|quote|tell)\b/i;
 const ASK_START = /^(?:and\s+|also\s+|then\s+|but\s+)?(?:(?:in|according to|within|for|from)\s+[^,]{2,60},\s*)?(?:what|how|why|which|where|when|who|does|do|did|is|are|can|could|would|should|explain|compare|contrast|tell|show|list|describe|give|name|identify|summari[sz]e|find|quote|note|say)\b/i;
-const FILLER = new Set(("epistle epistles gospel gospels letter happened happen happens around make made call calls called also anything similar compare comparing comparison contrast contrasting versus side both each text texts book books source sources say says said teach teaches teaching tell tells write writes wrote mention mentions cover covers about regarding concerning please yehsa quote quotes passage passages line lines explain explains describe describes identify show list give find note agree agrees agreement disagree disagrees disagreement contradict contradicts contradiction contradictions conflict conflicts consistent inconsistent differ differs different difference differences similar similarity similarities common relate relates related relation relationship connection connections connect connected link linked view views idea ideas thing things way ways each other another library phone read think what how why which where when does do did is are can could would should whether there their them they it its this that these those across between among within same tension odds order well also just really anything something nothing everything anyone avoid avoiding overcome overcoming prevent stop handle deal achieve attain gain become get keep traditions tradition scriptures documents manuals domains fields treat treats treated regard regards approach approaches portray portrays depict depicts instead answer answers answered respond responds reply replies reverse reverses reversed reversing according anything else teaching teachings view position positions stance claim claims hold holds argue argues mean means meaning").split(" "));
+const FILLER = new Set(("epistle epistles gospel gospels letter happened happen happens around make made call calls called also anything similar compare comparing comparison contrast contrasting versus side both each text texts book books source sources say says said teach teaches teaching tell tells write writes wrote mention mentions cover covers about regarding concerning please yehsa quote quotes passage passages line lines explain explains describe describes identify show list give find note agree agrees agreement disagree disagrees disagreement contradict contradicts contradiction contradictions conflict conflicts consistent inconsistent differ differs different difference differences similar similarity similarities common relate relates related relation relationship connection connections connect connected link linked view views idea ideas thing things way ways each other another library phone read think what how why which where when does do did is are can could would should whether there their them they it its this that these those across between among within same tension odds order well also just really anything something nothing everything anyone avoid avoiding overcome overcoming prevent stop handle deal achieve attain gain become get keep traditions tradition scriptures documents manuals domains fields treat treats treated regard regards approach approaches portray portrays depict depicts instead answer answers answered respond responds reply replies reverse reverses reversed reversing according anything else teaching teachings view position positions stance claim claims hold holds argue argues mean means meaning talk talks talked talking speak speaks spoke kind kinds sort sorts type types goeth cometh saith hath doth unto thee thou thy thine ye shalt wilt art").split(" "));
+// Broad words that are a subject only when nothing else is asked ("what kind of powers" -> the book's own word).
+const GENERIC = new Set(["power", "use", "part", "word", "thought", "say"]);
 const MINOR = /^(?:the|a|an|of|on|in|to|and|or|for|with|from|by|as|at|into|than|then|me|my|i|you|your|we|our|us|he|she|his|her|him|one|any|all|more|most|less|least|very|so|such|not|no|nor|cannot|can't|never|whose|own|other|others)$/;
 const WEAK = new Set(["time", "day", "ever", "always", "thing", "way", "old", "rule", "everi", "manner"]);
 const isFiller = (w) => FILLER.has(w) || FILLER.has(w.replace(/(?:ing|ed|es|s)$/, "")) || FILLER.has(w.replace(/(?:ing|ed)$/, "e"));
@@ -103,7 +105,9 @@ export function focusOf(clause, sources, extraNames = []) {
   }
   // Words of time and quantity ("at any time", "every day") are not the subject when there is one.
   const real = stems.filter((x) => !WEAK.has(x));
-  return real.length >= 2 ? real : stems;
+  const kept = real.length >= 2 ? real : stems;
+  const specific = kept.filter((x) => !GENERIC.has(x));
+  return specific.length ? specific : kept;
 }
 
 
@@ -232,9 +236,18 @@ function refsIn(clause, sources, addSource) {
  * scope "named": only the named sources are read. scope "library": everything on the phone.
  */
 export function planReasoning(text, { entries = [], single = false } = {}) {
-  const raw = clean(text);
-  if (raw.length < 12 || raw.length > 600) return null;
-  if (coreOnly(raw)) return null;
+  const given = clean(text);
+  if (given.length < 12 || given.length > 600) return null;
+  if (coreOnly(given)) return null;
+  // "the Sermon on the Mount", "the Twenty-third Psalm": read as their places (Matthew 5, Psalm 23).
+  // A manual named by its bare number ("what 3-50.21 says"): the number is that manual, never a place.
+  let given2 = given;
+  for (const e of entries) {
+    const m = /^atp:atp-(\d{1,2}-\d{2}\.\d{1,2})$/.exec(String(e.id || ""));
+    if (m) given2 = given2.replace(new RegExp(`(^|[^A-Za-z0-9.:-])(?<!ATP\\s)(?<!atp\\s)(${m[1].replace(/\./g, "\\.")})(?![0-9.-])`, "g"), "$1ATP $2");
+  }
+  const sec = withSectionRefs(given2);
+  const raw = sec.text;
   const masked = maskManuals(raw);
   const catalog = resolve(raw, entries);
   const bible = bibleBooksIn(masked);
@@ -246,7 +259,7 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   };
   for (const b of bible) addSource(b);
   const byCatalog = (id) => namedSources(id === CONSTITUTION_ID ? "constitution" : id === "book:kjv" ? "bible" : id === "book:gita" ? "gita" : id === "book:tao" ? "tao te ching" : id === "book:dhammapada" ? "dhammapada" : id === "book:hermetica" ? "hermetica" : "", { entries }).find((s) => s.id === id) || null;
-  const absent = absentNames(masked, sources.flatMap((s) => [...(s.aliases || []), s.title]).concat(entries.flatMap((e) => [e.title, ...(e.aliases || [])])));
+  const absent = absentNames(masked, sources.flatMap((s) => [...(s.aliases || []), s.title]).concat(entries.flatMap((e) => [e.title, ...(e.aliases || [])]), sec.names));
   const lines = quotedLines(raw);
   const library = LIBRARY.test(raw);
   const clauses = clausesOf(raw);
@@ -256,7 +269,8 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
     const cm = maskManuals(clause);
     const refs = refsIn(clause, sources, addSource);
     for (const r of refs) if (!sources.some((s) => s.id === r.sourceId)) addSource(byCatalog(r.sourceId));
-    let own = sources.filter((s) => mentions(cm, s) || refs.some((r) => r.sourceId === s.id));
+    // A manual named by its number ("ATP 3-50.21") is found in the clause as written (the mask is for places).
+    let own = sources.filter((s) => mentions(cm, s) || (/^atp:/.test(s.id) && mentions(clause, s)) || refs.some((r) => r.sourceId === s.id));
     const ownAbsent = absent.filter((a) => new RegExp(esc(a.name.replace(/^the\s+/i, "")).replace(/'s/, "['’]?s?"), "i").test(clause) || (a.kind !== "work" && clause.toLowerCase().includes(a.name.toLowerCase())));
     // People who speak inside a book: the book they speak in (or the named Bible book already asked).
     const speakers = speakersIn(clause);
@@ -287,14 +301,16 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
     const kind = kindOf(clause.replace(/(["“'‘])[^"”'’]{6,240}(["”'’])/g, " "), multi || library);
     const named = [...sources, ...quoteSources];
     const lineFree = myLines.reduce((t, l) => t.replace(l.line, " "), clause);
-    let focus = focusOf(lineFree, named, [...speakers.map((s) => s.name), ...ownAbsent.map((a) => a.name), ...absent.flatMap((a) => [a.name.replace(/^the\s+/i, ""), ...(a.owner ? [a.owner] : [])]), ...(absent.length ? authorsIn(lineFree) : [])]);
+    let focus = focusOf(lineFree, named, [...sec.names, ...speakers.map((s) => s.name), ...ownAbsent.map((a) => a.name), ...absent.flatMap((a) => [a.name.replace(/^the\s+/i, ""), ...(a.owner ? [a.owner] : [])]), ...(absent.length ? authorsIn(lineFree) : [])]);
     const pair = kind === "relate" ? pairOf(lineFree, named) : null;
     if (pair) focus = [...new Set([...pair[0], ...pair[1], ...focus])];
     // "and how do they differ?", "how does each say to overcome it?": about the last subject too.
-    const back = /\b(?:it|them|this|that|they|these|those|each|either|him|her|his|instead|so|too|also)\b/i.test(lineFree.replace(/\b(?:that|which)\s+(?:says|said)\b/gi, " "));
+    // "what does it say about the internet": "it" is the book, not the last subject, once this part has its own.
+    const sourcePronoun = /\b(?:does|do|did)\s+(?:it|they|he|she)\s+(?:say|teach|tell|mention|write|describe)\b|\b(?:it|they)\s+(?:says?|teach(?:es)?|tells?|mentions?|writes?)\b/gi;
+    const back = /\b(?:it|them|this|that|they|these|those|each|either|him|her|his|instead|so|too|also)\b/i.test(lineFree.replace(/\b(?:that|which)\s+(?:says|said)\b/gi, " ").replace(focus.length ? sourcePronoun : /$^/, " "));
     if (intents.length && (!focus.length || back)) focus = [...new Set([...intents[intents.length - 1].focus, ...focus])];
     if (!focus.length && myLines.length) {
-      const ls = [...new Set(myLines.flatMap((l) => contentStems(l.line)))];
+      const ls = [...new Set(myLines.flatMap((l) => contentStems(l.line)))].filter((x) => !FILLER.has(x) && !isFiller(x));
       const real = ls.filter((x) => !WEAK.has(x));
       focus = (real.length >= 2 ? real : ls).slice(0, 6);
     }
@@ -336,6 +352,13 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   // A clause that only names its sources ("Compare the Gita and the Tao") takes the subject of the next one.
   for (let i = 0; i < intents.length; i += 1) {
     if (!intents[i].focus.length) intents[i].focus = (intents.find((x) => x.focus.length)?.focus || []).slice();
+  }
+  // "In the Bible, what does Proverbs say": "the Bible" only says where Proverbs is; Proverbs is read, not
+  // the whole Bible beside it (which would quote Jeremiah for Proverbs).
+  if (sources.some((x) => x.id === "book:kjv") && sources.some((x) => /^scripture:/.test(x.id)) && /\b(?:in|from|according to)\s+the\s+(?:bible|kjv)\b|\bbible['’]s\s+(?:book\s+of\s+)?[A-Z]/i.test(raw)
+    && intents.every((i) => !i.sources.includes("book:kjv") || i.sources.some((id) => /^scripture:/.test(id)))) {
+    for (const i of intents) i.sources = i.sources.filter((id) => id !== "book:kjv");
+    sources.splice(0, sources.length, ...sources.filter((x) => x.id !== "book:kjv"));
   }
   // Exact places bound per source, for callers that read plan.refs.
   const refs = {};

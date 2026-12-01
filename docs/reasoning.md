@@ -136,6 +136,80 @@ Fresh sets (written for nr2 from verified passages, distinct from the dev set an
 `node eval/reasoning/fresh_run.mjs out.json [--set2]`. A verdict only counts as an explicit
 "Verdict:" line. Unit tests: `test_nr2_reason.mjs`.
 
+## nr3 (REASON_VERSION "nr3"): never state what a passage doesn't mean
+
+Priority: a hedge beats a wrong claim. Headline metric is wrong claims, not coverage.
+
+* Stance labels (`symbolic/reason/stance.js`) were rewritten. A label is given only when a strict local
+  pattern matches with the subject in the same clause; otherwise none. No word lists of "good" or
+  "bad" words. The patterns:
+  - prohibition: "thou shalt not X", "X not", "Fear thou not", "steal no more", "let no man"; "do not X"
+    only as an order, not "what other men do not desire"
+  - refusal ("I will not fight"); order (a clause-initial verb with its own object, not a name such as
+    "Alexander the coppersmith", a list item such as "faith, hope, charity, these three", a gerund or a
+    future tense)
+  - protection; keeping away / being free of / overcoming
+  - means: the outcome verb must sit next to "by/with" ("justified by faith"; "hatred does not cease by
+    hatred" is not-means)
+  - consequence: "X goeth / cometh / brings / breeds / leads to <bad>" is a warning
+  - what X is said to be ("instruments of evil omen", "is a fire"); "highest excellence is like water"
+    and "the soft overcomes the hard" are praise
+  - blessing / woe
+* What gets no label:
+  - questions; conditions (the main clause after "If ..., " is read, but "If thou say'st, 'I will not
+    fight!'" is not); concessions ("arms, however beautiful,")
+  - quoted old rules; negated subjects; "X of Y is ..." ("the love of money is the root of all evil"
+    labels neither love nor money)
+* A side asked about one speaker ("Krishna in the Gita") ignores words the passage gives to someone
+  else ("So spake Arjuna ... 'I will not fight!'"). A label read from named words says whose they are
+  ("(Arjuna's words)").
+* What a passage says a thing is or brings is put in the quote's own word ("protects arms", not
+  "protects swords").
+* Verdicts (`verdict.js`) compare the same subject on both sides. The same subject means one of:
+  - one word or its family; a dictionary synonym
+  - a small family table (anger/wrath, pride/haughty/arrogancy, steal/stole/thief, fight/resist,
+    wealth/silver/money)
+  - two question words the meaning model puts at cos >= 0.8 (`run.js` embeds at most six
+    subject words before the deadline)
+  A "not clear" verdict no longer claims both passages speak of the subject.
+* Evidence (`evidence.js`):
+  - Question word pairs in order ("overcoming evil ... good") and a plain stance on the subject (in
+    agree/compare parts) help ranking.
+  - A named book with nothing on every word together is searched again word by word, the main word
+    first. This is not done for a multi-word name ("stock market investing") or for single-source
+    probes, and the result is shown as loosely on topic.
+  - A long range with a subject asked ("the Ten Commandments ... about killing") gives only its verses
+    on that subject.
+  - Editor commentary, introductions, title pages and non-English passages of the Hermetica (Mead) and
+    Barddas are dropped at retrieval (`isPrimary`).
+  - "creation"/"created", "arrogance"/"arrogantly" are one word; "Alexander"/"Alexandria" are not.
+* Names (`names.js`, `plan.js`):
+  - Named Bible sections are read as their places: Sermon on the Mount, Beatitudes, Lord's Prayer,
+    Twenty-third Psalm, Ten Commandments, love chapter, Golden Rule, two parables.
+  - "James and the Dhammapada" names the book of James.
+  - A bare manual number ("what 3-50.21 says") is the manual.
+  - "In the Bible, what does Proverbs say" reads Proverbs only.
+  - "what does it say about X" keeps its own subject.
+  - "library" is never an absent book.
+  - Generic words (talk, kind, sort, type) and archaic verbs (goeth, saith, hath) are not subjects.
+* Not enough evidence:
+  - A part of a question with nothing found goes under "Not enough evidence in your library" ("for part
+    2").
+  - The completeness line says "Every source you named was quoted, but not for every part of the
+    question" when that is the case.
+  - A Bible book asked by name is named as asked ("Leviticus", not "Bible").
+
+Third fresh set: `eval/reasoning/fresh_set3.mjs` (36 items). It was written before the nr3 code and
+scored untuned first; `node eval/reasoning/fresh_run.mjs out.json --set3`. `fresh_run.mjs` now counts
+wrong claims separately (WRONG-CLAIM):
+- a verdict opposite to the expected one
+- a false "not enough evidence"
+- "X is not in your library" for a library book
+- an untrue completeness line
+- per-item `wrongIf` patterns
+- padding of exact-verse answers
+Unit tests: `test_nr3_stance.mjs` (60+ real passages where naive cues flip).
+
 ## Where it runs
 
 * `routeAsk` (`symbolic/reasoning/ask_route.js`): section -> compare (now carries a reasoning plan) ->
@@ -161,8 +235,8 @@ Fresh sets (written for nr2 from verified passages, distinct from the dev set an
 * Dev set: `node eval/reasoning/dev_run.mjs [out.json]` (38 questions in `eval/reasoning/dev_set.mjs`,
   written for development; exit 1 on any wrong item).
 * Bench: `node eval/reasoning/bench_box.mjs out.json`.
-* Unit tests: `test_native_reason.mjs`, `test_nr2_reason.mjs` (in `npm test`).
-* Fresh sets: `node eval/reasoning/fresh_run.mjs out.json [--set2] [--only=ids]`.
+* Unit tests: `test_native_reason.mjs`, `test_nr2_reason.mjs`, `test_nr3_stance.mjs` (in `npm test`).
+* Fresh sets: `node eval/reasoning/fresh_run.mjs out.json [--set2|--set3] [--only=ids]`.
 
 ## Results (box, Intel Xeon x86, node 24, bge-small int8 through onnxruntime-node)
 
@@ -181,7 +255,13 @@ Fresh sets (written for nr2 from verified passages, distinct from the dev set an
 * Rule-based stance reading under-claims: when no explicit stance is read it says "Verdict: not clear
   from these passages" rather than invent one. No pronoun resolution, no long-range negation, no irony,
   no inference across concepts (Exodus "not kill" against Krishna's "fight" is read as not clear).
-  Praise/blame comes from a small word list and can misread poetry (the Tao praising weakness).
+  Since nr3 there is no praise/blame word list. Labels come only from strict local patterns, so many
+  passages get no label at all, which is a hedge, not a reading.
+* Single-source, single-part questions ("What does Proverbs say about pride?", "What does the
+  Twenty-third Psalm say about fear?") still go to the core answer after the probe. On the box that path
+  gives no reasoning answer.
+* Meaning similarity (bge-small) cannot tell a relevant verse at cos 0.65 from an unrelated one at 0.62,
+  so the meaning-only fallback needs cos >= 0.76 and rarely fires.
 * Agreement is evidence that passages use similar language, not that the authors meant the same; the
   How sure line says so.
 * Emphasis words are chosen by graph strength and can be dull (place names, "chapter").

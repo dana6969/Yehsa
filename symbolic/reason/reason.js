@@ -74,7 +74,7 @@ function sourceSides(it) {
  * earlier one), and a "says" line for each source the verdict does not already cover. Word-matching
  * findings (emphasis, shared words, dictionary opposites) give way to a verdict.
  */
-function addVerdicts(plan, intents) {
+function addVerdicts(plan, intents, { sim = null } = {}) {
   for (const it of intents) {
     const intent = it.intent;
     const sides = sourceSides(it);
@@ -90,7 +90,7 @@ function addVerdicts(plan, intents) {
       v = verdictOf([
         { label: name(P, label(sourceSides(P)[0]?.label) || "the first part"), sourceId: null, items: pItems },
         { label: name(it, sides[0]?.label || "the second part"), sourceId: null, items: qItems }
-      ], [...new Set([...intent.focus, ...P.intent.focus])], { against: true });
+      ], [...new Set([...intent.focus, ...P.intent.focus])], { against: true, sim });
       if (v) {
         // The earlier part's passages are read here too: put them in this part's groups for numbering.
         const known = new Set(sides.flatMap((s) => s.items.map((e) => e.id)));
@@ -110,7 +110,8 @@ function addVerdicts(plan, intents) {
         if (extra.length) it.groups.push({ source: { id: `earlier:${id}`, title: "earlier" }, items: extra, bridge: true });
       }
       if (sides.length >= 2) {
-        v = verdictOf(sides.map((s) => ({ ...s, terms: intent.focusBy?.[s.sourceId] || null })), intent.focus);
+        const own = (s) => (intent.speakers || []).find((p) => p.sourceId === s.sourceId || p.sourceId === "book:kjv" && /^scripture:/.test(s.sourceId || ""))?.name || null;
+        v = verdictOf(sides.map((s) => ({ ...s, speaker: own(s), terms: intent.focusBy?.[s.sourceId] || null })), intent.focus, { sim });
       } else if (sides.length === 1) {
         const items = sides[0].items;
         const old = items.find((e) => OLD_RULE.test(e.text));
@@ -124,9 +125,10 @@ function addVerdicts(plan, intents) {
     if (!v || v.verdict === "unclear" || v.verdict === "gap") {
       for (const s of sides) {
         if (!s.items.length || s.items.some((e) => covered.has(e.id))) continue;
-        const st = sideStance(s.items, intent.focusBy?.[s.sourceId] || intent.focus);
+        const sp = (intent.speakers || []).find((p) => p.sourceId === s.sourceId)?.name || null;
+        const st = sideStance(s.items, intent.focusBy?.[s.sourceId] || intent.focus, sp);
         const pick = [...st.values()].find((x) => x.sign)?.pick;
-        if (pick) says.push({ type: "says", evidence: [pick.id], how: pick.how, phrase: pick.phrase, term: pick.term, strength: 0.5 });
+        if (pick) says.push({ type: "says", evidence: [pick.id], how: pick.how, phrase: pick.phrase, term: pick.term, voice: pick.voice, strength: 0.5 });
       }
     }
     const WORDY = v ? /^(?:emphasis|agree|tension|contrast|self-tension|no-self-tension)$/ : /^emphasis$/;
@@ -134,7 +136,7 @@ function addVerdicts(plan, intents) {
   }
 }
 
-export const REASON_VERSION = "nr2";
+export const REASON_VERSION = "nr3";
 
 // The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
@@ -174,7 +176,7 @@ export function reasonCandidates(plan, lib, { queryVector = null, intentVectors 
 }
 
 /** Phase 2 (sync): evidence, findings, the written answer. Returns the chat result shape. */
-export function reasonCompose(plan, gathered, { queryVector = null, passageVector = null, vectorOf = null } = {}) {
+export function reasonCompose(plan, gathered, { queryVector = null, passageVector = null, vectorOf = null, termSim = null } = {}) {
   const slots = selectEvidence(gathered, { queryVector, passageVector, plan });
   const intents = plan.intents.map((intent, ii) => {
     const mine = slots.filter((s) => s.intent === ii);
@@ -231,7 +233,7 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       focusWord: joinFocus(intent.pair ? focusWords.slice(0, 2) : focusWords.slice(0, 3), plan.question) || "this"
     };
   });
-  addVerdicts(plan, intents);
+  addVerdicts(plan, intents, { sim: termSim });
   // Bridge items live in their own group for numbering; requested-source gaps are per real source only.
   const forWriting = intents.map((it) => ({ ...it, groups: it.groups }));
   const written = synthesize(plan, forWriting, { missing: gathered.missing });

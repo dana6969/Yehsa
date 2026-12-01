@@ -7,12 +7,13 @@
 // and drops any sentence that has a word from anywhere else. Pure.
 import { contentStems, phraseAround, phraseBetween } from "./claims.js";
 import { quoted } from "../reasoning/quote_clean.js";
+import { wordIs } from "./stance.js";
 
 export const LIMITS = Object.freeze({ quotes: 7, findings: 8, phraseWords: 9 });
 
 // Every word the templates below may use on their own. Anything else must come from a cited quote,
 // the question, or a source title.
-const TEMPLATE_VOCAB = new Set(("you asked from the sources quoted as written yehsa's analysis my reading of quotes above not a verdict any text states "
+const TEMPLATE_VOCAB = new Set(("could agrees disagrees words warns brings keep away you asked from the sources quoted as written yehsa's analysis my reading of quotes above not a verdict any text states "
   + "how sure high moderate low both and connect connects with speak speaks of approval disapproval make makes closely similar points about by meaning shared wording "
   + "on in pull pulls different directions one the other this may reflect context rather than real contradiction says while these point opposite "
   + "dictionary treats as opposites they differ emphasis ties tie to gives cause comes leads lead according trace traces name names way ways deal defines define "
@@ -76,6 +77,8 @@ function stanceVerb(how, word) {
     case "protect": return `protects ${word}`;
     case "praise": return `speaks of ${word} with approval`;
     case "blame": return `speaks of ${word} with disapproval`;
+    case "warn": return `warns of what ${word} brings`;
+    case "avoid": return `says to keep away from ${word}`;
     case "overcome": return `treats ${word} as something to get the better of`;
     case "without": return `speaks of being without ${word}`;
     case "means": return `names ${word} as the way`;
@@ -95,7 +98,7 @@ function after(text, rx, n = 12) {
 }
 
 function verdictSentence(f, ctx, { n, t, F }) {
-  const side = (x) => `${x.label} ${n(x.id)} ${stanceVerb(x.how, ctx.wordIn(x.id, x.term))} ("${clip(x.phrase, 12)}")`;
+  const side = (x) => `${x.label} ${n(x.id)}${x.voice && !String(x.label).includes(x.voice) ? ` (${x.voice}'s words)` : ""} ${stanceVerb(x.how, ctx.wordIn(x.id, x.term, x.how))} ("${clip(x.phrase, 12)}")`;
   switch (f.how || f.verdict) {
     case "reversal": {
       const old = after(ctx.byId(f.oldId)?.text, /\b(?:ye have heard that it hath been said(?: by them of old time)?|it hath been said|it was said(?: by them of old time)?)\b/i);
@@ -122,7 +125,8 @@ function verdictSentence(f, ctx, { n, t, F }) {
     }
     case "unclear": {
       const parts = f.evidence.map((id, i) => `${f.labels?.[i] || t(id)} ${n(id)}`);
-      return `Verdict: not clear from these passages. ${list(parts)} ${parts.length > 2 ? "all" : "both"} speak of ${F}, but none takes a side I can read as agreeing or disagreeing with the other.`;
+      // No claim that each passage is about the subject: only that no side on it could be read.
+      return `Verdict: not clear from these passages. In ${list(parts)} I could not read a side on ${F} that agrees or disagrees with the other.`;
     }
     case "gap":
       return `Verdict: not enough evidence. One source you named had nothing I could find on ${F} (see below), so I can't say whether they agree.`;
@@ -167,7 +171,8 @@ function sentenceFor(f, ctx) {
     }
     case "says": {
       const [a] = f.evidence;
-      return `${t(a)} ${n(a)} ${stanceVerb(f.how, ctx.wordIn(a, f.term))} ("${clip(f.phrase, 12)}").`;
+      const who = f.voice && !String(t(a)).includes(f.voice) ? ` (${f.voice}'s words)` : "";
+      return `${t(a)} ${n(a)}${who} ${stanceVerb(f.how, ctx.wordIn(a, f.term, f.how))} ("${clip(f.phrase, 12)}").`;
     }
     case "verdict":
       return verdictSentence(f, ctx, { n, t, F });
@@ -301,11 +306,17 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
       number: (id) => numbers.get(id),
       byId: (id) => all.get(id),
       wordOf: it.wordOf,
-      wordIn: (id, s) => {
+      wordIn: (id, s, how = null) => {
         const text = all.get(id)?.text || "";
         for (const raw of text.split(/[^A-Za-z']+/)) {
           const w = raw.replace(/^'+|'+$/g, "");
           if (w && contentStems(w.toLowerCase())[0] === s) return w.toLowerCase();
+        }
+        // What a passage says a thing is or brings is put in the quote's own word for it ("protects arms",
+        // not "protects swords"); an order keeps the question's word ("forbids fighting" for "resist not").
+        const asked = String(it.wordOf(s) || s).toLowerCase();
+        if (/^(?:protect|praise|blame|warn|without|needed)$/.test(how || "")) {
+          for (const raw of text.split(/[^A-Za-z']+/)) if (raw.length >= 3 && raw.toLowerCase().slice(0, 4) !== asked.slice(0, 4) && wordIs(raw, s)) return raw.toLowerCase();
         }
         return it.wordOf(s) || s;
       },
@@ -378,9 +389,14 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   for (const [ii, it] of intents.entries()) {
     for (const g of it.groups) {
       if (!g.items.length && !g.bridge && !(it.intent.pair && it.groups.filter((x) => !x.bridge).length === 1)) {
-        const name = shortTitle(g.source.title);
+        // A Bible book asked by name is named as asked ("Leviticus"), not as "Bible".
+        const book = /^scripture:/.test(g.source.id || "") ? String(g.source.id).slice(10).split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : null;
+        const name = book || shortTitle(g.source.title);
         if (!foundSources.has(g.source.id)) {
           if (!emptyNamed.some((x) => x.name === name)) emptyNamed.push({ name, word: it.focusWord });
+        } else if (it.groups.filter((x) => !x.bridge).every((x) => !x.items.length)) {
+          // A whole part of the question with nothing found is said plainly, under not enough evidence.
+          short.push(`I found nothing on ${it.focusWord} in ${name}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`);
         } else notes.push(`I found nothing on ${it.focusWord} in ${name}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`);
       }
     }
@@ -399,7 +415,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   const verdicts = analysis.filter((a) => a.type === "verdict");
   const unclearVerdict = intents.some((it) => it.findings.some((f) => f.type === "verdict" && (f.verdict === "unclear" || f.verdict === "gap")));
   const anyMissing = notes.length > 0 || short.length > 0 || emptyNamed.length > 0;
-  const weakQuotes = quotes.filter((q) => (q.score ?? 1) < 0.55).length;
+  const weakQuotes = quotes.filter((q) => q.loose || (q.score ?? 1) < 0.55).length;
   const wantsVerdict = intents.some((it) => /^(?:agree|conflict|compare)$/.test(it.intent.kind) || it.intent.against != null);
   let level = "Moderate";
   if (!quotes.length) level = "Low";
@@ -413,7 +429,10 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   // What was quoted, truthfully: every named source, or which ones had nothing.
   if (requested) {
     const named = [...new Set(intents.flatMap((it) => it.groups.filter((g) => !g.bridge).map((g) => g.source)).filter((x) => foundSources.has(x.id)).map((x) => shortTitle(x.title)))];
-    if (!short.length && !emptyNamed.length && foundSources.size >= requested) notes.unshift("Every source you named was quoted.");
+    const allQuoted = !emptyNamed.length && foundSources.size >= requested && !missing.some((m) => /^(?:not-in-library|not-on-phone|line-not-found)$/.test(m.reason));
+    if (!short.length && allQuoted) notes.unshift("Every source you named was quoted.");
+    // Every source quoted, one part with nothing: say both, plainly.
+    else if (allQuoted) notes.unshift(`Every source you named was quoted, but not for every part of the question.`);
     else {
       const none = [...emptyNamed.map((x) => x.name), ...missing.filter((m) => m.reason === "not-in-library" || m.reason === "not-on-phone" || m.reason === "line-not-found").map((m) => (m.reason === "line-not-found" ? "the quoted line" : m.catalog?.title || m.title))];
       notes.unshift(`${named.length ? `Quoted: ${list(named)}. ` : ""}${none.length ? `Nothing quoted from ${list(none)}.` : "Not every source you named was quoted."}`);

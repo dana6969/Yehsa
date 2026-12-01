@@ -27,6 +27,7 @@ export const BIBLE_NAMES = KJV_NAMES.map((name) => {
 
 const PREFIX = { 1: "(?:1|I|1st|First)", 2: "(?:2|II|2nd|Second)", 3: "(?:3|III|3rd|Third)" };
 const FRAME_BEFORE = /(?:gospel|book|epistle|letter|epistles|letters)\s+(?:of\s+paul\s+)?(?:the\s+apostle\s+)?(?:according\s+to|of|to)\s+(?:the\s+)?(?:saint\s+|st\.?\s+)?$/i;
+const LIB_BOOK = /(?:dhammapada|tao te ching|tao|bhagavad gita|gita|kybalion|hermetica|barddas|constitution|proverbs|psalms?|ecclesiastes|isaiah|matthew|genesis|exodus)\b/;
 const CONTEXT = /\b(?:bible|biblical|scripture|scriptures|gospel|gospels|epistle|epistles|apostle|paul|jesus|christ|testament|kjv|verse|verses|psalm|psalms|old time|lord|god)\b|\b\d{1,3}:\d{1,3}\b/i;
 
 /** Bible books named in the text: [{ id, title, aliases, kind, spiritual, at }]. */
@@ -59,7 +60,9 @@ export function bibleBooksIn(raw) {
     const people = /\bthe\s+$/i.test(before) && !framed; // "the Romans", "the Acts": a people or a word, not the book
     const others = text.slice(0, c.at) + " " + text.slice(c.end);
     const loose = !c.b.ambiguous || c.b.numbered;
-    const ok = loose ? ref || framed || capital || CONTEXT.test(text) : ref || framed || (capital && !people && CONTEXT.test(others));
+    // "James and the Dhammapada": a capitalised name listed beside another library book is that book.
+    const listed = capital && !people && (new RegExp(`^\\s*(?:,|and|or|with|versus|vs\\.?)\\s+(?:the\\s+)?${LIB_BOOK.source}`, "i").test(text.slice(c.end)) || new RegExp(`${LIB_BOOK.source}\\s*(?:,|and|or|with|versus|vs\\.?)\\s*$`, "i").test(before));
+    const ok = loose ? ref || framed || capital || CONTEXT.test(text) : ref || framed || listed || (capital && !people && CONTEXT.test(others));
     if (!ok) continue;
     taken.push([c.at, c.end]);
     (c.b.ambiguous ? out : strong).push(c);
@@ -134,7 +137,7 @@ export function speakersIn(text) {
   return out;
 }
 
-const NOT_A_SOURCE = /^(?:(?:the\s+)?(?:\w+\s+)?(?:amendment|article|section|preamble|chapter|verse|clause)s?(?:\s+\w+)?|i|god|lord|the lord|jesus|christ|paul|moses|krishna|arjuna|buddha|president|congress|senate|house|court|supreme court|constitution|amendment|article|section|chapter|verse|bible|army|navy|states|united states|america|american|americans|english|i say|yehsa|my|me|you|we|they|he|she|it|this|that|these|those|which|what|how|why|where|when|who|does|do|did|is|are|can|compare|and|or|but|so|then|first|second|third|old|new|holy|heaven|earth|hell|satan|devil|wells|romans|greeks|jews|muslims|christians|egyptians|persians|turks|germans|french|british|allies|western|eastern|north|south|east|west|january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+const NOT_A_SOURCE = /^(?:(?:the\s+)?(?:\w+\s+)?(?:amendment|article|section|preamble|chapter|verse|clause)s?(?:\s+\w+)?|i|god|lord|the lord|jesus|christ|paul|moses|krishna|arjuna|buddha|president|congress|senate|house|court|supreme court|constitution|amendment|article|section|chapter|verse|bible|library|libraries|my library|your library|the library|army|navy|states|united states|america|american|americans|english|i say|yehsa|my|me|you|we|they|he|she|it|this|that|these|those|which|what|how|why|where|when|who|does|do|did|is|are|can|compare|and|or|but|so|then|first|second|third|old|new|holy|heaven|earth|hell|satan|devil|wells|romans|greeks|jews|muslims|christians|egyptians|persians|turks|germans|french|british|allies|western|eastern|north|south|east|west|january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
 
 /** Works and people the question names that the library does not hold: [{ name, kind: "work"|"author"|"unknown", at }]. */
 export function absentNames(raw, knownAliases = []) {
@@ -196,3 +199,31 @@ export function quotedLines(raw) {
 
 /** "which book says ...", "the book that says ...", "who said ...": the source is to be found from the line. */
 export const WHICH_BOOK = /\b(?:which|what)\s+(?:book|text|source|scripture|one|of my books)\b|\bthe\s+(?:book|text|source|scripture)\s+(?:that|which)\s+(?:says|said|teaches|writes|has|contains)\b|\bwho\s+(?:said|says|wrote|writes)\b|\bwhere\s+(?:does|is)\s+(?:it|this|the line)\s+(?:say|said|written|come from)\b/i;
+
+// Named parts of the Bible people ask for by name, not number. Each is read as its place, written after
+// the name so the question still reads as asked: "the Lord's Prayer" -> "the Lord's Prayer (Matthew 6:9-13)".
+export const NAMED_SECTIONS = [
+  [/\b(?:the\s+)?sermon\s+on\s+the\s+mount\b/i, "Matthew 5"],
+  [/\b(?:the\s+)?beatitudes\b/i, "Matthew 5:3-12"],
+  [/\b(?:the\s+)?lord['’]?s\s+prayer\b/i, "Matthew 6:9-13"],
+  [/\b(?:the\s+)?(?:twenty[\s-]?third|23rd)\s+psalm\b/i, "Psalm 23"],
+  [/\b(?:the\s+)?ten\s+commandments\b/i, "Exodus 20:1-17"],
+  [/\b(?:the\s+)?love\s+chapter\b/i, "1 Corinthians 13"],
+  [/\b(?:the\s+)?golden\s+rule\b/i, "Matthew 7:12"],
+  [/\b(?:the\s+)?parable\s+of\s+the\s+(?:good\s+)?samaritan\b/i, "Luke 10:30-37"],
+  [/\b(?:the\s+)?parable\s+of\s+the\s+prodigal\s+son\b/i, "Luke 15:11-32"],
+  [/\b(?:the\s+)?creation\s+story\s+(?:in|of)\s+genesis\b/i, "Genesis 1"]
+];
+
+/** The question with each named Bible section followed by its place; names: the section names found. */
+export function withSectionRefs(text) {
+  let out = String(text || "");
+  const names = [];
+  for (const [rx, ref] of NAMED_SECTIONS) {
+    const m = rx.exec(out);
+    if (!m || out.includes(ref)) continue;
+    names.push(m[0].replace(/^the\s+/i, ""));
+    out = `${out.slice(0, m.index + m[0].length)} (${ref})${out.slice(m.index + m[0].length)}`;
+  }
+  return { text: out, names };
+}

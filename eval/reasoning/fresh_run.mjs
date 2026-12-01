@@ -11,6 +11,7 @@ import { makeEngine } from "./box_engine.mjs";
 import { universalProblems } from "./checks.mjs";
 import { FRESH_SET } from "./fresh_set.mjs";
 import { FRESH_SET_2 } from "./fresh_set2.mjs";
+import { FRESH_SET_3 } from "./fresh_set3.mjs";
 
 const outFile = process.argv.slice(2).find((a) => !a.startsWith("--")) || null;
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") || null;
@@ -19,7 +20,33 @@ const titles = [...new Set([...engine.lib.verses.values(), ...engine.lib.plain].
 const isKjv = (id) => id === "book:kjv" || String(id).startsWith("scripture:");
 
 const rows = [];
-const SET = process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
+const SET = process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
+// Wrong claims (the headline number): something Yehsa states that the passages or the library do not
+// support. A hedge ("not clear", no label) is never a wrong claim.
+const LIB_TITLES = /\b(?:Tao Te Ching|Tao|Gita|Bhagavad|Dhammapada|Kybalion|Bible|Proverbs|Psalms?|Matthew|Romans|James|Ecclesiastes|Exodus|Isaiah|John|Genesis|Leviticus|Hermetica|Thrice-Greatest Hermes|Barddas|Constitution|Great War|ATP|survival manual|Library)\b/i;
+function wrongClaims(item, r, got) {
+  const out = [];
+  if (!r) return out;
+  const analysis = (r.reasoning?.analysis || []).map((a) => a.text);
+  const sections = (r.sections || []).slice(1).filter((s) => !/^From the sources/.test(s.title || ""));
+  const said = [...analysis, ...sections.map((s) => s.text)].join("\n");
+  const verdicts = said.match(/Verdict:[^\n•]*/g) || [];
+  if (item.verdict === "agree" && verdicts.some((v) => /^Verdict: (?:they disagree|partly)/.test(v))) out.push("verdict says disagree, should agree");
+  if (item.verdict === "disagree" && verdicts.some((v) => /^Verdict: they agree/.test(v))) out.push("verdict says agree, should disagree");
+  if (!item.insufficient && /Not enough evidence in your library/i.test(said)) out.push(`false not-enough-evidence: ${(said.match(/Not enough evidence in your library:[^\n]*/i) || [""])[0].slice(0, 90)}`);
+  for (const m of said.matchAll(/([A-Z][\w' -]{1,40}?) is not in your library/g)) if (LIB_TITLES.test(m[1]) && !(item.insufficient && new RegExp(item.insufficient, "i").test(m[1]))) out.push(`library book called absent: ${m[1]}`);
+  if (/Every source you named was quoted/.test(r.text || "") && item.quoted) {
+    const cited = (r.citations || []).map((c) => c.sourceId);
+    const miss = item.quoted.filter((id) => !(id === "kjv" ? cited.some(isKjv) : cited.includes(id)));
+    if (miss.length) out.push(`completeness line untrue (missing ${miss.join(", ")})`);
+  }
+  for (const rx of item.wrongIf || []) if (new RegExp(rx, "i").test(said)) out.push(`wrongIf ${rx}`);
+  if (item.onlyKjv) {
+    const extra = (r.citations || []).filter((c) => isKjv(c.sourceId) && !item.onlyKjv.some((ok) => String(c.ref || "").includes(ok)));
+    if (extra.length) out.push(`padding: ${extra.map((c) => c.ref).join("; ").slice(0, 80)}`);
+  }
+  return out;
+}
 for (const item of SET) {
   if (only && !only.includes(item.id)) continue;
   // eslint-disable-next-line no-await-in-loop
@@ -71,7 +98,10 @@ for (const item of SET) {
     checks.truthful = all && !(r?.reasoning?.missing || []).length;
     if (!checks.truthful) fails.push("untrue completeness line");
   }
+  const wc = wrongClaims(item, r, got);
   const probs = r ? universalProblems(r, titles) : [];
+  if (probs.some((p) => /misattribut|names .* without citing/i.test(p))) wc.push(...probs.filter((p) => /misattribut|names .* without citing/i.test(p)).map((p) => `problem: ${p.slice(0, 80)}`));
+  if (wc.length) fails.push(...wc.map((w) => `WRONG-CLAIM ${w}`));
   if (probs.length) fails.push(...probs.map((p) => `problem: ${p}`));
   const keys = item.keys || [];
   const hay = `${quotesText} ${analysisText}`;
@@ -79,7 +109,7 @@ for (const item of SET) {
   const coverage = keys.length ? hit / keys.length : (checks.insufficient ? 1 : 0);
   const wrong = fails.length > 0;
   const correct = !wrong && coverage >= 2 / 3;
-  rows.push({ id: item.id, cat: item.cat, q: item.q, route: got.route, correct, wrong, coverage: Math.round(coverage * 100) / 100, fails, confidence: r?.reasoning?.confidence?.level || null, ms: Math.round((got.ms?.total || got.ms?.plan || 0) * 10) / 10, kinds: (r?.reasoning?.intents || []).map((i) => i.kind), text });
+  rows.push({ id: item.id, cat: item.cat, q: item.q, route: got.route, correct, wrong, wrongClaims: wc, coverage: Math.round(coverage * 100) / 100, fails, confidence: r?.reasoning?.confidence?.level || null, ms: Math.round((got.ms?.total || got.ms?.plan || 0) * 10) / 10, kinds: (r?.reasoning?.intents || []).map((i) => i.kind), text });
 }
 const cats = {};
 for (const row of rows) {
@@ -89,7 +119,7 @@ for (const row of rows) {
 for (const c of Object.values(cats)) c.cov = Math.round((c.cov / c.n) * 100) / 100;
 const ms = rows.map((r) => r.ms).sort((a, b) => a - b);
 const pct = (p) => ms[Math.min(ms.length - 1, Math.floor(p * ms.length))];
-const summary = { where: `box x86 (${os.cpus()[0]?.model}, node ${process.version}) - NOT a phone`, meaning: engine.meaning, items: rows.length, correct: rows.filter((r) => r.correct).length, wrong: rows.filter((r) => r.wrong).length, avgCoverage: Math.round((rows.reduce((s, r) => s + r.coverage, 0) / rows.length) * 100) / 100, byCategory: cats, p50ms: pct(0.5), p90ms: pct(0.9), maxMs: ms[ms.length - 1] };
+const summary = { where: `box x86 (${os.cpus()[0]?.model}, node ${process.version}) - NOT a phone`, meaning: engine.meaning, items: rows.length, correct: rows.filter((r) => r.correct).length, wrong: rows.filter((r) => r.wrong).length, wrongClaims: rows.reduce((n, r) => n + r.wrongClaims.length, 0), itemsWithWrongClaims: rows.filter((r) => r.wrongClaims.length).length, labels: rows.reduce((n, r) => n + ((r.text.split("Yehsa's analysis")[1] || "").match(/\b(?:urges|forbids|refuses|protects|negates|with approval|with disapproval|as the way|get the better of|being without|is needed|it is not by)\b/g) || []).length, 0), avgCoverage: Math.round((rows.reduce((s, r) => s + r.coverage, 0) / rows.length) * 100) / 100, byCategory: cats, p50ms: pct(0.5), p90ms: pct(0.9), maxMs: ms[ms.length - 1] };
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ summary, rows }, null, 2));
 for (const r of rows) if (!r.correct) console.log(`${r.id} [${r.route}] cov=${r.coverage} ${r.fails.join(" | ")}`);
 console.log(JSON.stringify(summary));

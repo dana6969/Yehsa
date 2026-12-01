@@ -6,18 +6,27 @@
 //   unclear    both speak of it but take no side the rules can read; gap: one side has nothing
 // Findings carry the evidence ids and the verbatim phrases they rest on. Pure.
 import { contentStems } from "./claims.js";
-import { NEW_RULE, OLD_RULE, meansOf, sameThing, stanceOn } from "./stance.js";
+import { NEW_RULE, OLD_RULE, meansOf, related, sameThing, stanceOn, voiceOf } from "./stance.js";
 
-const STRONG = new Set(["forbid", "refuse", "command", "protect", "overcome", "without", "means", "needed", "not-means"]);
+// Two question words the meaning model puts this close are taken as one subject.
+const ALIGN_COS = 0.8;
+
+// nr3: every label stance.js gives is a strict, local cue; all count.
+const STRONG = new Set(["forbid", "refuse", "command", "protect", "overcome", "without", "means", "needed", "not-means", "avoid", "warn", "praise", "blame"]);
 
 /** Each side's stance on each term: Map(term -> { sign, mixed, pick: { id, pol, how, phrase } }). */
-export function sideStance(items, terms) {
+// A side asked about one speaker ("Krishna in the Gita") reads only words not given to someone else in
+// the same passage ("So spake Arjuna ... 'I will not fight!'"); a stance from named words carries the name.
+export function sideStance(items, terms, speaker = null) {
   const out = new Map();
   for (const t of terms) {
     const got = [];
     for (const e of items) {
       const st = stanceOn(e.text, t);
-      if (st.pol) got.push({ id: e.id, term: t, ...st, strong: STRONG.has(st.how), score: (e.score || 0) + (e.exact ? 0.5 : 0) });
+      if (!st.pol) continue;
+      const voice = voiceOf(e.text, st.phrase);
+      if (speaker && voice && voice.toLowerCase() !== String(speaker).toLowerCase()) continue;
+      got.push({ id: e.id, term: t, ...st, voice: voice || null, strong: STRONG.has(st.how), score: (e.score || 0) + (e.exact ? 0.5 : 0) });
     }
     if (!got.length) continue;
     const strong = got.filter((g) => g.strong);
@@ -53,7 +62,7 @@ function overlapStems(a, b) {
  */
 const WEAK = new Set(["time", "day", "ever", "thing", "way", "old", "rule", "manner", "said", "say"]);
 
-export function verdictOf(sides, allTerms, { against = false } = {}) {
+export function verdictOf(sides, allTerms, { against = false, sim = null } = {}) {
   const strongTerms = allTerms.filter((t) => !WEAK.has(t));
   const terms = strongTerms.length ? strongTerms : allTerms;
   const live = sides.filter((s) => s.items.length);
@@ -97,26 +106,32 @@ export function verdictOf(sides, allTerms, { against = false } = {}) {
     }
   }
   // 3. Stance on the subject, side against side.
-  const st = live.map((s) => ({ s, m: sideStance(s.items, s.terms || terms) }));
+  const st = live.map((s) => ({ s, m: sideStance(s.items, s.terms || terms, s.speaker) }));
   const agree = [];
   const disagree = [];
   for (let i = 0; i < st.length; i += 1) {
     for (let j = i + 1; j < st.length; j += 1) {
       const A = st[i];
       const B = st[j];
-      let done = false;
+      // The same subject on both sides: one word, its family or a dictionary synonym, a known word family
+      // ("anger" / "wrath"), or two question words the meaning model puts
+      // close together (sim >= ALIGN_COS). Each side asked about its own subject compares those.
+      let best = null;
       for (const [t, x] of A.m) {
-        const y = B.m.get(t) || [...B.m.entries()].find(([u]) => sameThing(u, t))?.[1];
-        if (!y || !x.sign || !y.sign) continue;
-        (x.sign === y.sign ? agree : disagree).push({ t, a: { label: A.s.label, ...x.pick }, b: { label: B.s.label, ...y.pick }, strong: x.strong && y.strong });
-        done = true;
-        break;
+        if (!x.sign) continue;
+        for (const [u, y] of B.m) {
+          if (!y.sign) continue;
+          const same = t === u || sameThing(t, u) || related(t, u);
+          const cos = !same && sim ? sim(t, u) : null;
+          const cross = Boolean(A.s.terms || B.s.terms);
+          if (!same && !(cos != null && cos >= ALIGN_COS) && !cross) continue;
+          const rank = same ? 2 : cos != null && cos >= ALIGN_COS ? 1 : 0;
+          if (!best || rank > best.rank) best = { rank, t: same ? t : null, x, y };
+        }
       }
-      // Each side asked about its own subject ("the Gita on fighting", "the Tao on weapons").
-      if (!done && (A.s.terms || B.s.terms)) {
-        const x = [...A.m.values()].find((v) => v.sign);
-        const y = [...B.m.values()].find((v) => v.sign);
-        if (x && y) (x.sign === y.sign ? agree : disagree).push({ t: null, a: { label: A.s.label, ...x.pick }, b: { label: B.s.label, ...y.pick }, strong: x.strong || y.strong, cross: true });
+      if (best) {
+        const { x, y } = best;
+        (x.sign === y.sign ? agree : disagree).push({ t: best.t, a: { label: A.s.label, ...x.pick }, b: { label: B.s.label, ...y.pick }, strong: true, cross: best.rank < 2 });
       }
     }
   }

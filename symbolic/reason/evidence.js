@@ -13,6 +13,7 @@ import { findSection } from "../docs/section_ref.js";
 import { stem as bmStem } from "../reasoning/bm25.js";
 import { scoreAll, topK } from "../meaning/int8_index.js";
 import { contentStems, readClaim } from "./claims.js";
+import { stanceOn } from "./stance.js";
 import { docFreq, neighbours, synonyms } from "./graph.js";
 import { bibleBookSource } from "./sources.js";
 import { display, norm, sentenceSpans, unitSpans, verifySpan } from "./sentences.js";
@@ -24,6 +25,7 @@ export const EVIDENCE = Object.freeze({
   candidates: 8,     // candidates per (intent, source) passed on for meaning scores
   libraryBest: 5,    // sources kept for a whole-library question
   minCos: 0.6,       // bge-small cosine below which a sentence does not count as on topic by meaning
+  fallbackCos: 0.76,  // a book asked by name with no sentence on every word: its nearest sentence this close still counts
   strongCos: 0.78    // a sentence this close in meaning counts even with only related words
 });
 
@@ -112,7 +114,8 @@ export function resolveTargets(plan, lib) {
 
 /** A word without its common endings ("killing" -> "kill", "suffering" -> "suffer", "humility" -> "humil"). */
 export function baseOf(w) {
-  const x = String(w || "");
+  // "creation" / "created" / "creator": one word (creat-)
+  const x = String(w || "").replace(/^(.{3,})ations?$/, "$1at").replace(/^(.{3,}at)ors?$/, "$1");
   const m = /^(.{4,}?)(?:ings?|ed|ness|ities|ity|tions?|ful|ly|ments?|ers?|es|s)$/.exec(x);
   return m ? m[1] : x;
 }
@@ -125,8 +128,9 @@ export function sameFamily(w, t) {
   if (c === b) return true;
   if (Math.min(b.length, c.length) >= 6 && (c.startsWith(b) || b.startsWith(c)) && Math.abs(c.length - b.length) <= 2) return true;
   let k = 0;
-  while (k < w.length && k < t.length && w[k] === t[k]) k += 1;
-  return k >= 7 && Math.abs(w.length - t.length) <= 2;
+  while (k < c.length && k < b.length && c[k] === b[k]) k += 1;
+  // "arrogance" / "arrogancy" / "arrogantly" share all but their last letters; "Alexander" / "Alexandria" do not.
+  return k >= 7 && k >= Math.max(c.length, b.length) - 2;
 }
 
 export function hasStem(stems, t) {
@@ -279,7 +283,11 @@ export function exactRefEvidence(target, ref, focus, lib) {
   }
   // A long range: its first and last verse (so the whole place asked for is shown) and the verses
   // between most on the subject.
-  if (chunks.length > 4) {
+  // With a subject asked, a long range ("the Ten Commandments ... about killing") gives only its verses
+  // on that subject when it has any.
+  const onSubject = chunks.length > 4 && focus.length ? rankWithin(chunks, focus, { verse: true, k: 3 }).filter((x) => x.cov > 0).map((x) => x.chunk) : [];
+  if (onSubject.length) chunks = chunks.filter((c) => onSubject.includes(c));
+  else if (chunks.length > 4) {
     const mid = chunks.slice(1, -1);
     const ranked = focus.length ? rankWithin(mid, focus, { verse: true, k: 2 }).map((x) => x.chunk) : mid.slice(0, 2);
     const keep = new Set([chunks[0], ...ranked, chunks[chunks.length - 1]]);
@@ -331,6 +339,23 @@ export function speakerLabels(source) {
 
 const APPARATUS = /\b(?:cf\.|ibid\.?|op\. cit|footnote|translator'?s note|editor'?s note|transcriber|e-?text|ebook|project gutenberg|release date|produced by|prepared by)\b|§|\bp\.\s*\d|\bvol\.\s*[ivx\d]/i;
 
+// Not the book's own words: an editor's commentary or introduction ("This treatise has no precise
+// title ... found in all the MSS."), a title page, or a passage not in English (Welsh originals beside
+// the translation, garbled Greek). Read at retrieval, so none is ever quoted as the book's text.
+const FRONT = /\b(?:commentary|commentaky|introduction|preface|prolegomena|contents|index|title page|opening)\b/i;
+const EDITOR = /\b(?:treatise|MSS?\.|Reitzenstein|Parthey|M[eé]nard|Patrizzi|Flussas|Trismegistic literature|Hermetic literature|the Corpus|presum-?\s?ably|we have (?:already )?seen|the play is on|our (?:sermon|treatise|text|author|writer|document)|the (?:writer|author|editor|translator)|literally|i\.\s?e\.|sc\.|lit\.|ab Ithel|edited by|printed (?:for|by)|published (?:for|by)|all rights reserved|Welsh MSS|transcrib\w*)\b/i;
+const ENGLISH = /^(?:the|and|of|to|is|in|that|it|he|his|a|an|be|not|for|with|which|as|are|was|by|all|this|from|unto|they|thou|thy|i|my|shall|have|him|them|but|or|who|what|will|through|on|at|no|so|if|its|their|there|when|one|we|you|me|her|she|do|has|had|were)$/i;
+export function isPrimary(source, chunk, raw) {
+  const id = String(source?.id || "");
+  if (!/^(?:book:hermetica|book:barddas|book:kybalion|book:gita|book:dhammapada|book:tao)$/.test(id)) return true;
+  if (FRONT.test(String(chunk?.ref || "").replace(/,? part \d+.*$/, ""))) return false;
+  // The editors' voice is read in the two books printed with long editorial matter.
+  if (/^(?:book:hermetica|book:barddas)$/.test(id) && EDITOR.test(raw)) return false;
+  const words = String(raw || "").split(/[^A-Za-z']+/).filter(Boolean);
+  if (words.length >= 16 && words.filter((w) => ENGLISH.test(w)).length / words.length < 0.12) return false;
+  return true;
+}
+
 export function candidatesFor(source, focus, { queryVector = null, scripture = null, k = EVIDENCE.candidates, speakers = null } = {}) {
   if (!focus.length || !source?.chunks?.length) return [];
   const { groups, weights, related } = expandFocus(focus);
@@ -379,7 +404,7 @@ export function candidatesFor(source, focus, { queryVector = null, scripture = n
     if (lab && labels.size) return -0.15;
     return 0;
   };
-  for (const [key, c] of found) if (APPARATUS.test(c.span.raw)) found.delete(key);
+  for (const [key, c] of found) if (APPARATUS.test(c.span.raw) || !isPrimary(source, c.chunk, c.span.raw)) found.delete(key);
   const list = [...found.values()].map((c) => ({ ...c, spk: said(c), pre: c.cov + 0.15 * Math.min(1, c.rel) + Math.min(1, c.bm25 / 15) * 0.4 + (c.cos != null ? c.cos : 0) + said(c) }));
   list.sort((a, b) => b.pre - a.pre || a.span.raw.length - b.span.raw.length);
   return list.slice(0, k).map((c) => item(source, c.chunk, c.span, { cov: c.cov, rel: c.rel, bm25: c.bm25, cos: c.cos, exact: false, spk: c.spk || 0, speaker: labels?.get(c.chunk.id) || null }));
@@ -484,9 +509,20 @@ function neighbourOf(source, c) {
   return item(source, other, span, { cov: c.cov, cos: c.cos, score: c.score * 0.95, exact: false, context: true, claim: readClaim(other.text) });
 }
 
+// Word pairs of the question ("overcoming evil", "evil with good" -> overcom|evil, evil|good): a
+// sentence that keeps the question's own wording in order is preferred among equally covering ones.
+const crude = (w) => w.replace(/(?:ing|ed|eth|es|s|e)$/, "");
+function pairsOf(text) {
+  const st = contentStems(String(text || "")).map(crude);
+  const out = new Set();
+  for (let i = 0; i + 1 < st.length; i += 1) out.add(`${st[i]}|${st[i + 1]}`);
+  return out;
+}
+
 /** Phase 2: the evidence kept per slot after meaning scores, best first, each verified. */
 export function selectEvidence(gathered, { queryVector = null, passageVector = null, plan } = {}) {
   const kept = [];
+  const qPairs = pairsOf(plan?.question);
   for (const slot of gathered.slots) {
     if (slot.exact) {
       kept.push({ ...slot, evidence: slot.candidates.filter((c) => c.verified) });
@@ -500,6 +536,14 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       const s = scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector);
       if (s && c.spk) s.score += c.spk * 0.5;
       if (!s) continue;
+      if (qPairs.size) {
+        let hit = 0;
+        for (const p of pairsOf(c.raw)) if (qPairs.has(p)) hit += 1;
+        s.score += Math.min(0.3, 0.12 * hit);
+      }
+      // A question asking whether sources agree: a sentence that plainly takes a side on the subject helps.
+      const it = plan?.intents?.[slot.intent];
+      if (it && /^(?:agree|conflict|compare)$/.test(it.kind) && (it.focusBy?.[slot.target.source.id] || it.focus || []).some((t) => stanceOn(c.raw, t).pol)) s.score += 0.1;
       scored.push({ ...c, ...s, claim: readClaim(c.raw) });
     }
     scored.sort((a, b) => b.score - a.score);
@@ -528,6 +572,30 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
         const near = neighbourOf(slot.target.source, c);
         if (near && !chosen.some((x) => x.chunkId === near.chunkId)) chosen.push(near);
       }
+    }
+    // Nothing on every asked word together in a book the question names: look again for each word on
+    // its own, the first (main) word first, before the book is reported as having nothing.
+    const focusHere = (intent?.focusBy?.[slot.target.catalog?.id] || intent?.focus || []);
+    // Only where the book is weighed against another, and not for one name said in several words
+    // ("stock market investing" is not "stock"); a sentence the meaning model reads as off topic is not kept.
+    const q = String(plan?.question || "").toLowerCase();
+    const compound = focusHere.some((a, i) => focusHere.some((b, j) => i !== j && new RegExp(`\\b${crude(a)}[a-z']*\\s+${crude(b)}`).test(q)));
+    const weighed = (intent?.sources || []).length >= 2 || (plan?.intents || []).length >= 2;
+    if (!chosen.length && plan?.scope !== "library" && focusHere.length >= 2 && !compound && weighed && (!slot.side || slot.side === "both")) {
+      for (const t of focusHere) {
+        const again = candidatesFor(slot.target.source, [t], { k: 4 }).filter((c) => c.verified && c.cov >= 1);
+        const sided = intent && /^(?:agree|conflict|compare)$/.test(intent.kind);
+        const best = again.map((c) => ({ c, s: scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector) })).filter((x) => x.s)
+          .filter((x) => x.s.cos == null || x.s.cos >= EVIDENCE.minCos)
+          .map((x) => (sided && stanceOn(x.c.raw, t).pol ? { ...x, s: { ...x.s, score: x.s.score + 0.1 } } : x)).sort((a, b) => b.s.score - a.s.score)[0];
+        if (best) { chosen.push({ ...best.c, ...best.s, cov: 0.5, score: best.s.score * 0.8, loose: true, claim: readClaim(best.c.raw) }); break; }
+      }
+    }
+    // Still nothing in a book the question names: the sentence of that book nearest in meaning, when
+    // the meaning model reads it as clearly on topic, is quoted (marked as loosely on topic) instead.
+    if (!chosen.length && plan?.scope !== "library" && (!slot.side || slot.side === "both")) {
+      const near = slot.candidates.filter((c) => c.verified && c.cos != null && c.cos >= EVIDENCE.fallbackCos).sort((a, b) => b.cos - a.cos)[0];
+      if (near) chosen.push({ ...near, cos: near.cos, score: 0.35 * near.cos, loose: true, claim: readClaim(near.raw) });
     }
     kept.push({ ...slot, evidence: chosen });
   }
