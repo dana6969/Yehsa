@@ -122,7 +122,7 @@ test("no user-facing source says Later, Coming in a later update, or Corpus heal
   const defaultScreen = guide.slice(0, guide.indexOf("export function CorpusHealth"));
   assert.doesNotMatch(defaultScreen, /Corpus health/);
   const app = fs.readFileSync("src/phone/YehsaApp.js", "utf8");
-  assert.match(app, /<DeveloperRow \/>/);
+  assert.match(app, /<DeveloperRow(?: onOpen=\{openScreen\})? \/>/);
   assert.match(app, /const \[on, setOn\] = useState\(false\)/);
 });
 

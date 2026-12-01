@@ -1,0 +1,766 @@
+{
+  "version": "ib1",
+  "questions": 24,
+  "coldFirstMs": 950.6,
+  "coldFullMs": 1228.3,
+  "warmFirstMedianMs": 29.8,
+  "warmFirstP90Ms": 597,
+  "warmFullMedianMs": 49.1,
+  "warmFullP90Ms": 609.9,
+  "maxFullMs": 1228.3,
+  "under2s": 24,
+  "firstUnder2s": 24,
+  "coreCorrect": 20,
+  "withLibraryPassage": 10,
+  "passagesAdded": 11,
+  "passagesOnTopic": 11,
+  "passagesWrong": 0,
+  "passagesVerified": 11,
+  "fusion": {
+    "runs": 23,
+    "firstTokenMedianMs": 157.6,
+    "totalMedianMs": 376.8,
+    "totalP90Ms": 414.6,
+    "promptMedianMs": 147.9,
+    "keptGrounded": 19,
+    "droppedSentences": 11
+  },
+  "totalMs": 14663.3,
+  "startRssMB": 47,
+  "peakRssMB": 427,
+  "availMB": 7210,
+  "totalRamMB": 16002,
+  "networkRequests": 0,
+  "rows": [
+    {
+      "id": "fire-nomatch",
+      "q": "how to start a fire without matches",
+      "firstMs": 950.6,
+      "fullMs": 1228.3,
+      "groundMs": 277.7,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "[1] (Yehsa's notes) Good fire starters, from easiest to hardest: 1. Lighter or waterproof matches: keep one in a dry bag and one in a pocket. 2. Ferro rod: hold the striker still against the rod near the tinder and pull the rod back",
+        "firstTokenMs": 220.58058500000016,
+        "totalMs": 450.205019,
+        "promptMs": 181.84,
+        "promptTokens": 180,
+        "tokens": 64,
+        "checked": {
+          "text": "[1] (Yehsa's notes) Good fire starters, from easiest to hardest: 1. Lighter or waterproof matches: keep one in a dry bag and one in a pocket. 2. Ferro rod: hold the striker still against the rod near the tinder and pull the rod back",
+          "kept": 3,
+          "dropped": 0
+        }
+      },
+      "rssMB": 411
+    },
+    {
+      "id": "debris",
+      "q": "how to build a debris shelter",
+      "firstMs": 35.4,
+      "fullMs": 50.7,
+      "groundMs": 15.3,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "Passage: [1]\n\nQuestion: how to build a debris shelter",
+        "firstTokenMs": 157.11729200000013,
+        "totalMs": 218.336139,
+        "promptMs": 147.474,
+        "promptTokens": 176,
+        "tokens": 17,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "north",
+      "q": "how do I find north without a compass",
+      "firstMs": 29.8,
+      "fullMs": 45.8,
+      "groundMs": 16,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 124, para 7-36: After locating the North Star, locate the North Pole or true north by drawing an imaginary line directly to the earth (s"
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "1. Use the sun and stars for a rough direction, then pick a landmark.\n2. Use the North Star (Polaris) to locate the North Pole or true north by drawing an imaginary line directly to the earth.",
+        "firstTokenMs": 204.40829200000007,
+        "totalMs": 391.5573800000002,
+        "promptMs": 195.973,
+        "promptTokens": 237,
+        "tokens": 48,
+        "checked": {
+          "text": "Use the sun and stars for a rough direction, then pick a landmark. 2. Use the North Star (Polaris) to locate the North Pole or true north by drawing an imaginary line directly to the earth.",
+          "kept": 2,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "signal",
+      "q": "how do I signal for rescue",
+      "firstMs": 17.3,
+      "fullMs": 18.4,
+      "groundMs": 1.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "Passage: [1] (Yehsa's notes) Make yourself big, bright, and in threes. 1. Whistle: three short blasts, pause, repeat. It carries farther than your voice and saves energy. 2. Mirror: hold a V with two fingers of your free hand",
+        "firstTokenMs": 151.6727860000001,
+        "totalMs": 388.2378859999999,
+        "promptMs": 142.79,
+        "promptTokens": 176,
+        "tokens": 64,
+        "checked": {
+          "text": "Whistle: three short blasts, pause, repeat. It carries farther than your voice and saves energy. 2. Mirror: hold a V with two fingers of your free hand",
+          "kept": 3,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "fish",
+      "q": "how do I catch fish",
+      "firstMs": 25.5,
+      "fullMs": 39.4,
+      "groundMs": 13.9,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 67, para 4-159: Fish traps can also be used to catch saltwater fish, as schools regularly approach the shore with the incoming tide and "
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "Passage: [1] (ATP 3-50.21 Survival, page 67, para 4-159) Fish traps can also be used to catch saltwater fish, as schools regularly approach the shore with the incoming tide and often move parallel to the shore.",
+        "firstTokenMs": 102.91486200000008,
+        "totalMs": 317.32093399999985,
+        "promptMs": 95.197,
+        "promptTokens": 117,
+        "tokens": 62,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 413
+    },
+    {
+      "id": "snare",
+      "q": "how do I make a snare",
+      "firstMs": 25.5,
+      "fullMs": 40.6,
+      "groundMs": 15.1,
+      "coreOk": true,
+      "coreKind": "dictionary",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 49, para 4-96: Snares are traps that incorporate a noose to accomplish either function."
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "To make a snare, you need to use a wireloop or noose to remove tumors, etc., from an instrument.",
+        "firstTokenMs": 139.66086499999983,
+        "totalMs": 240.18014300000004,
+        "promptMs": 132.34,
+        "promptTokens": 157,
+        "tokens": 27,
+        "checked": {
+          "text": "To make a snare, you need to use a wireloop or noose to remove tumors, etc., from an instrument.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 413
+    },
+    {
+      "id": "snow",
+      "q": "how do I stay warm in snow",
+      "firstMs": 18.1,
+      "fullMs": 25.2,
+      "groundMs": 7.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "1. Base layer: wool or synthetic next to skin, never cotton in the cold.\n2. Insulating layer: fleece or puffy jacket.\n3. Shell: wind and rain jacket.\n4. Cover your head, neck, and hands.\n5. Take a layer off when you start",
+        "firstTokenMs": 151.85255099999995,
+        "totalMs": 372.54824400000007,
+        "promptMs": 144.352,
+        "promptTokens": 183,
+        "tokens": 64,
+        "checked": {
+          "text": "Base layer: wool or synthetic next to skin, never cotton in the cold. 2. Insulating layer: fleece or puffy jacket. 3. Shell: wind and rain jacket. 4. Cover your head, neck, and hands. 5. Take a layer off when you start",
+          "kept": 5,
+          "dropped": 1
+        }
+      },
+      "rssMB": 414
+    },
+    {
+      "id": "hypothermia",
+      "q": "how do I treat hypothermia",
+      "firstMs": 15,
+      "fullMs": 39.5,
+      "groundMs": 24.5,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 4-02.11 Army Emergency Medical Treatment, page 140, para 8-19: Active hypothermia treatment uses heating sources such as the readyheat blanket to warm the casualty."
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "To treat hypothermia, you should first ensure the person is warm and dry by wrapping them in a warm blanket or emergency blanket, and then use a readyheat blanket to warm them.",
+        "firstTokenMs": 206.07615699999997,
+        "totalMs": 344.92902300000014,
+        "promptMs": 195.259,
+        "promptTokens": 227,
+        "tokens": 37,
+        "checked": {
+          "text": "To treat hypothermia, you should first ensure the person is warm and dry by wrapping them in a warm blanket or emergency blanket, and then use a readyheat blanket to warm them.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "fire-rain",
+      "q": "how do I build a fire in the rain",
+      "firstMs": 28.8,
+      "fullMs": 43.5,
+      "groundMs": 14.7,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "1. Take standing dead wood and dead branches still on trees, not wood from the ground.\n2. Split wood to reach the dry core, and carve feather sticks with thin curls still attached.\n3. Look for dry tinder under logs, inside dead stumps, under evergreen skirts, or in fat",
+        "firstTokenMs": 160.24641599999995,
+        "totalMs": 392.66918799999985,
+        "promptMs": 150.27,
+        "promptTokens": 178,
+        "tokens": 64,
+        "checked": {
+          "text": "Take standing dead wood and dead branches still on trees, not wood from the ground. 2. Split wood to reach the dry core, and carve feather sticks with thin curls still attached. 3. Look for dry tinder under logs, inside dead stumps, under evergreen skirts, or in fat",
+          "kept": 3,
+          "dropped": 1
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "desert-water",
+      "q": "how do I find water in the desert",
+      "firstMs": 24.3,
+      "fullMs": 49.1,
+      "groundMs": 24.8,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "1. Look for green vegetation, cattails, willows, and cottonwoods.\n2. Follow the land downhill into valleys and drainages.\n3. Dig at the outside bend of a dry stream bed.\n4. Collect rain with a tarp, poncho, or any clean container.",
+        "firstTokenMs": 154.07988300000034,
+        "totalMs": 387.417598,
+        "promptMs": 144.226,
+        "promptTokens": 183,
+        "tokens": 64,
+        "checked": {
+          "text": "Look for green vegetation, cattails, willows, and cottonwoods. 2. Follow the land downhill into valleys and drainages. 3. Dig at the outside bend of a dry stream bed. 4. Collect rain with a tarp, poncho, or any clean container.",
+          "kept": 4,
+          "dropped": 1
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "bowline",
+      "q": "how do I tie a bowline",
+      "firstMs": 15.8,
+      "fullMs": 32.8,
+      "groundMs": 16.9,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 157: To tie a bowline knot, the running end of the rope passes through the object to be affixed to the bowline and forms a lo"
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "To tie a bowline, start by making a small loop, passing the end of the rope through it and wrapping it twice inside the loop around the standing part of the rope. This creates a loop in the standing part of the rope.",
+        "firstTokenMs": 203.88495799999964,
+        "totalMs": 391.71817699999974,
+        "promptMs": 194.768,
+        "promptTokens": 245,
+        "tokens": 49,
+        "checked": {
+          "text": "To tie a bowline, start by making a small loop, passing the end of the rope through it and wrapping it twice inside the loop around the standing part of the rope. This creates a loop in the standing part of the rope.",
+          "kept": 2,
+          "dropped": 0
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "debris-vs-leanto",
+      "q": "how do I build a lean-to",
+      "firstMs": 15.8,
+      "fullMs": 38,
+      "groundMs": 22.3,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "1. Find a spot above any flood line and out of drainages, then lash or wedge a crossbar between two trees about chest high, with the back facing the wind.\n2. Lean long poles from the crossbar down to the ground on the windward side.\n3. Weave thinner branches",
+        "firstTokenMs": 158.17605699999967,
+        "totalMs": 384.688443,
+        "promptMs": 147.924,
+        "promptTokens": 180,
+        "tokens": 64,
+        "checked": {
+          "text": "Find a spot above any flood line and out of drainages, then lash or wedge a crossbar between two trees about chest high, with the back facing the wind. 2. Lean long poles from the crossbar down to the ground on the windward side. 3. Weave thinner branches",
+          "kept": 3,
+          "dropped": 1
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "tao-water",
+      "q": "what does the tao say about water",
+      "firstMs": 486.3,
+      "fullMs": 491.1,
+      "groundMs": 4.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "[1] (Yehsa's notes) These lines are what the texts say. They are not a verdict. Tao Te Ching (Legge), Ch. 8.1: \"The highest excellence is like (that of) water. The excellence of water appears in its benefiting all things, and in its",
+        "firstTokenMs": 151.96902899999986,
+        "totalMs": 375.17833599999994,
+        "promptMs": 142.455,
+        "promptTokens": 173,
+        "tokens": 64,
+        "checked": {
+          "text": "[1] (Yehsa's notes) These lines are what the texts say. They are not a verdict. Tao Te Ching (Legge), Ch. 8.1: \"The highest excellence is like (that of) water. The excellence of water appears in its benefiting all things, and in its",
+          "kept": 4,
+          "dropped": 0
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "dhamma-anger",
+      "q": "what does the dhammapada say about anger",
+      "firstMs": 441.9,
+      "fullMs": 445.9,
+      "groundMs": 4,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Dhammapada (Muller), Chapter XVII, verse 233: Beware of the anger of the mind, and control thy mind! Leave the sins of the mind, and practise virtue with thy mind!"
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "The Dhammapada (Muller) states that \"angry speech is painful, blows for blows will touch thee.\" This is what the texts say, not a verdict from Yehsa.",
+        "firstTokenMs": 188.75659500000074,
+        "totalMs": 344.30778100000043,
+        "promptMs": 178.88,
+        "promptTokens": 209,
+        "tokens": 42,
+        "checked": {
+          "text": "The Dhammapada (Muller) states that \"angry speech is painful, blows for blows will touch thee.\" This is what the texts say, not a verdict from Yehsa.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "kyb-vibration",
+      "q": "what does the kybalion say about vibration",
+      "firstMs": 363.1,
+      "fullMs": 366.2,
+      "groundMs": 3.1,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "The Kybalion, Chapter XV, part 9: Mind (as well as metals and elements) may be transmuted from state to state; degree to degree, condition to condition; p"
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "The Kybalion, Chapter XV, part 5 states that \"To change your mood or mental state--change your vibration.\" This is what the texts say, not a verdict from Yehsa.",
+        "firstTokenMs": 157.60862499999985,
+        "totalMs": 319.921366999999,
+        "promptMs": 147.973,
+        "promptTokens": 192,
+        "tokens": 43,
+        "checked": {
+          "text": "The Kybalion, Chapter XV, part 5 states that \"To change your mood or mental state--change your vibration.\" This is what the texts say, not a verdict from Yehsa.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "bible-love",
+      "q": "what does the bible say about love",
+      "firstMs": 597,
+      "fullMs": 609.9,
+      "groundMs": 12.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Bible (KJV), The First Epistle General of John 4:8: He that loveth not knoweth not God; for God is love."
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "The Bible (KJV), The First Epistle General of John 4:8) He that loveth not knoweth not God; for God is love.",
+        "firstTokenMs": 175.8603120000007,
+        "totalMs": 301.9069360000012,
+        "promptMs": 166.086,
+        "promptTokens": 195,
+        "tokens": 35,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 426
+    },
+    {
+      "id": "forgive",
+      "q": "what do the scriptures say about forgiveness",
+      "firstMs": 317.2,
+      "fullMs": 317.5,
+      "groundMs": 0.3,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "[1] (Yehsa's notes) Forgiveness: Forgiveness is choosing to let go of resentment or self-blame so it no longer runs your life; it does not mean excusing harm or returning to danger. How it is used: Name the hurt honestly, decide what you need to",
+        "firstTokenMs": 151.9349889999994,
+        "totalMs": 383.3641829999997,
+        "promptMs": 142.711,
+        "promptTokens": 172,
+        "tokens": 64,
+        "checked": {
+          "text": "[1] (Yehsa's notes) Forgiveness: Forgiveness is choosing to let go of resentment or self-blame so it no longer runs your life; it does not mean excusing harm or returning to danger. How it is used: Name the hurt honestly, decide what you need to",
+          "kept": 2,
+          "dropped": 0
+        }
+      },
+      "rssMB": 426
+    },
+    {
+      "id": "courage",
+      "q": "what do the sacred texts say about courage",
+      "firstMs": 329.3,
+      "fullMs": 329.5,
+      "groundMs": 0.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "[1] (Yehsa's notes) Courage when afraid: Courage is acting on what matters while still afraid; fear often shrinks once you take the first step. How it is used: Breathe, name the step, and take it; ask for help or company if you can. What to look for",
+        "firstTokenMs": 153.19888399999945,
+        "totalMs": 391.3215789999995,
+        "promptMs": 143.844,
+        "promptTokens": 172,
+        "tokens": 64,
+        "checked": {
+          "text": "[1] (Yehsa's notes) Courage when afraid: Courage is acting on what matters while still afraid; fear often shrinks once you take the first step. How it is used: Breathe, name the step, and take it; ask for help or company if you can. What to look for",
+          "kept": 3,
+          "dropped": 0
+        }
+      },
+      "rssMB": 426
+    },
+    {
+      "id": "gita-duty",
+      "q": "what does the bhagavad gita say about duty",
+      "firstMs": 360.2,
+      "fullMs": 363,
+      "groundMs": 2.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "[1] (Yehsa's notes) These lines are what the texts say. They are not a verdict. Bhagavad Gita (Arnold), Chapter I, stanza 231 part 1: \"The faith of each believer, Indian Prince! Conforms itself to what he truly is.",
+        "firstTokenMs": 176.51788300000044,
+        "totalMs": 414.56766699999935,
+        "promptMs": 167.11,
+        "promptTokens": 193,
+        "tokens": 64,
+        "checked": {
+          "text": "They are not a verdict. Bhagavad Gita (Arnold), Chapter I, stanza 231 part 1: \"The faith of each believer, Indian Prince! Conforms itself to what he truly is.",
+          "kept": 3,
+          "dropped": 1
+        }
+      },
+      "rssMB": 426
+    },
+    {
+      "id": "tao-soft",
+      "q": "what does the tao say about the soft overcoming the hard",
+      "firstMs": 543.7,
+      "fullMs": 546.5,
+      "groundMs": 2.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Tao Te Ching (Legge), Ch. 43.1: The softest thing in the world dashes against and overcomes the hardest; that which has no (substantial) existence enter"
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "The Tao Te Ching (Legge) states that the soft overcomes the hard, and the weak the strong. The Kybalion (Ch. 6) also teaches that \"the softest thing in the world dashes against and overcomes the hardest.\"",
+        "firstTokenMs": 219.13848300000063,
+        "totalMs": 423.6537560000015,
+        "promptMs": 207.893,
+        "promptTokens": 263,
+        "tokens": 54,
+        "checked": {
+          "text": "The Tao Te Ching (Legge) states that the soft overcomes the hard, and the weak the strong. The Kybalion (Ch. 6) also teaches that \"the softest thing in the world dashes against and overcomes the hardest.\"",
+          "kept": 2,
+          "dropped": 0
+        }
+      },
+      "rssMB": 426
+    },
+    {
+      "id": "const-president",
+      "q": "what does the constitution say about the president",
+      "firstMs": 609.8,
+      "fullMs": 628.1,
+      "groundMs": 18.3,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "The constitution of the human body says that the president should be moderate, like the Tao Te Ching (Legge), Ch. 59.1: \"For regulating the human (in our constitution) and rendering the (proper) service to the heavenly, there is nothing like moderation.\"",
+        "firstTokenMs": 158.008514000001,
+        "totalMs": 376.8063689999999,
+        "promptMs": 148.452,
+        "promptTokens": 183,
+        "tokens": 60,
+        "checked": {
+          "text": "The constitution of the human body says that the president should be moderate, like the Tao Te Ching (Legge), Ch. 59.1: \"For regulating the human (in our constitution) and rendering the (proper) service to the heavenly, there is nothing like moderation.\"",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 427
+    },
+    {
+      "id": "const-congress",
+      "q": "what powers does congress have in the constitution",
+      "firstMs": 23.2,
+      "fullMs": 36.5,
+      "groundMs": 13.3,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 2,
+      "onTopic": 2,
+      "wrong": 0,
+      "verified": 2,
+      "reason": "ok",
+      "quotes": [
+        "The Constitution of the United States, page 24: The Congress shall have power to enforce, by appropriate legislation, the provisions of this article.",
+        "The Constitution of the United States, page 24: The Congress shall have power to enforce this article by appropriate legislation."
+      ],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "Congress has the power to enforce the provisions of this article by appropriate legislation.",
+        "firstTokenMs": 103.3919449999994,
+        "totalMs": 158.6618529999996,
+        "promptMs": 95.774,
+        "promptTokens": 126,
+        "tokens": 16,
+        "checked": {
+          "text": "Congress has the power to enforce the provisions of this article by appropriate legislation.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 427
+    },
+    {
+      "id": "verdun",
+      "q": "what happened at verdun in the great war",
+      "firstMs": 25.5,
+      "fullMs": 46.7,
+      "groundMs": 21.2,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": null,
+      "rssMB": 427
+    },
+    {
+      "id": "submarine",
+      "q": "what does the story of the great war say about submarines",
+      "firstMs": 779,
+      "fullMs": 800.5,
+      "groundMs": 21.5,
+      "coreOk": false,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "smollm2-360m",
+        "text": "The story of the great war, as told in the Bible, suggests that submarines are a threat to the security of the world.",
+        "firstTokenMs": 152.55327900000157,
+        "totalMs": 252.36119900000085,
+        "promptMs": 147.028,
+        "promptTokens": 187,
+        "tokens": 27,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 427
+    }
+  ],
+  "where": "box x86 (Intel(R) Xeon(R) Processor, 8 cores, node v24.22.1) - NOT a phone",
+  "fuseModel": "smollm2-360m"
+}

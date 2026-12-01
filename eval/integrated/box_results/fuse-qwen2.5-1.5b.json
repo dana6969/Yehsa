@@ -1,0 +1,766 @@
+{
+  "version": "ib1",
+  "questions": 24,
+  "coldFirstMs": 973.4,
+  "coldFullMs": 1261.8,
+  "warmFirstMedianMs": 29.8,
+  "warmFirstP90Ms": 593.1,
+  "warmFullMedianMs": 46.5,
+  "warmFullP90Ms": 608.9,
+  "maxFullMs": 1261.8,
+  "under2s": 24,
+  "firstUnder2s": 24,
+  "coreCorrect": 20,
+  "withLibraryPassage": 10,
+  "passagesAdded": 11,
+  "passagesOnTopic": 11,
+  "passagesWrong": 0,
+  "passagesVerified": 11,
+  "fusion": {
+    "runs": 23,
+    "firstTokenMedianMs": 511.9,
+    "totalMedianMs": 984.1,
+    "totalP90Ms": 1984.8,
+    "promptMedianMs": 506.5,
+    "keptGrounded": 9,
+    "droppedSentences": 17
+  },
+  "totalMs": 33890.1,
+  "startRssMB": 47,
+  "peakRssMB": 423,
+  "availMB": 3694,
+  "totalRamMB": 16002,
+  "networkRequests": 0,
+  "rows": [
+    {
+      "id": "fire-nomatch",
+      "q": "how to start a fire without matches",
+      "firstMs": 973.4,
+      "fullMs": 1261.8,
+      "groundMs": 288.4,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [",
+        "firstTokenMs": 607.9793,
+        "totalMs": 2065.886936,
+        "promptMs": 578.175,
+        "promptTokens": 173,
+        "tokens": 64,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 405
+    },
+    {
+      "id": "debris",
+      "q": "how to build a debris shelter",
+      "firstMs": 29.8,
+      "fullMs": 45,
+      "groundMs": 15.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [1] [2] [3]",
+        "firstTokenMs": 549.1009800000002,
+        "totalMs": 832.0694460000004,
+        "promptMs": 542.026,
+        "promptTokens": 174,
+        "tokens": 13,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 405
+    },
+    {
+      "id": "north",
+      "q": "how do I find north without a compass",
+      "firstMs": 27.5,
+      "fullMs": 43,
+      "groundMs": 15.5,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 124, para 7-36: After locating the North Star, locate the North Pole or true north by drawing an imaginary line directly to the earth (s"
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] Use the sun and stars for a rough direction, then pick a landmark. [2] After locating the North Star, locate the North Pole or true north by drawing an imaginary line directly to the earth.",
+        "firstTokenMs": 668.4327000000003,
+        "totalMs": 1679.8302640000002,
+        "promptMs": 663.155,
+        "promptTokens": 235,
+        "tokens": 45,
+        "checked": {
+          "text": "[1] Use the sun and stars for a rough direction, then pick a landmark. [2] After locating the North Star, locate the North Pole or true north by drawing an imaginary line directly to the earth.",
+          "kept": 2,
+          "dropped": 0
+        }
+      },
+      "rssMB": 406
+    },
+    {
+      "id": "signal",
+      "q": "how do I signal for rescue",
+      "firstMs": 18.9,
+      "fullMs": 20.4,
+      "groundMs": 1.5,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [",
+        "firstTokenMs": 511.8381529999997,
+        "totalMs": 1966.2563519999994,
+        "promptMs": 504.163,
+        "promptTokens": 172,
+        "tokens": 64,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 406
+    },
+    {
+      "id": "fish",
+      "q": "how do I catch fish",
+      "firstMs": 28.5,
+      "fullMs": 42.6,
+      "groundMs": 14,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 67, para 4-159: Fish traps can also be used to catch saltwater fish, as schools regularly approach the shore with the incoming tide and "
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] Fish traps can be used to catch saltwater fish by trapping schools of fish that regularly approach the shore with the incoming tide and move parallel to the shore.",
+        "firstTokenMs": 349.92714799999976,
+        "totalMs": 1142.0682530000004,
+        "promptMs": 343.77,
+        "promptTokens": 115,
+        "tokens": 35,
+        "checked": {
+          "text": "[1] Fish traps can be used to catch saltwater fish by trapping schools of fish that regularly approach the shore with the incoming tide and move parallel to the shore.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 407
+    },
+    {
+      "id": "snare",
+      "q": "how do I make a snare",
+      "firstMs": 23.5,
+      "fullMs": 37.8,
+      "groundMs": 14.4,
+      "coreOk": true,
+      "coreKind": "dictionary",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 49, para 4-96: Snares are traps that incorporate a noose to accomplish either function."
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [2]",
+        "firstTokenMs": 427.8069770000002,
+        "totalMs": 572.1702480000004,
+        "promptMs": 424.14,
+        "promptTokens": 154,
+        "tokens": 7,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 407
+    },
+    {
+      "id": "snow",
+      "q": "how do I stay warm in snow",
+      "firstMs": 20.1,
+      "fullMs": 28.2,
+      "groundMs": 8.1,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] Layer, stay dry, and adjust before you sweat or shiver.",
+        "firstTokenMs": 508.3102369999997,
+        "totalMs": 900.6006379999999,
+        "promptMs": 503.467,
+        "promptTokens": 180,
+        "tokens": 18,
+        "checked": {
+          "text": "[1] Layer, stay dry, and adjust before you sweat or shiver.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 407
+    },
+    {
+      "id": "hypothermia",
+      "q": "how do I treat hypothermia",
+      "firstMs": 13.6,
+      "fullMs": 38.4,
+      "groundMs": 24.7,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 4-02.11 Army Emergency Medical Treatment, page 140, para 8-19: Active hypothermia treatment uses heating sources such as the readyheat blanket to warm the casualty."
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [2]",
+        "firstTokenMs": 668.734751,
+        "totalMs": 814.8053529999997,
+        "promptMs": 661.93,
+        "promptTokens": 229,
+        "tokens": 7,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "fire-rain",
+      "q": "how do I build a fire in the rain",
+      "firstMs": 31.1,
+      "fullMs": 46,
+      "groundMs": 14.9,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [",
+        "firstTokenMs": 505.8404219999993,
+        "totalMs": 1994.9414390000002,
+        "promptMs": 498.91,
+        "promptTokens": 174,
+        "tokens": 64,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "desert-water",
+      "q": "how do I find water in the desert",
+      "firstMs": 23.1,
+      "fullMs": 47.9,
+      "groundMs": 24.7,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [",
+        "firstTokenMs": 511.3254300000008,
+        "totalMs": 1984.826731000001,
+        "promptMs": 504.657,
+        "promptTokens": 181,
+        "tokens": 64,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "bowline",
+      "q": "how do I tie a bowline",
+      "firstMs": 15.4,
+      "fullMs": 32,
+      "groundMs": 16.7,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 157: To tie a bowline knot, the running end of the rope passes through the object to be affixed to the bowline and forms a lo"
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [2]",
+        "firstTokenMs": 664.2032500000005,
+        "totalMs": 814.9555059999984,
+        "promptMs": 657.521,
+        "promptTokens": 237,
+        "tokens": 7,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "debris-vs-leanto",
+      "q": "how do I build a lean-to",
+      "firstMs": 16.2,
+      "fullMs": 38.3,
+      "groundMs": 22.1,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [1] [",
+        "firstTokenMs": 507.8725669999985,
+        "totalMs": 1978.5473569999995,
+        "promptMs": 500.883,
+        "promptTokens": 176,
+        "tokens": 64,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "tao-water",
+      "q": "what does the tao say about water",
+      "firstMs": 489.7,
+      "fullMs": 494.6,
+      "groundMs": 4.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "The highest excellence is like water, the excellence of water appears in its benefiting all things, and in its occupying, without striving, the low place which all men dislike. Hence (its way) is near to (that of) the Tao.",
+        "firstTokenMs": 512.8498710000022,
+        "totalMs": 1681.7551010000025,
+        "promptMs": 506.041,
+        "promptTokens": 171,
+        "tokens": 50,
+        "checked": {
+          "text": "The highest excellence is like water, the excellence of water appears in its benefiting all things, and in its occupying, without striving, the low place which all men dislike. Hence (its way) is near to (that of) the Tao.",
+          "kept": 2,
+          "dropped": 0
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "dhamma-anger",
+      "q": "what does the dhammapada say about anger",
+      "firstMs": 430.1,
+      "fullMs": 434.4,
+      "groundMs": 4.3,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Dhammapada (Muller), Chapter XVII, verse 233: Beware of the anger of the mind, and control thy mind! Leave the sins of the mind, and practise virtue with thy mind!"
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[2]",
+        "firstTokenMs": 596.8019680000034,
+        "totalMs": 668.0942080000023,
+        "promptMs": 590.251,
+        "promptTokens": 203,
+        "tokens": 4,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "kyb-vibration",
+      "q": "what does the kybalion say about vibration",
+      "firstMs": 355.9,
+      "fullMs": 358.6,
+      "groundMs": 2.6,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "The Kybalion, Chapter XV, part 9: Mind (as well as metals and elements) may be transmuted from state to state; degree to degree, condition to condition; p"
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "The Kybalion states that to change your mood or mental state, you can change your vibration. [1]",
+        "firstTokenMs": 528.8672699999988,
+        "totalMs": 1163.051331999999,
+        "promptMs": 524.047,
+        "promptTokens": 185,
+        "tokens": 24,
+        "checked": {
+          "text": "The Kybalion states that to change your mood or mental state, you can change your vibration.",
+          "kept": 1,
+          "dropped": 1
+        }
+      },
+      "rssMB": 419
+    },
+    {
+      "id": "bible-love",
+      "q": "what does the bible say about love",
+      "firstMs": 595.3,
+      "fullMs": 608.9,
+      "groundMs": 13.5,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Bible (KJV), The First Epistle General of John 4:8: He that loveth not knoweth not God; for God is love."
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "The Bible says that he who loves not knows not God, for God is love. [2]",
+        "firstTokenMs": 510.8094209999981,
+        "totalMs": 984.1338939999987,
+        "promptMs": 506.547,
+        "promptTokens": 190,
+        "tokens": 21,
+        "checked": {
+          "text": "The Bible says that he who loves not knows not God, for God is love.",
+          "kept": 1,
+          "dropped": 1
+        }
+      },
+      "rssMB": 421
+    },
+    {
+      "id": "forgive",
+      "q": "what do the scriptures say about forgiveness",
+      "firstMs": 393.2,
+      "fullMs": 393.5,
+      "groundMs": 0.3,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "not in the passages",
+        "firstTokenMs": 500.2899260000013,
+        "totalMs": 593.2176670000008,
+        "promptMs": 493.971,
+        "promptTokens": 166,
+        "tokens": 5,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 421
+    },
+    {
+      "id": "courage",
+      "q": "what do the sacred texts say about courage",
+      "firstMs": 334.9,
+      "fullMs": 335.1,
+      "groundMs": 0.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "not in the passages",
+        "firstTokenMs": 500.95767799999885,
+        "totalMs": 593.7345840000016,
+        "promptMs": 496.418,
+        "promptTokens": 171,
+        "tokens": 5,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 421
+    },
+    {
+      "id": "gita-duty",
+      "q": "what does the bhagavad gita say about duty",
+      "firstMs": 363.9,
+      "fullMs": 367.2,
+      "groundMs": 3.3,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "The Bhagavad Gita states that the faith of each believer conforms to what they truly are, and that the souls worship true gods, Rakshasas, or Pretas based on their nature. [1]",
+        "firstTokenMs": 511.9462910000002,
+        "totalMs": 1528.2422479999987,
+        "promptMs": 506.776,
+        "promptTokens": 190,
+        "tokens": 45,
+        "checked": {
+          "text": "The Bhagavad Gita states that the faith of each believer conforms to what they truly are, and that the souls worship true gods, Rakshasas, or Pretas based on their nature.",
+          "kept": 1,
+          "dropped": 1
+        }
+      },
+      "rssMB": 421
+    },
+    {
+      "id": "tao-soft",
+      "q": "what does the tao say about the soft overcoming the hard",
+      "firstMs": 536.7,
+      "fullMs": 539.5,
+      "groundMs": 2.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Tao Te Ching (Legge), Ch. 43.1: The softest thing in the world dashes against and overcomes the hardest; that which has no (substantial) existence enter"
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "[1] The soft overcomes the hard; and the weak the strong.",
+        "firstTokenMs": 718.0133410000017,
+        "totalMs": 1111.4764790000008,
+        "promptMs": 710.281,
+        "promptTokens": 262,
+        "tokens": 17,
+        "checked": {
+          "text": "[1] The soft overcomes the hard; and the weak the strong.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 421
+    },
+    {
+      "id": "const-president",
+      "q": "what does the constitution say about the president",
+      "firstMs": 593.1,
+      "fullMs": 610.8,
+      "groundMs": 17.7,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "not in the passages",
+        "firstTokenMs": 648.5553099999997,
+        "totalMs": 744.6637910000027,
+        "promptMs": 634.165,
+        "promptTokens": 177,
+        "tokens": 5,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 422
+    },
+    {
+      "id": "const-congress",
+      "q": "what powers does congress have in the constitution",
+      "firstMs": 22.1,
+      "fullMs": 35.4,
+      "groundMs": 13.4,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 2,
+      "onTopic": 2,
+      "wrong": 0,
+      "verified": 2,
+      "reason": "ok",
+      "quotes": [
+        "The Constitution of the United States, page 24: The Congress shall have power to enforce, by appropriate legislation, the provisions of this article.",
+        "The Constitution of the United States, page 24: The Congress shall have power to enforce this article by appropriate legislation."
+      ],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "Congress has the power to enforce the provisions of this article by appropriate legislation.",
+        "firstTokenMs": 346.8264820000004,
+        "totalMs": 701.4252720000004,
+        "promptMs": 343.933,
+        "promptTokens": 122,
+        "tokens": 16,
+        "checked": {
+          "text": "Congress has the power to enforce the provisions of this article by appropriate legislation.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 422
+    },
+    {
+      "id": "verdun",
+      "q": "what happened at verdun in the great war",
+      "firstMs": 25.1,
+      "fullMs": 46.5,
+      "groundMs": 21.4,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": null,
+      "rssMB": 422
+    },
+    {
+      "id": "submarine",
+      "q": "what does the story of the great war say about submarines",
+      "firstMs": 802,
+      "fullMs": 823.6,
+      "groundMs": 21.6,
+      "coreOk": false,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-1.5b",
+        "text": "not in the passages",
+        "firstTokenMs": 532.8935259999998,
+        "totalMs": 635.0115450000012,
+        "promptMs": 527.488,
+        "promptTokens": 184,
+        "tokens": 5,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 423
+    }
+  ],
+  "where": "box x86 (Intel(R) Xeon(R) Processor, 8 cores, node v24.22.1) - NOT a phone",
+  "fuseModel": "qwen2.5-1.5b"
+}

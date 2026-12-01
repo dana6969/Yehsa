@@ -1,0 +1,763 @@
+{
+  "version": "ib1",
+  "questions": 24,
+  "coldFirstMs": 941.7,
+  "coldFullMs": 1219.8,
+  "warmFirstMedianMs": 36.3,
+  "warmFirstP90Ms": 615.2,
+  "warmFullMedianMs": 51.7,
+  "warmFullP90Ms": 628.3,
+  "maxFullMs": 1219.8,
+  "under2s": 24,
+  "firstUnder2s": 24,
+  "coreCorrect": 20,
+  "withLibraryPassage": 9,
+  "passagesAdded": 9,
+  "passagesOnTopic": 9,
+  "passagesWrong": 0,
+  "passagesVerified": 9,
+  "fusion": {
+    "runs": 23,
+    "firstTokenMedianMs": 120.3,
+    "totalMedianMs": 363,
+    "totalP90Ms": 1448.9,
+    "promptMedianMs": 116.5,
+    "keptGrounded": 18,
+    "droppedSentences": 11
+  },
+  "totalMs": 19070.3,
+  "startRssMB": 47,
+  "peakRssMB": 431,
+  "availMB": 7222,
+  "totalRamMB": 16002,
+  "networkRequests": 0,
+  "rows": [
+    {
+      "id": "fire-nomatch",
+      "q": "how to start a fire without matches",
+      "firstMs": 941.7,
+      "fullMs": 1219.8,
+      "groundMs": 278.1,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To start a fire without matches, you can use lighters or waterproof matches, ferro rods, or tinder that catches sparks.",
+        "firstTokenMs": 171.9460489999999,
+        "totalMs": 331.03379700000005,
+        "promptMs": 143.451,
+        "promptTokens": 173,
+        "tokens": 27,
+        "checked": {
+          "text": "To start a fire without matches, you can use lighters or waterproof matches, ferro rods, or tinder that catches sparks.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 409
+    },
+    {
+      "id": "debris",
+      "q": "how to build a debris shelter",
+      "firstMs": 30.3,
+      "fullMs": 45.3,
+      "groundMs": 15.1,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To build a debris shelter, start by finding a ridgepole that is about one and a half times your height. Rest one end on a stump, rock, or forked stick at hip height and the other end on the ground. Close the small door at the high end. Then, pile dry leaves along both sides",
+        "firstTokenMs": 113.67704499999991,
+        "totalMs": 497.766879,
+        "promptMs": 108.845,
+        "promptTokens": 174,
+        "tokens": 64,
+        "checked": {
+          "text": "To build a debris shelter, start by finding a ridgepole that is about one and a half times your height. Rest one end on a stump, rock, or forked stick at hip height and the other end on the ground. Close the small door at the high end. Then, pile dry leaves along both sides",
+          "kept": 4,
+          "dropped": 0
+        }
+      },
+      "rssMB": 410
+    },
+    {
+      "id": "north",
+      "q": "how do I find north without a compass",
+      "firstMs": 36.3,
+      "fullMs": 53.1,
+      "groundMs": 16.8,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 124, para 7-36: After locating the North Star, locate the North Pole or true north by drawing an imaginary line directly to the earth (s"
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To find north without a compass, you can use the sun and stars for a rough direction, then pick a landmark.",
+        "firstTokenMs": 150.18438100000003,
+        "totalMs": 296.6091769999998,
+        "promptMs": 146.186,
+        "promptTokens": 235,
+        "tokens": 25,
+        "checked": {
+          "text": "To find north without a compass, you can use the sun and stars for a rough direction, then pick a landmark.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 411
+    },
+    {
+      "id": "signal",
+      "q": "how do I signal for rescue",
+      "firstMs": 17.4,
+      "fullMs": 18.7,
+      "groundMs": 1.3,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To signal for rescue, you can use the \"Ground symbols\" technique.",
+        "firstTokenMs": 120.32970899999964,
+        "totalMs": 211.49987099999998,
+        "promptMs": 116.522,
+        "promptTokens": 172,
+        "tokens": 16,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 411
+    },
+    {
+      "id": "fish",
+      "q": "how do I catch fish",
+      "firstMs": 25.9,
+      "fullMs": 40.1,
+      "groundMs": 14.1,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 67, para 4-159: Fish traps can also be used to catch saltwater fish, as schools regularly approach the shore with the incoming tide and "
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To catch fish using a fish trap, you need to set up a trap in the water and wait for the fish to approach the shore.",
+        "firstTokenMs": 76.1941240000001,
+        "totalMs": 239.28533199999993,
+        "promptMs": 73.032,
+        "promptTokens": 115,
+        "tokens": 29,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "snare",
+      "q": "how do I make a snare",
+      "firstMs": 25,
+      "fullMs": 39.6,
+      "groundMs": 14.6,
+      "coreOk": true,
+      "coreKind": "dictionary",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 49, para 4-96: Snares are traps that incorporate a noose to accomplish either function."
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To make a snare, you need a noose.",
+        "firstTokenMs": 96.50714000000016,
+        "totalMs": 170.7222270000002,
+        "promptMs": 93.055,
+        "promptTokens": 154,
+        "tokens": 13,
+        "checked": {
+          "text": "To make a snare, you need a noose.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "snow",
+      "q": "how do I stay warm in snow",
+      "firstMs": 18.8,
+      "fullMs": 26,
+      "groundMs": 7.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To stay warm in snow, wear insulating layers such as fleece or puffy jackets, wind and rain jackets, and a base layer made of wool or synthetic materials.",
+        "firstTokenMs": 112.7355379999999,
+        "totalMs": 319.4556600000001,
+        "promptMs": 109.095,
+        "promptTokens": 180,
+        "tokens": 35,
+        "checked": {
+          "text": "To stay warm in snow, wear insulating layers such as fleece or puffy jackets, wind and rain jackets, and a base layer made of wool or synthetic materials.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 412
+    },
+    {
+      "id": "hypothermia",
+      "q": "how do I treat hypothermia",
+      "firstMs": 14.6,
+      "fullMs": 32.6,
+      "groundMs": 17.9,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 4-02.11 Army Emergency Medical Treatment, page 140, para 8-19: Active hypothermia treatment uses heating sources such as the readyheat blanket to warm the casualty."
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To treat hypothermia, you should get them into shelter and onto insulation.",
+        "firstTokenMs": 147.09146699999974,
+        "totalMs": 248.09569899999997,
+        "promptMs": 143.476,
+        "promptTokens": 229,
+        "tokens": 17,
+        "checked": {
+          "text": "To treat hypothermia, you should get them into shelter and onto insulation.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 431
+    },
+    {
+      "id": "fire-rain",
+      "q": "how do I build a fire in the rain",
+      "firstMs": 37.1,
+      "fullMs": 51.7,
+      "groundMs": 14.6,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To build a fire in the rain, you should first find a dry tinder under logs, inside dead stumps, under evergreen skirts, or in fatwood (resin-rich pine).",
+        "firstTokenMs": 111.213573,
+        "totalMs": 337.5907979999997,
+        "promptMs": 107.271,
+        "promptTokens": 174,
+        "tokens": 39,
+        "checked": {
+          "text": "To build a fire in the rain, you should first find a dry tinder under logs, inside dead stumps, under evergreen skirts, or in fatwood (resin-rich pine).",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 417
+    },
+    {
+      "id": "desert-water",
+      "q": "how do I find water in the desert",
+      "firstMs": 24.1,
+      "fullMs": 48.3,
+      "groundMs": 24.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To find water in the desert, start by following the land downhill into valleys and drainages. Look for green vegetation like cattails, willows, and cottonwoods. Animal trails and birds at dawn and dusk often lead to water.",
+        "firstTokenMs": 113.29756899999938,
+        "totalMs": 402.9513049999996,
+        "promptMs": 109.756,
+        "promptTokens": 181,
+        "tokens": 49,
+        "checked": {
+          "text": "To find water in the desert, start by following the land downhill into valleys and drainages. Look for green vegetation like cattails, willows, and cottonwoods. Animal trails and birds at dawn and dusk often lead to water.",
+          "kept": 3,
+          "dropped": 0
+        }
+      },
+      "rssMB": 417
+    },
+    {
+      "id": "bowline",
+      "q": "how do I tie a bowline",
+      "firstMs": 16.1,
+      "fullMs": 33,
+      "groundMs": 16.9,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "ATP 3-50.21 Survival, page 157: To tie a bowline knot, the running end of the rope passes through the object to be affixed to the bowline and forms a lo"
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To tie a bowline, you need to make a small loop with the end of the rope, pass the end up through it, around the standing line, and back down the loop.",
+        "firstTokenMs": 147.1242199999997,
+        "totalMs": 381.06920399999944,
+        "promptMs": 143.605,
+        "promptTokens": 237,
+        "tokens": 39,
+        "checked": {
+          "text": "To tie a bowline, you need to make a small loop with the end of the rope, pass the end up through it, around the standing line, and back down the loop.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 417
+    },
+    {
+      "id": "debris-vs-leanto",
+      "q": "how do I build a lean-to",
+      "firstMs": 15.8,
+      "fullMs": 38,
+      "groundMs": 22.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "To build a lean-to, you need to select a location above a flood line and out of drainage, then lash or wedge a crossbar between two trees about chest high, with the back facing the wind. Next, pick long poles from the crossbar down to the ground on the windward side. Finally, weave",
+        "firstTokenMs": 112.38783300000068,
+        "totalMs": 501.4232090000005,
+        "promptMs": 108.94,
+        "promptTokens": 176,
+        "tokens": 64,
+        "checked": {
+          "text": "To build a lean-to, you need to select a location above a flood line and out of drainage, then lash or wedge a crossbar between two trees about chest high, with the back facing the wind. Next, pick long poles from the crossbar down to the ground on the windward side.",
+          "kept": 2,
+          "dropped": 1
+        }
+      },
+      "rssMB": 417
+    },
+    {
+      "id": "tao-water",
+      "q": "what does the tao say about water",
+      "firstMs": 513.7,
+      "fullMs": 522.1,
+      "groundMs": 8.4,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The texts say that the highest excellence is like water, and that water benefits all things and occupies a low place that all men dislike.",
+        "firstTokenMs": 127.99219600000015,
+        "totalMs": 323.1806539999998,
+        "promptMs": 123.955,
+        "promptTokens": 171,
+        "tokens": 28,
+        "checked": {
+          "text": "The texts say that the highest excellence is like water, and that water benefits all things and occupies a low place that all men dislike.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 422
+    },
+    {
+      "id": "dhamma-anger",
+      "q": "what does the dhammapada say about anger",
+      "firstMs": 454.3,
+      "fullMs": 458.2,
+      "groundMs": 3.9,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The Dhammapada (Muller) Chapter XXVI, verse 389 states that no one should attack a Brahmana, but no Brahmana should let himself fly at his aggressor! This is what the texts say, not a verdict from Yehsa.",
+        "firstTokenMs": 116.05225799999971,
+        "totalMs": 507.14151200000015,
+        "promptMs": 110.603,
+        "promptTokens": 167,
+        "tokens": 58,
+        "checked": {
+          "text": "The Dhammapada (Muller) Chapter XXVI, verse 389 states that no one should attack a Brahmana, but no Brahmana should let himself fly at his aggressor! This is what the texts say, not a verdict from Yehsa.",
+          "kept": 2,
+          "dropped": 0
+        }
+      },
+      "rssMB": 422
+    },
+    {
+      "id": "kyb-vibration",
+      "q": "what does the kybalion say about vibration",
+      "firstMs": 373,
+      "fullMs": 375.8,
+      "groundMs": 2.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "The Kybalion, Chapter XV, part 9: Mind (as well as metals and elements) may be transmuted from state to state; degree to degree, condition to condition; p"
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The Kybalion states that the vibration may be transmuted from state to state, degree to degree, condition to condition, pole to pole, and from one state to another.",
+        "firstTokenMs": 117.44810199999938,
+        "totalMs": 349.1213229999994,
+        "promptMs": 112.987,
+        "promptTokens": 185,
+        "tokens": 38,
+        "checked": {
+          "text": "The Kybalion states that the vibration may be transmuted from state to state, degree to degree, condition to condition, pole to pole, and from one state to another.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 422
+    },
+    {
+      "id": "bible-love",
+      "q": "what does the bible say about love",
+      "firstMs": 615.2,
+      "fullMs": 628.3,
+      "groundMs": 13.1,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Bible (KJV), The First Epistle General of John 4:8: He that loveth not knoweth not God; for God is love."
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The Bible (KJV) says that love is a fundamental concept, not a verdict from Yehsa.",
+        "firstTokenMs": 121.1317080000008,
+        "totalMs": 261.36973299999954,
+        "promptMs": 117.324,
+        "promptTokens": 190,
+        "tokens": 23,
+        "checked": {
+          "text": "The Bible (KJV) says that love is a fundamental concept, not a verdict from Yehsa.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "forgive",
+      "q": "what do the scriptures say about forgiveness",
+      "firstMs": 325.3,
+      "fullMs": 325.5,
+      "groundMs": 0.3,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The scriptures emphasize forgiveness as a process of letting go of resentment and self-blame, rather than excusing harm or returning to danger. They encourage individuals to name the hurt, decide what is safe, and let go in their own time and way.",
+        "firstTokenMs": 117.06656599999951,
+        "totalMs": 419.19259200000124,
+        "promptMs": 113.123,
+        "promptTokens": 166,
+        "tokens": 51,
+        "checked": {
+          "text": "They encourage individuals to name the hurt, decide what is safe, and let go in their own time and way.",
+          "kept": 1,
+          "dropped": 1
+        }
+      },
+      "rssMB": 423
+    },
+    {
+      "id": "courage",
+      "q": "what do the sacred texts say about courage",
+      "firstMs": 327.5,
+      "fullMs": 327.7,
+      "groundMs": 0.2,
+      "coreOk": true,
+      "coreKind": "survival",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The sacred texts emphasize the importance of courage in the face of fear. They encourage individuals to act on what matters while still afraid, and to take the first step towards achieving their goals. The texts also advise seeking help or support when needed, and to avoid taking unnecessary risks.",
+        "firstTokenMs": 111.32328699999925,
+        "totalMs": 464.88996899999984,
+        "promptMs": 107.802,
+        "promptTokens": 171,
+        "tokens": 56,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 3
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "gita-duty",
+      "q": "what does the bhagavad gita say about duty",
+      "firstMs": 412.8,
+      "fullMs": 415.6,
+      "groundMs": 2.8,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The Bhagavad Gita does not explicitly state that one should perform a specific duty. The text focuses on the concept of duty as a means to achieve spiritual goals and to serve the Lord.",
+        "firstTokenMs": 953.8492010000009,
+        "totalMs": 2104.1883849999995,
+        "promptMs": 945.479,
+        "promptTokens": 132,
+        "tokens": 40,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 2
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "tao-soft",
+      "q": "what does the tao say about the soft overcoming the hard",
+      "firstMs": 554.7,
+      "fullMs": 557.7,
+      "groundMs": 3,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "Tao Te Ching (Legge), Ch. 43.1: The softest thing in the world dashes against and overcomes the hardest; that which has no (substantial) existence enter"
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The tao says that the soft overcomes the hard, and the weak the strong.",
+        "firstTokenMs": 293.4712099999997,
+        "totalMs": 476.1938279999995,
+        "promptMs": 288.875,
+        "promptTokens": 262,
+        "tokens": 19,
+        "checked": {
+          "text": "The tao says that the soft overcomes the hard, and the weak the strong.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "const-president",
+      "q": "what does the constitution say about the president",
+      "firstMs": 682.4,
+      "fullMs": 703,
+      "groundMs": 20.6,
+      "coreOk": true,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The constitution does not say anything about the president.",
+        "firstTokenMs": 237.45532600000115,
+        "totalMs": 362.9863380000006,
+        "promptMs": 231.703,
+        "promptTokens": 177,
+        "tokens": 11,
+        "checked": {
+          "text": "The constitution does not say anything about the president.",
+          "kept": 1,
+          "dropped": 0
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "const-congress",
+      "q": "what powers does congress have in the constitution",
+      "firstMs": 25.4,
+      "fullMs": 42.3,
+      "groundMs": 16.9,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": null,
+      "rssMB": 424
+    },
+    {
+      "id": "verdun",
+      "q": "what happened at verdun in the great war",
+      "firstMs": 27.4,
+      "fullMs": 50.8,
+      "groundMs": 23.4,
+      "coreOk": false,
+      "coreKind": null,
+      "added": 1,
+      "onTopic": 1,
+      "wrong": 0,
+      "verified": 1,
+      "reason": "ok",
+      "quotes": [
+        "The Story of the Great War, Volume V, page 112: The violence of the German attacks in the Argonne prove that so long ago as September, 1914, they already dreamt of taki"
+      ],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The Great War, Volume V, page 112, states that the violence of the German attacks in the Argonne region in 1914 already foretold that the Germans would attack Verdun in 1918.",
+        "firstTokenMs": 151.93500099999983,
+        "totalMs": 1448.8992499999986,
+        "promptMs": 149.009,
+        "promptTokens": 113,
+        "tokens": 51,
+        "checked": {
+          "text": "",
+          "kept": 0,
+          "dropped": 1
+        }
+      },
+      "rssMB": 424
+    },
+    {
+      "id": "submarine",
+      "q": "what does the story of the great war say about submarines",
+      "firstMs": 853.9,
+      "fullMs": 890.1,
+      "groundMs": 36.3,
+      "coreOk": false,
+      "coreKind": "spiritual",
+      "added": 0,
+      "onTopic": 0,
+      "wrong": 0,
+      "verified": 0,
+      "reason": "nothing-on-topic",
+      "quotes": [],
+      "fused": {
+        "model": "qwen2.5-0.5b",
+        "text": "The story of the great war does not directly mention submarines. The text focuses on Babylon's destruction and the sound of a cry from Babylon, which is not a reference to submarines.",
+        "firstTokenMs": 311.95869500000117,
+        "totalMs": 1463.5918029999993,
+        "promptMs": 307.448,
+        "promptTokens": 184,
+        "tokens": 37,
+        "checked": {
+          "text": "The text focuses on Babylon's destruction and the sound of a cry from Babylon, which is not a reference to submarines.",
+          "kept": 1,
+          "dropped": 1
+        }
+      },
+      "rssMB": 425
+    }
+  ],
+  "where": "box x86 (Intel(R) Xeon(R) Processor, 8 cores, node v24.22.1) - NOT a phone",
+  "fuseModel": "qwen2.5-0.5b"
+}
