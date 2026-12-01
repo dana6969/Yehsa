@@ -10,6 +10,7 @@ import SightingsScreen from "./SightingsScreen.js";
 import KitScreen from "./KitScreen.js";
 import CompassScreen from "./CompassScreen.js";
 import RadioScreen from "./RadioScreen.js";
+import LibraryScreen from "./LibraryScreen.js";
 import { Action, Field, Quiet, ScreenHeader, colors, tokens, useDisplay, themedStyles } from "./ui.js";
 import { useBackLayer } from "./back_layers.js";
 import { courseText, declinationText, sunText } from "../../symbolic/phone_land.js";
@@ -56,8 +57,20 @@ export const FIELD_GROUPS = [
       { id: "kit", label: "Kit", sub: "Pack list and expiry", icon: "bag-outline" },
       { id: "identify", label: "Identify", sub: "Photo hints, never a verdict", icon: "camera-outline" }
     ]
+  },
+  {
+    id: "safety",
+    label: "Safety",
+    tiles: [
+      { id: "sos", label: "Emergency", sub: "Same as the SOS button", icon: "warning-outline" },
+      { id: "family", label: "Family card", sub: "ICE contacts and medicines", icon: "people-circle-outline", screen: "family" },
+      { id: "satsos", label: "Satellite SOS", sub: "How it works, which phones", icon: "planet-outline", screen: "satsos" }
+    ]
   }
 ];
+
+// Tiles that open a shared screen on the stack (also in Settings) instead of a Field tool.
+const SCREEN_TILES = Object.fromEntries(FIELD_GROUPS.flatMap((g) => g.tiles).filter((t) => t.screen).map((t) => [t.id, t.screen]));
 
 export { toMorse };
 
@@ -77,6 +90,8 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
   // Wind is not a Field screen any more. It is a sheet on the Hunt map, with the cone on it.
   const setOpen = (id) => {
     if (id === "wind" && onOpenWind) { onOpenWind(); setOpenRaw(null); return; }
+    if (id === "sos" && onEmergency) { onEmergency(); setOpenRaw(null); return; }
+    if (SCREEN_TILES[id] && onOpenScreen) { onOpenScreen(SCREEN_TILES[id]); setOpenRaw(null); return; }
     setOpenRaw(id);
   };
   const [guideSymbol, setGuideSymbol] = useState("");
@@ -150,10 +165,13 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
   if (open === "ballistics") return <BallisticsScreen onBack={close} />;
   if (open === "sightings") return <SightingsScreen key={sightingPrefill?.requestId || "log"} position={position} prefill={sightingPrefill} onBack={() => { setSightingPrefill(null); close(); }} />;
   if (open === "kit") return <KitScreen onBack={close} onOpenFamily={() => onOpenScreen?.("family")} />;
+  if (open === "library") return <LibraryScreen onBack={close} backLabel="Field" onOpenScreen={onOpenScreen} onAsk={onAsk ? (text) => { close(); onAsk(text); } : null} />;
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="Field" lead="Tools that work with no signal." />
+      {/* The Library lives here: every book, manual, and document, with Find and indexing. */}
+      <LibraryCard onPress={() => setOpen("library")} />
       {FIELD_GROUPS.map((group) => (
         <View key={group.id} style={styles.group}>
           <Text accessibilityRole="header" style={styles.groupLabel}>{group.label.toUpperCase()}</Text>
@@ -164,9 +182,28 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
           </View>
         </View>
       ))}
-      <Action label="Emergency" tone="quiet" onPress={onEmergency} accessibilityHint="The same screen as the SOS button." />
       <Quiet>A picture is not a safe identification. Position stays off unless you turned it on.</Quiet>
     </ScrollView>
+  );
+}
+
+function LibraryCard({ onPress }) {
+  const display = useDisplay();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Library"
+      accessibilityHint="Books, Army manuals, and documents on this phone. Read, find, download, rename, delete, re-index."
+      onPress={onPress}
+      style={({ pressed }) => [styles.library, webPointer, { borderColor: colors.brass }, pressed && styles.pressed]}
+    >
+      <Ionicons name="library-outline" size={28} color={colors.brassText} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.tileLabel, { fontSize: display.size(18) }]}>Library</Text>
+        <Text style={[styles.tileSub, { color: display.muted, fontSize: display.size(13) }]}>Books, Army manuals, and your documents · Find · your place kept</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={display.muted} />
+    </Pressable>
   );
 }
 
@@ -302,7 +339,7 @@ function SunTool({ position, onBack }) {
 
 const styles = themedStyles((colors) => ({
   scroll: {
-    paddingTop: Platform.OS === "ios" ? 52 : 22,
+    paddingTop: 22,
     paddingHorizontal: tokens.space.xl,
     paddingBottom: 180
   },
@@ -339,6 +376,17 @@ const styles = themedStyles((colors) => ({
   },
   tileSub: {
     lineHeight: 18
+  },
+  library: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    minHeight: 84,
+    borderWidth: 2,
+    borderRadius: tokens.radius.lg,
+    backgroundColor: colors.surface,
+    padding: 16,
+    marginBottom: 8
   },
   pressed: { opacity: 0.82 }
 }));

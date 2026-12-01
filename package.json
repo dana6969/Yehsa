@@ -16,7 +16,8 @@
     "mesh:discover": "node utils/mesh_utils.mjs discover",
     "mesh:join": "node utils/mesh_utils.mjs join",
     "mesh:phone": "node utils/mesh_service.mjs",
-    "test": "npm run test:knowledge && npm run test:mesh",
+    "test": "npm run test:knowledge && npm run test:mesh && npm run test:settings",
+    "test:settings": "node --test --test-concurrency=1 test_settings_nav.mjs",
     "test:mesh": "node --test --test-concurrency=1 test_ble_mesh_discover.mjs test_device_owner.mjs test_mesh_service.mjs",
     "ask": "node symbolic/ask.js",
     "geo": "node symbolic/geo_cli.js",
@@ -82,7 +83,8 @@
     "react-native-reanimated": "~3.17.4",
     "react-native-tcp-socket": "^6.4.3",
     "react-native-web": "^0.20.0",
-    "tweetnacl": "^1.0.3"
+    "tweetnacl": "^1.0.3",
+    "react-native-safe-area-context": "5.4.0"
   },
   "devDependencies": {
     "@expo/cli": "^0.18.0",

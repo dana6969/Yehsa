@@ -231,6 +231,12 @@ export async function importParsed(parsed) {
   return result;
 }
 
+/** Library: save an edited store (a renamed book, or the same store to re-index) and rebuild its word index. */
+export async function saveEditedImported(store) {
+  await bootImportedBooks();
+  return save(store);
+}
+
 export async function removeBook(bookId) {
   const current = currentImported() || (await bootImportedBooks());
   if (unreadable) return current;

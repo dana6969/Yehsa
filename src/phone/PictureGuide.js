@@ -113,7 +113,7 @@ const styles = themedStyles((colors) => ({
   zoom: { width: "100%", height: 280, borderRadius: 12, backgroundColor: colors.field }
 }));
 
-// Shown only from More > About > Developer. It is a maintenance check, not something to read in the field.
+// Shown only from Settings > About > Developer. It is a maintenance check, not something to read in the field.
 export function CorpusHealth() {
   const flags = pictureHealth(manifest, (manifest.images || []).map((image) => image.file));
   return (

@@ -464,7 +464,7 @@ test("the shell has a back stack, a hardware back key, and Back on stacked scree
   state = nav.navReduce(state, { type: "push", screen: "models" });
   assert.deepEqual(state.stack, ["more", "models"]);
   assert.equal(nav.topScreen(state), "models");
-  assert.equal(nav.backLabel(state), "More");
+  assert.equal(nav.backLabel(state), "Settings");
   let step = nav.backAction(state);
   assert.equal(step.handled, true);
   assert.deepEqual(step.state.stack, ["more"]);
@@ -542,7 +542,7 @@ test("four tabs: Ask, Map, Field, People, with settings under More", async () =>
   assert.match(field, /id: "pictures", label: "Pictures"/);
   assert.ok(field.indexOf('"pictures"') < field.indexOf('"course"'), "Pictures is the first tile");
   const ui = fs.readFileSync("src/phone/ui.js", "utf8");
-  assert.match(ui, /label="More"/);
+  assert.match(ui, /icon="settings-outline" label="Settings"/);
   assert.match(ui, /export const tokens/);
 });
 
