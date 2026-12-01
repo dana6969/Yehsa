@@ -80,6 +80,7 @@ import {
 import { sendToModel } from "./model_client.js";
 import { deleteModelKey, readModelKey, saveModelKey } from "./model_secrets.js";
 import ModelsPane from "./ModelsPane.js";
+import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
 import { AnswerReview, LookupOffer, MISS_OFFER, liveAnswerText } from "./WebLearnCards.js";
 import { DocumentResults } from "./DocumentCards.js";
@@ -153,6 +154,8 @@ import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relati
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
 import { allSources, docSource, savedDocs } from "./reasoning_sources.js";
+import { libraryPassages } from "./grounded_provider.js";
+import LibraryPassages from "./parts/LibraryPassages.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
 import { MORE_ITEMS, TABS, destinationActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
 import FieldPane from "./FieldPane.js";
@@ -617,8 +620,13 @@ export default function YehsaApp() {
                 <Quiet>{TRUST_EVAL.summary}</Quiet>
               </View>
               <Quiet>Yehsa answers from the notes on this phone. A model, a map pack, and GPS each stay off until you ask. A picture is not a safe identification. Nothing is shared unless you use a separate share action. Packaged dictionary: {phoneCorpusMeta.headwords} headwords and {phoneCorpusMeta.medicalNames} medical names. {phoneCorpusMeta.honest} This install is bound to this device. Exterior access is denied.</Quiet>
-              <DeveloperRow />
+              <DeveloperRow onOpen={openScreen} />
             </ScrollView>
+          </View>
+        ) : null}
+        {stackOpen("bench") ? (
+          <View {...pane("bench")}>
+            <BenchScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         <View {...pane("models")}>
@@ -1482,12 +1490,13 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             const id = pushMessage({ role: "yehsa", text: `Not in my notes yet. Searching the web now. Only the words "${webLearn.query(text, { homeState: homeStateNow() })}" leave this phone.`, question: text });
             lookUpLive(text, id);
           } else {
-            pushMessage({ role: "yehsa", text: MISS_OFFER, lookupOffer: { question: text }, question: text });
+            const missId = pushMessage({ role: "yehsa", text: MISS_OFFER, lookupOffer: { question: text }, question: text });
+            attachLibrary(missId, text, result, generation);
           }
           return;
         }
         setPhase(result?.answered ? "ready" : "miss");
-        pushMessage({
+        const answerId = pushMessage({
           role: "yehsa",
           text: voiced.text,
           parts: result?.kind === "about" || result?.kind === "calculator" ? null : voiced.parts,
@@ -1509,6 +1518,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           answerText: result?.text || null,
           reader: result?.reader || null
         });
+        // Integrated answer: passages from other books on the phone join this same bubble (no second reply).
+        attachLibrary(answerId, text, result, generation);
         if (speak && result?.text) {
           speakProse(voiced.spoken || result.text, {
             onDone: () => setVoiceNote(null),
@@ -1680,6 +1691,15 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     setMessages((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
 
+  // Yehsa's integrated answer: verified passages from the library, added to the answer already on
+  // screen within a short budget, or not at all. Offline; skipped for safety, medical and number answers.
+  function attachLibrary(id, question, result, generation) {
+    libraryPassages(question, result).then((got) => {
+      if (!got?.passages?.length || askGen.current !== generation) return;
+      patchMessage(id, { libraryPassages: got.passages, libraryLead: got.lead });
+    }).catch(() => {});
+  }
+
   // Yes: saved quietly as a learned note, thanked in place. No new bubble.
   function onHelpful(item) {
     // R8: a Yes keeps the answer as a learned note only for the field notes' own answers. Web,
@@ -1781,6 +1801,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
                 ))}
               </View>
             ) : null}
+            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} onOpen={openReader} /> : null}
             {item.role === "yehsa" ? <SourcesFold source={item.source ? `Source: ${item.source}` : ""} chips={item.chips} label={friendlySource} /> : (item.chips?.length ? <SourcesFold chips={item.chips} label={friendlySource} /> : null)}
             {item.role === "yehsa" && item.feedbackEligible === true ? (
               <FeedbackNote
@@ -2392,7 +2413,7 @@ function HudCard({ label, value, sub }) {
 }
 
 // Maintenance checks stay out of the field screens. Off until someone turns it on here.
-function DeveloperRow() {
+function DeveloperRow({ onOpen }) {
   const [on, setOn] = useState(false);
   return (
     <View style={{ gap: 8, marginTop: 12 }}>
@@ -2401,6 +2422,7 @@ function DeveloperRow() {
         <Switch accessibilityLabel="Show developer checks" value={on} onValueChange={setOn} />
       </View>
       {on ? <CorpusHealth /> : <Quiet>Checks for the people who build Yehsa. Off by default.</Quiet>}
+      {on && onOpen ? <Action label="AI speed test (airplane mode)" tone="quiet" onPress={() => onOpen("bench")} /> : null}
       <KeyboardDebugSwitch />
     </View>
   );
