@@ -1,0 +1,11 @@
+{
+  "name": "yehsa-ble-peer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Yehsa phone-to-phone Bluetooth LE: advertise the Yehsa service, accept sealed frames, and write sealed frames to nearby Yehsa phones. Off until the person turns on Nearby.",
+  "main": "index.js",
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  }
+}
