@@ -111,6 +111,68 @@ export async function embedNotes(texts) {
   if (failed || !texts?.length) return null;
   const embedder = await loadEmbedder();
   if (!embedder) return null;
-  const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 16 });
+  const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 4 });
   return { model: MODEL_INFO.file, vectors };
+}
+
+// R16.1: background meaning indexing gets its own session limited to ONE CPU thread. R16 indexed
+// with the Ask session, which onnxruntime runs on every core, so a long index starved the UI and JS
+// threads and the whole app lagged. Same model file, so stored vectors are the same. The session is
+// made only when indexing runs and released after a short idle, so it costs no memory otherwise.
+const INDEX_SESSION_IDLE_MS = 30 * 1000;
+let indexPending = null;
+let indexSession = null;
+let indexRelease = null;
+let indexInFlight = 0;
+
+function loadIndexEmbedder() {
+  if (!indexPending) {
+    indexPending = (async () => {
+      const ort = require("onnxruntime-react-native");
+      const asset = Asset.fromModule(MODEL_ASSET);
+      await asset.downloadAsync();
+      indexSession = await ort.InferenceSession.create(asset.localUri || asset.uri, {
+        intraOpNumThreads: 1,
+        interOpNumThreads: 1,
+        executionMode: "sequential"
+      });
+      return createEmbedder({ ort, session: indexSession });
+    })().catch(() => {
+      indexPending = null;
+      indexSession = null;
+      return null;
+    });
+  }
+  return indexPending;
+}
+
+function releaseIndexSessionSoon() {
+  if (indexRelease) clearTimeout(indexRelease);
+  if (indexInFlight > 0) return;
+  indexRelease = setTimeout(() => {
+    indexRelease = null;
+    const session = indexSession;
+    indexSession = null;
+    indexPending = null;
+    session?.release?.().catch?.(() => {});
+  }, INDEX_SESSION_IDLE_MS);
+}
+
+/** Vectors for background meaning indexing (documents, imported books): one thread, small runs. */
+export async function embedForIndex(texts) {
+  if (failed || !texts?.length) return null;
+  if (indexRelease) {
+    clearTimeout(indexRelease);
+    indexRelease = null;
+  }
+  indexInFlight += 1;
+  try {
+    const embedder = await loadIndexEmbedder();
+    if (!embedder) return await embedNotes(texts);
+    const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 8 });
+    return { model: MODEL_INFO.file, vectors };
+  } finally {
+    indexInFlight -= 1;
+    releaseIndexSessionSoon();
+  }
 }

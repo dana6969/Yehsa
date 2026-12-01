@@ -10,7 +10,8 @@ import {
   Image,
   Text,
   TextInput,
-  View
+  View,
+  InteractionManager
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -157,6 +158,7 @@ import { compareAnswer } from "../../symbolic/reasoning/compare_sources.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
 import { allSources, docSource, loadCompareSources, savedDocs } from "./reasoning_sources.js";
 import { libraryPassages } from "./grounded_provider.js";
+import { noteInteraction, wireIndexGate } from "./index_gate.js";
 import { useLibraryPassagesSetting } from "./library_passages_setting.js";
 import LibraryPassages from "./parts/LibraryPassages.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
@@ -394,6 +396,9 @@ export default function YehsaApp() {
 
   // The reader's "Library" closes the book and opens Field > Library (one Library, not two lists).
   useEffect(() => onLibraryRequest(openFieldLibrary), []);
+  // Background meaning indexing waits while the phone is in use (touch, keyboard), in the
+  // background, and (by default) off the charger. See index_gate.js.
+  useEffect(() => wireIndexGate(), []);
 
   function askFromAnywhere(text) {
     go({ type: "closeCommand" });
@@ -435,7 +440,7 @@ export default function YehsaApp() {
     <BackLayers.Provider value={layers}>
     <DisplayContext.Provider value={display}>
     <ShellContext.Provider value={shell}>
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false} onTouchStart={noteInteraction} onTouchEnd={noteInteraction}>
       <StatusBar style={themeKey === "sunlight" ? "dark" : "light"} />
       {/* R12: everything sits right on the system keyboard through react-native-keyboard-controller
           (KeyboardFrame is its avoiding view); every text box is inside this frame. */}
@@ -1769,7 +1774,10 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   // Yehsa's integrated answer: verified passages from the library, added to the answer already on
   // screen within a short budget, or not at all. Offline; skipped for safety, medical and number answers.
   function attachLibrary(id, question, result, generation) {
-    libraryPassages(question, result).then((got) => {
+    // R16.1: starts only after the answer has rendered, steps aside between books, and stops the
+    // moment a newer question is asked, so typing the next question never waits on it.
+    const stale = () => askGen.current !== generation;
+    libraryPassages(question, result, { isStale: stale, afterRender: () => new Promise((resolve) => InteractionManager.runAfterInteractions(() => resolve())) }).then((got) => {
       if (!got?.passages?.length || askGen.current !== generation) return;
       patchMessage(id, { libraryPassages: got.passages, libraryLead: got.lead });
     }).catch(() => {});

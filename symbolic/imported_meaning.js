@@ -5,8 +5,9 @@
 import { fromB64, mergeSectionVectors } from "./docs/doc_store.js";
 import {
   MEANING_DIMS, START_BATCH, int8RawBytes, int8Similarity, nextBatchSize, noteContentHash,
-  packByLength, preferIds, yieldToUi
+  packByLength, yieldToUi
 } from "./docs/index_job.js";
+import { CHECKPOINT_MS } from "./docs/index_gate.js";
 
 export const IMPORTED_MEANING_VERSION = 1;
 
@@ -71,10 +72,16 @@ export async function buildImportedMeaning(store, previous, {
   persist = null,
   yieldFn = yieldToUi,
   preferred = null,
-  startBatch = START_BATCH
+  startBatch = START_BATCH,
+  // R16.1: optional pacing (src/phone/index_gate.js). wait() resolves when a batch may run (false =
+  // cancelled), rest(ms) paces after a batch, allowed() says whether wait() would pass right now.
+  gate = null,
+  checkpointMs = CHECKPOINT_MS,
+  cancelled = null,
+  now = () => (typeof performance !== "undefined" ? performance.now() : Date.now())
 } = {}) {
   const notes = store?.notes || [];
-  let meaning = {
+  const meaning = {
     v: IMPORTED_MEANING_VERSION,
     model: previous?.model || null,
     notes: { ...(previous?.notes || {}) }
@@ -84,6 +91,7 @@ export async function buildImportedMeaning(store, previous, {
     if (!liveIds.has(id)) delete meaning.notes[id];
   }
 
+  let changed = Object.keys(previous?.notes || {}).length !== Object.keys(meaning.notes).length;
   const known = hashMap(meaning);
   const groups = new Map(); // hash -> [{ note, hash }] still needing a vector
   for (const note of notes) {
@@ -95,6 +103,7 @@ export async function buildImportedMeaning(store, previous, {
     }
     if (known.has(hash)) {
       meaning.notes[note.id] = { hash, vector: known.get(hash) };
+      changed = true;
       continue;
     }
     if (!groups.has(hash)) groups.set(hash, []);
@@ -108,13 +117,23 @@ export async function buildImportedMeaning(store, previous, {
       if (group.some((row) => preferred.has(row.note.id))) preferredHashes.add(group[0].hash);
     }
   }
-  const queued = preferIds(unique, (row) => row.hash, preferredHashes);
+  const textOf = (row) => `${row.note.title || ""} ${row.note.context || ""}`;
+  // The order is worked out once, not once per batch: what the person asked for first, then the
+  // rest, each part grouped by length so a batch isn't padded out to one long row.
+  const lengthOrder = (list) => packByLength(list, textOf, list.length || 1).flat();
+  const queued = [
+    ...lengthOrder(unique.filter((row) => preferredHashes.has(row.hash))),
+    ...lengthOrder(unique.filter((row) => !preferredHashes.has(row.hash)))
+  ];
 
   const total = notes.length;
   const doneAtStart = total - [...groups.values()].reduce((n, group) => n + group.length, 0);
+  let done = doneAtStart;
   onProgress?.(doneAtStart, total, { phase: "meaning", skipped: doneAtStart });
   if (!queued.length) {
-    if (persist) await persist(meaning);
+    // Nothing to embed: the side file is rewritten only if a note was dropped or re-pointed, not
+    // at every launch.
+    if (persist && (changed || !previous?.notes)) await persist(meaning);
     return { meaning, embedded: 0, skipped: doneAtStart, reused: doneAtStart };
   }
   if (typeof embed !== "function") {
@@ -123,23 +142,47 @@ export async function buildImportedMeaning(store, previous, {
 
   let batchSize = startBatch;
   let embedded = 0;
-  while (true) {
-    const remaining = queued.filter((row) => !known.has(row.hash));
-    if (!remaining.length) break;
-    const packed = packByLength(remaining, (row) => `${row.note.title || ""} ${row.note.context || ""}`, batchSize);
-    const batch = packed[0] || remaining.slice(0, batchSize);
-    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  let qpos = 0;
+  let dirty = false;
+  let saved = false;
+  let lastSave = now();
+  const checkpoint = async () => {
+    if (persist) await persist(meaning);
+    dirty = false;
+    saved = true;
+    lastSave = now();
+  };
+  let firstBatch = true;
+  while (qpos < queued.length) {
+    const batch = [];
+    while (batch.length < batchSize && qpos < queued.length) {
+      const row = queued[qpos];
+      qpos += 1;
+      if (!known.has(row.hash)) batch.push(row);
+    }
+    if (!batch.length) break;
+    if (gate) {
+      // About to wait (paused, in use, charger): save what is done first, so nothing waits unsaved.
+      if (!firstBatch && dirty && gate.allowed && !gate.allowed()) await checkpoint();
+      // eslint-disable-next-line no-await-in-loop
+      const go = await gate.wait();
+      if (go === false || cancelled?.()) {
+        if (dirty) await checkpoint();
+        return { meaning, embedded, skipped: doneAtStart, cancelled: true };
+      }
+    } else if (cancelled?.()) {
+      if (dirty) await checkpoint();
+      return { meaning, embedded, skipped: doneAtStart, cancelled: true };
+    }
+    firstBatch = false;
+    const t0 = now();
     const got = await embed(batch.map((row) => `${row.note.title || ""}. ${row.note.context || ""}`.slice(0, 1200)));
-    const took = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+    const took = now() - t0;
     if (!got?.vectors) {
-      if (persist) await persist(meaning);
+      await checkpoint();
       return { meaning, embedded, skipped: doneAtStart, unavailable: true };
     }
-    meaning = {
-      ...meaning,
-      model: got.model || meaning.model,
-      notes: { ...meaning.notes }
-    };
+    meaning.model = got.model || meaning.model;
     const encoded = mergeSectionVectors(
       { sections: batch.map((row) => ({ id: row.note.id })), vectors: {} },
       batch.map((row) => row.note.id),
@@ -151,24 +194,44 @@ export async function buildImportedMeaning(store, previous, {
       if (!vector) continue;
       known.set(row.hash, vector);
       for (const sibling of groups.get(row.hash) || [row]) {
+        if (!meaning.notes[sibling.note.id]?.vector) done += 1;
         meaning.notes[sibling.note.id] = { hash: row.hash, vector };
       }
     }
     embedded += batch.length;
-    const done = Object.keys(meaning.notes).filter((id) => liveIds.has(id)).length;
+    dirty = true;
     onProgress?.(Math.min(done, total), total, { phase: "meaning" });
-    if (persist) await persist(meaning);
-    if (queued.some((row) => !known.has(row.hash)) && yieldFn) await yieldFn();
+    // The side file is rewritten at checkpoints (the first batch, then every few seconds), not after
+    // every batch: a whole-file JSON write per batch made indexing a book cost hundreds of MB of writes.
+    if (!saved || now() - lastSave >= checkpointMs) await checkpoint();
+    if (qpos < queued.length) { // queued is one row per hash, so every row after qpos still needs one
+      if (gate) await gate.rest(took);
+      else if (yieldFn) await yieldFn();
+    }
     batchSize = nextBatchSize(batch.length, took);
   }
+  if (dirty || !saved) await checkpoint();
   return { meaning, embedded, skipped: doneAtStart, reused: total - embedded };
 }
+
+// Decoded int8 rows, per meaning store and note: an Ask question that falls back to meaning no
+// longer base64-decodes every imported note again (thousands per question on a big library).
+const decoded = new WeakMap();
 
 export function importedNoteVector(meaning, noteId) {
   const row = meaning?.notes?.[noteId];
   if (!row?.vector) return null;
+  let cache = decoded.get(meaning);
+  if (!cache) {
+    cache = new Map();
+    decoded.set(meaning, cache);
+  }
+  const hit = cache.get(noteId);
+  if (hit && hit.text === row.vector) return hit.row;
   try {
-    return fromB64(row.vector);
+    const out = fromB64(row.vector);
+    cache.set(noteId, { text: row.vector, row: out });
+    return out;
   } catch {
     return null;
   }
