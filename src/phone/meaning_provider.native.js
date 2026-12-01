@@ -97,6 +97,6 @@ export async function embedNotes(texts) {
   if (failed || !texts?.length) return null;
   const embedder = await loadEmbedder();
   if (!embedder) return null;
-  const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 2 });
+  const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 16 });
   return { model: MODEL_INFO.file, vectors };
 }

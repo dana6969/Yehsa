@@ -10,6 +10,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Action, Quiet, colors, themedStyles } from "./ui.js";
 import { useBackLayer } from "./back_layers.js";
 import { closeReader, openLibrary, openReader, useReaderState } from "./reader_store.js";
+import { documents } from "./documents.js";
+import { prioritizeImported } from "./imported_books.js";
 import { libraryEntries, loadBook } from "./library_source.js";
 import { chapterAt, emptyReaderPrefs, findPages, loadReaderPrefs, saveReaderPrefs, withPlace, withSize, withoutPlace } from "../../symbolic/library/reader_prefs.js";
 
@@ -219,6 +221,12 @@ export default function ReaderScreen() {
     if (state?.library) fromLibrary.current = true;
     if (!state) fromLibrary.current = false;
   }, [state]);
+  useEffect(() => {
+    const id = state?.bookId;
+    if (!id) return;
+    if (id.startsWith("doc:")) documents.prioritize(id.slice(4), { page: state.page });
+    else if (id.startsWith("imported:")) prioritizeImported({ bookId: id.slice(9) });
+  }, [state?.bookId, state?.page]);
   const back = () => {
     if (state?.bookId && fromLibrary.current) openLibrary();
     else closeReader();
