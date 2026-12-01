@@ -10,7 +10,8 @@ import * as FileSystem from "expo-file-system";
 import { Action, Prose, Quiet, ScreenHeader, themedStyles } from "./ui.js";
 import { BENCH_QUESTIONS } from "../../symbolic/integrated/bench_questions.js";
 import { runBench } from "../../symbolic/integrated/bench_core.js";
-import { benchIo, blockNetwork, readMemory, storageReport } from "./bench_io.js";
+import { benchIo, blockNetwork, readMemory, reasonBenchIo, storageReport } from "./bench_io.js";
+import { REASON_BENCH, reasonBenchText, runReasonBench } from "../../symbolic/reason/bench_reason.js";
 import { meaningState } from "./meaning_provider";
 import { benchFusion } from "./bench_fusion";
 
@@ -35,6 +36,7 @@ export function benchSummaryText(r) {
   if (f) {
     lines.push(`Small model (${r.fuseModel}): load ${r.fuseLoadMs ?? "?"} ms, file ${r.fuseFileMB ?? "?"} MB, first token median ${f.firstTokenMedianMs} ms, total median ${f.totalMedianMs} ms, p90 ${f.totalP90Ms} ms, grounded ${f.keptGrounded}/${f.runs}, dropped sentences ${f.droppedSentences}`);
   }
+  if (r.reasoning) lines.push(reasonBenchText(r.reasoning));
   return lines.join("\n");
 }
 
@@ -64,9 +66,13 @@ export default function BenchScreen({ onBack, backLabel }) {
         fuse,
         onRow: (row, i, n) => setState((s) => ({ ...s, progress: `${i}/${n}: ${row.q} - ${row.fullMs} ms` }))
       });
+      const reasoning = await runReasonBench(reasonBenchIo(), {
+        onRow: (row, i, n) => setState((s) => ({ ...s, progress: `Reasoning ${i}/${n}: ${row.q} - ${row.ms} ms` }))
+      });
       const storage = await storageReport();
       const full = {
         ...result,
+        reasoning,
         when: new Date().toISOString(),
         warmAtStart,
         freeMB: storage.freeBytes ? Math.round(storage.freeBytes / 1048576) : null,
@@ -88,7 +94,7 @@ export default function BenchScreen({ onBack, backLabel }) {
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="AI speed test" lead="Real clock readings on this phone. Turn on airplane mode first." onBack={onBack} backLabel={backLabel} />
-      <Prose>{`${BENCH_QUESTIONS.length} fixed questions go through the same offline Ask and the integrated library answer. For a true cold start, close Yehsa fully, reopen it, and come straight here before asking anything.`}</Prose>
+      <Prose>{`${BENCH_QUESTIONS.length} fixed questions go through the same offline Ask and the integrated library answer, then ${REASON_BENCH.length} reasoning cases (ordinary answers and questions that compare or connect sources). For a true cold start, close Yehsa fully, reopen it, and come straight here before asking anything.`}</Prose>
       <View style={styles.row}>
         <Action label={state.running ? "Running..." : "Run speed test"} disabled={state.running} onPress={() => run()} />
         {benchFusion.available ? <Action label="Run with small model" tone="quiet" disabled={state.running} onPress={() => run({ fuse: true })} /> : null}
@@ -98,13 +104,19 @@ export default function BenchScreen({ onBack, backLabel }) {
       {r ? (
         <View style={styles.card}>
           <Text selectable style={styles.mono}>{benchSummaryText(r)}</Text>
-          <Action label="Copy results" tone="quiet" onPress={() => Clipboard.setStringAsync(`${benchSummaryText(r)}\n\n${r.rows.map((x) => `${x.id}: first ${x.firstMs} ms, full ${x.fullMs} ms, core ${x.coreOk ? "ok" : "MISS"}, passages ${x.onTopic}/${x.added}${x.fused ? `, model ${Math.round(x.fused.totalMs)} ms` : ""}`).join("\n")}`)} />
+          <Action label="Copy results" tone="quiet" onPress={() => Clipboard.setStringAsync(`${benchSummaryText(r)}\n\n${r.rows.map((x) => `${x.id}: first ${x.firstMs} ms, full ${x.fullMs} ms, core ${x.coreOk ? "ok" : "MISS"}, passages ${x.onTopic}/${x.added}${x.fused ? `, model ${Math.round(x.fused.totalMs)} ms` : ""}`).join("\n")}${r.reasoning ? `\n${r.reasoning.rows.map((x) => `${x.id} (${x.group}, pass ${x.pass}): ${x.ms} ms, quotes ${x.quotes}, analysis ${x.analysis}, ${x.confidence || (x.answered ? "answered" : "no answer")}`).join("\n")}` : ""}`)} />
           {r.rows.map((x) => (
             <View key={x.id} style={styles.item}>
               <Text style={styles.q}>{`${x.q}`}</Text>
               <Text style={styles.small}>{`first ${x.firstMs} ms · full ${x.fullMs} ms · core ${x.coreOk ? "correct" : "missed"} · passages ${x.onTopic}/${x.added}${x.rssMB ? ` · ${x.rssMB} MB` : ""}`}</Text>
               {x.quotes.map((line) => <Text key={line} style={styles.small}>{`  ${line}`}</Text>)}
               {x.fused ? <Text style={styles.small}>{`  model ${Math.round(x.fused.totalMs)} ms (first token ${Math.round(x.fused.firstTokenMs ?? 0)} ms): ${x.fused.checked?.text || "(nothing grounded kept)"}`}</Text> : null}
+            </View>
+          ))}
+          {r.reasoning?.rows?.map((x) => (
+            <View key={`r-${x.pass}-${x.id}`} style={styles.item}>
+              <Text style={styles.q}>{`${x.q}`}</Text>
+              <Text style={styles.small}>{`${x.group} · pass ${x.pass} · ${x.ms} ms · ${x.group === "complex" ? `${x.quotes} quotes from ${x.sources} sources, ${x.analysis} analysis lines, ${x.confidence || "no answer"}` : (x.answered ? "answered" : "no answer")}`}</Text>
             </View>
           ))}
         </View>

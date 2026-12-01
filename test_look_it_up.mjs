@@ -60,7 +60,7 @@ test("the allowlist is exactly what Dana listed, and link-only sources are never
 });
 
 test("a miss offers to save, and saving keeps the question in a private on-phone queue", async () => {
-  assert.equal(MISS_OFFER, "I don't have that yet. Save it to look up next time you're online?");
+  assert.equal(MISS_OFFER, "Not enough evidence in your library to answer this offline. Save it to look up next time you're online?");
   let store = emptyWebStore();
   const saved = saveForLater(store, "Tell me about deer scat", NOW);
   assert.equal(saved.ok, true);

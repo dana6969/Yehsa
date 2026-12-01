@@ -440,4 +440,4 @@ function uniqueById(list) {
   return out;
 }
 
-export { SPIRITUAL_IDS, hasCompareCue, FOLLOW_GLUE, EXACT_REF };
+export { SPIRITUAL_IDS, hasCompareCue, FOLLOW_GLUE, EXACT_REF, refNearSource, resolveSources };
