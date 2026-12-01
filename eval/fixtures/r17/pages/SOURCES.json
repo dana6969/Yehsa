@@ -1,0 +1,9 @@
+{
+  "fetchedAt": "2026-12-01T15:08:09Z",
+  "fetchedFrom": "the box, curl with a browser user agent, no cookies",
+  "pages": {
+    "fbi_vault_search.html": { "url": "https://vault.fbi.gov/search?SearchableText=weather+underground", "is": "search results page" },
+    "nara_eo12333_record.html": { "url": "https://www.archives.gov/federal-register/codification/executive-order/12333.html", "is": "original record page" },
+    "nara_tonkin_record.html": { "url": "https://www.archives.gov/milestone-documents/tonkin-gulf-resolution", "is": "original record page" }
+  }
+}

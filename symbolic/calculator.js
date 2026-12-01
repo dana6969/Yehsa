@@ -275,6 +275,29 @@ function expression(text) {
   }
 }
 
+// One written operation the worded patterns above do not cover: "calculate 12 * 7", "12*7",
+// "what is 100 / 8". A bare "10-4" or "24/7" is a code or a phrase, not a sum, so a minus or a
+// slash is read as math only with a lead word (calculate, what is ...) or spaces around it.
+function singleOperation(text) {
+  const tokens = exprTokens(text);
+  if (!tokens) return null;
+  const ops = tokens.filter((t, k) => /^[+\-*/^]$/.test(t) && k > 0 && /[\d)]/.test(tokens[k - 1]));
+  if (ops.length !== 1 || tokens.includes("(")) return null;
+  const led = EXPR_PREFIX.test(text);
+  if ((ops[0] === "-" || ops[0] === "/") && !led && !new RegExp(`\\s\\${ops[0]}\\s`).test(text)) return null;
+  try {
+    const value = parseExpression(tokens);
+    const shown = formatNumber(value);
+    if (shown == null) return null;
+    return { value, text: `That comes to ${shown}.` };
+  } catch (err) {
+    if (!(err instanceof ExprRefusal)) throw err;
+    if (err.message === "zero") return { text: "Division by zero is undefined." };
+    if (err.message === "unary-power") return { ambiguous: true, text: AMBIGUOUS };
+    return null;
+  }
+}
+
 function extraMath(text) {
   const percent = text.match(/(-?\d+(?:\.\d+)?)\s+percent of\s+(-?\d+(?:\.\d+)?)/);
   if (percent) return { text: `${percent[1]} percent of ${percent[2]} is ${formatNumber(Number(percent[1]) / 100 * Number(percent[2]))}.` };
@@ -416,9 +439,12 @@ function resultValue(item) {
 
 export function calculate(input) {
   const text = normalizeUnits(clean(input));
+  // "104-10414-10124" is a record number, not 104 minus 10414 minus 10124: an unspaced chain of
+  // three or more dash-joined numbers is math only after a lead word ("calculate 9-3-2").
+  if (!EXPR_PREFIX.test(text) && /(?:^|[^\d.])\d+(?:-\d+){2,}(?![\d.])/.test(text) && !/\d\s+-\s+\d/.test(text)) return null;
   const full = expression(text);
   if (full) return full.ambiguous ? { text: full.text } : full;
-  const exact = arithmetic(text) || extraMath(text) || precedence(text) || convert(text);
+  const exact = arithmetic(text) || extraMath(text) || precedence(text) || convert(text) || singleOperation(text);
   const prepared = expandFractions(normalizeUnits(stripFillers(text)));
   const loose = looseMath(prepared) || (prepared !== text ? (arithmetic(prepared) || extraMath(prepared) || precedence(prepared) || convert(prepared)) : null);
   if (exact?.text && loose?.text) {

@@ -6,19 +6,12 @@
 
 import { guardedFetch, checkUrl } from "./fetch_guard.js";
 import { cleanFetched, sensitiveKind } from "./sanitize.js";
-import { capQuery, hasFilingIdentifier, holdFilingSpans, restoreHeld } from "../docs/filing_query.js";
+import { capQuery, hasFilingIdentifier } from "../docs/filing_query.js";
+import { hasHeldMark, hasIdentifier, restoreIdentifiers, scrubSensitive } from "../docs/doc_ids.js";
 
 export const WIKI_LICENSE = { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" };
 export const GOV_LICENSE = { name: "US Government work (public domain unless the page says otherwise)", url: "https://www.usa.gov/government-works" };
 
-const PII = [
-  [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, ""],
-  [/\b(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, ""],
-  [/-?\d{1,3}\.\d{3,}\s*[,;]?\s*-?\d{1,3}\.\d{3,}/g, ""],
-  [/\b\d{5}(?:-\d{4})?\b/g, ""],
-  [/\b\d{1,5}\s+[A-Z][a-z]+\s+(?:St|Street|Ave|Avenue|Rd|Road|Ln|Lane|Dr|Drive|Blvd|Way|Ct|Court)\b/g, ""],
-  [/\b\d{9,}\b/g, ""]
-];
 
 const LEAD = /^(?:please |hey |yehsa,? )?(?:can you |could you |would you )?(?:look up|search(?: the (?:internet|web))? for|fetch a page about|tell me about|what is|what are|what's|who is|who was|define|explain)\s+/i;
 
@@ -29,14 +22,13 @@ const LEAD = /^(?:please |hey |yehsa,? )?(?:can you |could you |would you )?(?:l
  * or sentence endings. Only this text is sent, and the card shows it.
  */
 export function outboundQuery(question) {
-  let text = String(question || "").replace(/[\r\n\t]+/g, " ");
-  const held = holdFilingSpans(text);
-  text = held.text;
-  for (const [pattern, replacement] of PII) text = text.replace(pattern, replacement);
+  // R17: identifiers (case numbers, NARA record numbers, ISBNs, DOIs, manual numbers, CFR/USC
+  // cites, patents) are held whole before any privacy rule runs; see docs/doc_ids.js.
+  const scrubbed = scrubSensitive(String(question || ""));
+  let text = scrubbed.text;
   // Keep the first sentence, and drop clauses that talk about the person ("my number is...", "I am at...").
   const pieces = text.split(/(?<=[?!.])\s+/).map((part) => part.trim()).filter((part) => part.length > 0);
-  const hasHeld = (part) => /\uF8FF\d+\uF8FF/.test(part);
-  const sentence = (pieces.filter((part, i) => i === 0 || hasHeld(part)).join(" ") || pieces[0] || "");
+  const sentence = (pieces.filter((part, i) => i === 0 || hasHeldMark(part)).join(" ") || pieces[0] || "");
   const clauses = sentence.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
   const personal = /\b(?:i|i'm|im|i've|me|my|mine|we|our|ours|us)\b/i;
   // "I need 2:23-cv-01234" is a request, not a personal fact. "I am at 12 Main Street" still is.
@@ -44,13 +36,13 @@ export function outboundQuery(question) {
   const impersonal = clauses.filter((clause) => request.test(clause) || !personal.test(clause));
   text = (impersonal.length ? impersonal : clauses.slice(0, 1)).join(" ");
   text = text.replace(LEAD, "").replace(/[?!.]+$/g, "").replace(/\s+/g, " ").trim();
-  text = restoreHeld(text, held.held).replace(/\s+/g, " ").trim();
+  text = restoreIdentifiers(text, scrubbed.held).replace(/\s+/g, " ").trim();
   return capQuery(text, { base: 100, filing: 180 });
 }
 
 export function queryAllowed(query) {
   const q = String(query || "").trim();
-  if (hasFilingIdentifier(q)) return { ok: true };
+  if (hasFilingIdentifier(q) || hasIdentifier(q)) return { ok: true };
   if (!q || q.split(/\s+/).filter((w) => w.length > 2).length === 0) {
     return { ok: false, reason: "I need a few plain words to look up. Nothing was sent." };
   }

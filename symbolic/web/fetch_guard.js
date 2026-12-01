@@ -17,6 +17,16 @@ export const HOST_GROUPS = {
   // General look-up (Dana, Nov 24: "pull whatever I ask it"). Two keyless search pages get only the
   // cleaned question words. Result pages are any public https site, read as plain text and quoted.
   search: { exact: ["html.duckduckgo.com", "www.bing.com"], suffix: [] },
+  // R17b: free, keyless original-record sources asked before web search for a document command
+  // (symbolic/docs/doc_sources.js). Only the identifier or the scrubbed title is sent.
+  records: {
+    exact: [
+      "www.archives.gov", "catalog.archives.gov", "www.cia.gov", "archive.org", "openlibrary.org",
+      "api.crossref.org", "export.arxiv.org", "www.courtlistener.com", "armypubs.army.mil",
+      "patents.google.com", "www.govinfo.gov"
+    ],
+    suffix: []
+  },
   open: { exact: [], suffix: [], publicHost: true }
 };
 
@@ -37,7 +47,7 @@ const TYPES = {
   json: /^application\/(?:[a-z.+-]*\+)?json\b/i,
   html: /^text\/html\b/i,
   text: /^text\/plain\b/i,
-  xml: /^(?:application|text)\/(?:rss\+)?xml\b/i,
+  xml: /^(?:application|text)\/(?:rss\+|atom\+)?xml\b/i,
   // Documents (Dana, Nov 24: "find and download documents I ask it and learn from those").
   // A PDF, an EPUB, plain text or a web page. octet-stream is let through only to be checked by its
   // first bytes (doc_check.js); programs and archives are refused there.
@@ -48,7 +58,7 @@ const TYPES = {
 const BINARY_KINDS = new Set(["pdf", "doc"]);
 const ACCEPT = {
   json: "application/json",
-  xml: "application/rss+xml, text/xml",
+  xml: "application/rss+xml, application/atom+xml, text/xml",
   html: "text/html",
   pdf: "application/pdf",
   doc: "application/pdf, application/epub+zip, text/plain, text/html;q=0.8"
