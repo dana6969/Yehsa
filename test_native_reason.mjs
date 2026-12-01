@@ -104,5 +104,7 @@ test("end to end (words only): numbered quotes are verbatim and verified, analys
   assert.equal(none.reasoning.confidence.level, "Low");
   assert.equal(none.passages.length, 0, "no quote is invented");
   assert.equal(none.reasoning.analysis.length, 0);
-  assert.match(none.text, /Not enough evidence/);
+  // Both books are in the library: a search that found nothing is said as that, never as an absence.
+  assert.match(none.text, /I couldn't find a passage in Tao Te Ching on quantum entanglement/);
+  assert.doesNotMatch(none.text, /Not enough evidence/);
 });

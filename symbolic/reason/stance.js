@@ -36,7 +36,9 @@ function base(w) {
   const a = /^(.{4,}?)(?:ance|ancy|ence|ency|ant|ent)$/.exec(x);
   if (a && a[1].length >= 5) return a[1];
   const m = /^(.{3,}?)(?:ings?|ed|eth|est|ness|ities|ity|tions?|ful|ly|ments?|ers?|es|s)$/.exec(x);
-  return m ? m[1] : x;
+  const r = m ? m[1] : x;
+  // "love" / "loving" / "loveth": one word (a silent final e)
+  return r.length >= 4 && r.endsWith("e") ? r.slice(0, -1) : r;
 }
 
 // Word families the dictionary graph does not link but old translations use for the same thing

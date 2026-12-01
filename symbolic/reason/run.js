@@ -85,7 +85,7 @@ export async function runReasoning(plan, io) {
   }
   const t3 = now();
   const pv = (t) => (io.passageVector ? io.passageVector(t) : null);
-  const result = reasonCompose(plan, gathered, { queryVector: qv, passageVector: pv, vectorOf: evidenceVectors(io.lib.scripture, pv), termSim });
+  const result = reasonCompose(plan, gathered, { queryVector: qv, passageVector: pv, vectorOf: evidenceVectors(io.lib.scripture, pv), termSim, mode: io.mode });
   const t4 = now();
   if (io.book) {
     for (const p of result.passages) {

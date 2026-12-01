@@ -96,7 +96,9 @@ export function focusOf(clause, sources, extraNames = []) {
   let text = stripNames(clause, sources);
   for (const n of extraNames) text = text.replace(new RegExp(`\\b${esc(n)}(?:['’]s)?\\b`, "ig"), " ");
   text = maskManuals(text).replace(EXACT_REF, " ").replace(/\b(?:chapter|chapters|verse|verses|paragraph|stanza|page|article|section|amendment)\s+[\divxlc]+(?:\s*[-–]\s*\d+)?\b|\b\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?\b|#+/gi, " ")
-    .replace(/\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th))\s+amendment\b/gi, " ");
+    .replace(/\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th))\s+amendment\b/gi, " ")
+    // "how long ... serves" asks for a term, not for the word "long"
+    .replace(/\bhow long\b/gi, " term ");
   const words = text.toLowerCase().split(/[^a-z']+/).filter((w) => w && !isFiller(w) && !MINOR.test(w));
   const stems = [];
   for (const w of words) {

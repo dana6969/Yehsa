@@ -36,7 +36,7 @@ export function docAliases(title) {
   return [...out];
 }
 
-export function routeAsk(text, { entries = [], recentFound = null, docs = [] } = {}) {
+export function routeAsk(text, { entries = [], recentFound = null, docs = [], reasoning = true } = {}) {
   const isDoc = (e) => e?.kind === "document" || /^doc:/.test(String(e?.id || ""));
   const listed = entries.map((e) => (isDoc(e) ? { ...e, aliases: [...new Set([...(e.aliases || []), ...docAliases(e.title)])] } : e));
   const listedIds = new Set(listed.map((e) => e.id));
@@ -45,7 +45,9 @@ export function routeAsk(text, { entries = [], recentFound = null, docs = [] } =
   // line, or one the library does not hold), several parts, agree / contradict / compare / relate, one
   // part weighed against another. planReasoning returns null for a pure single lookup, so "what's my
   // second amendment", "Tao Te Ching chapter 8" and "summary of kubark" keep their own paths below.
-  const plan = planReasoning(text, { entries: withDocs });
+  // Settings > "Reasoning across books (experimental)" off: no plan, so every question takes the routes
+  // Ask had before reasoning (section, compare side by side, book, named doc, synthesis, relation, core).
+  const plan = reasoning ? planReasoning(text, { entries: withDocs }) : null;
   // R10: "what's my second amendment", "article 1 section 8 of the constitution", "the preamble":
   // the exact part of the Constitution (a downloaded copy first, else the one bundled on the phone),
   // only when the question is that lookup and nothing more.

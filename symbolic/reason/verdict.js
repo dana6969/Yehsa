@@ -68,9 +68,19 @@ export function verdictOf(sides, allTerms, { against = false, sim = null } = {})
   const live = sides.filter((s) => s.items.length);
   // 1. A rule and its reversal (read over every side: the answer may sit beside the rule).
   const all = live.flatMap((s) => s.items.map((e) => ({ e, s })));
-  const fresh = all.find(({ e }) => NEW_RULE.test(e.text) && OLD_RULE.test(all.map((x) => x.e.text).join(" ")));
+  // nr4: the answer must answer that rule: in a book read by verse, the "But I say unto you" verse comes
+  // within three verses after the "Ye have heard" verse it answers (Matthew 5:21 -> 5:22, not 5:28).
+  const verseAt = (id) => { const m = /\|v(\d+)\|/.exec(String(id || "")); return m ? Number(m[1]) : null; };
+  let fresh = null;
+  let old = null;
+  for (const f of all.filter(({ e }) => NEW_RULE.test(e.text))) {
+    const olds = all.filter(({ e, s }) => e.id !== f.e.id && OLD_RULE.test(e.text) && (s.sourceId === f.s.sourceId || e.sourceId === f.e.sourceId));
+    const fv = verseAt(f.e.id);
+    const near = olds.filter(({ e }) => fv != null && verseAt(e.id) != null && fv - verseAt(e.id) > 0 && fv - verseAt(e.id) <= 3).sort((a, b) => verseAt(b.e.id) - verseAt(a.e.id))[0];
+    const pick = near || (fv == null || olds.every(({ e }) => verseAt(e.id) == null) ? olds[0] : null);
+    if (pick) { fresh = f; old = pick; break; }
+  }
   if (fresh) {
-    const old = all.find(({ e, s }) => e.id !== fresh.e.id && OLD_RULE.test(e.text) && (s.sourceId === fresh.s.sourceId || e.sourceId === fresh.e.sourceId));
     // The other book's own rule, when the old saying quotes it ("an eye for an eye" in Matthew and Exodus).
     const quotedRule = old ? all.find(({ e }) => e.id !== old.e.id && e.id !== fresh.e.id && e.sourceId !== fresh.e.sourceId && overlapStems(e.text, old.e.text) >= 2) : null;
     if (old && (against || quotedRule || live.length >= 2 || sides.length === 1)) {

@@ -16,7 +16,7 @@ import { candidatesFor, gatherCandidates, resolveTargets, selectEvidence } from 
 import { alignIntent } from "./align.js";
 import { verdictOf, sideStance } from "./verdict.js";
 import { NEW_RULE, OLD_RULE } from "./stance.js";
-import { synthesize } from "./synthesize.js";
+import { synthesize, DEFAULT_REASON_MODE } from "./synthesize.js";
 import { contentStems, phraseBetween } from "./claims.js";
 import { docFreq } from "./graph.js";
 
@@ -136,7 +136,7 @@ function addVerdicts(plan, intents, { sim = null } = {}) {
   }
 }
 
-export const REASON_VERSION = "nr3";
+export const REASON_VERSION = "nr4";
 
 // The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
@@ -176,7 +176,7 @@ export function reasonCandidates(plan, lib, { queryVector = null, intentVectors 
 }
 
 /** Phase 2 (sync): evidence, findings, the written answer. Returns the chat result shape. */
-export function reasonCompose(plan, gathered, { queryVector = null, passageVector = null, vectorOf = null, termSim = null } = {}) {
+export function reasonCompose(plan, gathered, { queryVector = null, passageVector = null, vectorOf = null, termSim = null, mode = DEFAULT_REASON_MODE } = {}) {
   const slots = selectEvidence(gathered, { queryVector, passageVector, plan });
   const intents = plan.intents.map((intent, ii) => {
     const mine = slots.filter((s) => s.intent === ii);
@@ -236,11 +236,11 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
   addVerdicts(plan, intents, { sim: termSim });
   // Bridge items live in their own group for numbering; requested-source gaps are per real source only.
   const forWriting = intents.map((it) => ({ ...it, groups: it.groups }));
-  const written = synthesize(plan, forWriting, { missing: gathered.missing });
+  const written = synthesize(plan, forWriting, { missing: gathered.missing, mode });
   const first = written.quotes.find((q) => q.readerId);
   const citations = written.quotes.map((q, i) => ({ n: i + 1, sourceId: q.sourceId, sourceName: q.citeTitle || q.title, title: q.title, ref: q.where, page: q.page, readerId: q.readerId, chunkId: q.chunkId, start: q.start, end: q.end, verified: q.verified, exact: Boolean(q.exact) }));
   return {
-    answered: written.quotes.length > 0 || written.insufficient,
+    answered: written.quotes.length > 0 || written.insufficient || written.cantFind.length > 0,
     voiced: true,
     kind: "reasoned",
     noOffer: true,
@@ -262,6 +262,9 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       confidence: written.confidence,
       verdicts: intents.map((it) => it.findings.filter((f) => f.type === "verdict").map((f) => ({ verdict: f.verdict, how: f.how || null }))),
       insufficient: written.insufficient,
+      nothingFound: written.nothingFound,
+      cantFind: written.cantFind,
+      mode: written.mode,
       missing: (gathered.missing || []).map((m) => ({ id: m.catalog?.id || m.id || null, source: m.catalog?.title || m.title, reason: m.reason, ref: m.ref || null })),
       dropped: written.dropped
     },
@@ -271,11 +274,11 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
 }
 
 /** Both phases with whatever vectors are already at hand (box CLI, tests, ask.js). */
-export function reasonAnswer(question, lib, { entries = [], plan = null, queryVector = null, passageVector = null, vectorOf = null } = {}) {
+export function reasonAnswer(question, lib, { entries = [], plan = null, queryVector = null, passageVector = null, vectorOf = null, mode = DEFAULT_REASON_MODE } = {}) {
   const p = plan || planReasoning(question, { entries });
   if (!p) return null;
   const gathered = reasonCandidates(p, lib, { queryVector });
-  return reasonCompose(p, gathered, { queryVector, passageVector, vectorOf });
+  return reasonCompose(p, gathered, { queryVector, passageVector, vectorOf, mode });
 }
 
 /** A vector for any evidence item: scripture rows from the int8 index, others from the cache. */
@@ -298,7 +301,9 @@ export function evidenceVectors(scripture, passageVector) {
 
 /** A probe (probePlan) answers only when the one named source has nothing at all on the subject. */
 export function probeSaysNone(result) {
-  return Boolean(result && result.reasoning?.insufficient && !(result.passages || []).length);
+  // Nothing quoted: either a true absence (not enough evidence) or a search that found no passage
+  // ("I couldn't find a passage in ..."). Either way the probe's answer is shown, not the core path.
+  return Boolean(result && (result.reasoning?.insufficient || result.reasoning?.nothingFound) && !(result.passages || []).length);
 }
 
 export { planReasoning, probePlan };

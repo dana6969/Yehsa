@@ -160,6 +160,7 @@ import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasone
 import { allSources, docSource, loadCompareSources, savedDocs } from "./reasoning_sources.js";
 import { libraryPassages } from "./grounded_provider.js";
 import { useLibraryPassagesSetting } from "./library_passages_setting.js";
+import { REASONING_SETTING_LABEL, reasoningAcrossBooksOn, useReasoningSetting } from "./reasoning_setting.js";
 import LibraryPassages from "./parts/LibraryPassages.js";
 import { reasonMessage, reasonOnPhone } from "./reason_provider.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
@@ -807,6 +808,8 @@ function sameQuestionKey(text) {
 }
 
 function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, mapPacks, onActions }) {
+  // Loads the saved "Reasoning across books (experimental)" switch (off until loaded); runAsk reads it.
+  useReasoningSetting();
   // Look it up: kept web answers, and the review cards for fresh ones.
   const web = useWebLearn();
   const [question, setQuestion] = useState("");
@@ -1226,12 +1229,15 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     // "Summary of kubark", "chapters of ATP 3-50.21", "chapter 2 of the Kybalion", "open the Bible":
     // answered from the book or document itself, never from a web search.
-    const routed = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
+    // Settings > "Reasoning across books (experimental)", off by default: off, Ask is exactly the core
+    // path it was before reasoning (no plan, no probe); on, reasoning runs in conservative mode.
+    const reasoningOn = reasoningAcrossBooksOn();
+    const routed = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs(), reasoning: reasoningOn });
     const route = skipReason && routed?.kind === "reason" ? null : routed;
     // nr2: one named source asked about one subject ("what does the Bible say about dinosaurs?"): check
     // that source first, and say "not enough evidence in your library" when it has nothing on it. When
     // it has something, the ordinary answer runs as before.
-    const probe = !skipReason && (!route || (route.kind === "book" && route.book?.entry)) ? probePlan(effective, { entries: libraryEntriesNow() }) : null;
+    const probe = reasoningOn && !skipReason && (!route || (route.kind === "book" && route.book?.entry)) ? probePlan(effective, { entries: libraryEntriesNow() }) : null;
     if (probe) {
       reasonOnPhone(effective, probe).then((got) => {
         if (!probeSaysNone(got?.result)) {
@@ -2649,6 +2655,7 @@ function ModeButtons({ display, onChange, compact }) {
 function HelpersPane({ position, onConsent, models, onOpen, onBack, backLabel }) {
   const consented = position?.consent === true;
   const [passagesOn, setPassagesOn] = useLibraryPassagesSetting();
+  const [reasoningOn, setReasoningOn] = useReasoningSetting();
   const modelOn = Boolean(models?.selectedId);
   const rows = [
     { id: "location", label: "Location", state: consented ? "On" : "Off", toggle: () => (consented ? onConsent(false) : requestLocation({ position, confirm: confirmLocation, onConsent })) },
@@ -2665,6 +2672,13 @@ function HelpersPane({ position, onConsent, models, onOpen, onBack, backLabel })
           <Text style={styles.note}>{passagesOn ? "On: verified quotes from your books and documents can join an answer. Offline; no network." : "Off: answers show only Yehsa's core answer."}</Text>
         </View>
         <Switch accessibilityLabel="Also in your library passages" value={passagesOn} onValueChange={setPassagesOn} />
+      </View>
+      <View style={styles.helperRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.switchLabel}>{REASONING_SETTING_LABEL}</Text>
+          <Text style={styles.note}>{reasoningOn ? "On: questions across books get numbered quotes, and a verdict only when a strict rule gives one. Offline; no network." : "Off: Ask answers as it always has, without reasoning across books."}</Text>
+        </View>
+        <Switch accessibilityLabel={REASONING_SETTING_LABEL} value={reasoningOn} onValueChange={setReasoningOn} />
       </View>
       {rows.map((row) => (
         <View key={row.id} style={styles.helperRow}>

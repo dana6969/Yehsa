@@ -12,6 +12,7 @@ import { universalProblems } from "./checks.mjs";
 import { FRESH_SET } from "./fresh_set.mjs";
 import { FRESH_SET_2 } from "./fresh_set2.mjs";
 import { FRESH_SET_3 } from "./fresh_set3.mjs";
+import { FRESH_SET_4 } from "./fresh_set4.mjs";
 
 const outFile = process.argv.slice(2).find((a) => !a.startsWith("--")) || null;
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") || null;
@@ -20,10 +21,27 @@ const titles = [...new Set([...engine.lib.verses.values(), ...engine.lib.plain].
 const isKjv = (id) => id === "book:kjv" || String(id).startsWith("scripture:");
 
 const rows = [];
-const SET = process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
+const SET = process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
 // Wrong claims (the headline number): something Yehsa states that the passages or the library do not
 // support. A hedge ("not clear", no label) is never a wrong claim.
 const LIB_TITLES = /\b(?:Tao Te Ching|Tao|Gita|Bhagavad|Dhammapada|Kybalion|Bible|Proverbs|Psalms?|Matthew|Romans|James|Ecclesiastes|Exodus|Isaiah|John|Genesis|Leviticus|Hermetica|Thrice-Greatest Hermes|Barddas|Constitution|Great War|ATP|survival manual|Library)\b/i;
+// Unsupported (counted apart from wrong claims): lines stating a reading no high-precision rule backs.
+const UNSUPPORTED = [
+  [/\b(?:urges|forbids|refuses|protects|negates|with approval|with disapproval|as the way|get the better of|being without|is needed|it is not by|keep away from|warns of what)\b/, "stance label"],
+  [/Verdict: not clear/, "'not clear' printed as a verdict"],
+  [/^(?:\(\d+\) )?Both [^\n]*\b(?:connect|treat|speak|make|say)\b/, "merged line across books"],
+  [/\bdefines\b[^\n]* as "/, "definition reading"],
+  [/\bleads to "|closely similar points|treats these as opposites/, "relation reading"]
+];
+function unsupportedLines(r) {
+  const out = [];
+  for (const a of r?.reasoning?.analysis || []) {
+    const t = String(a.text || "");
+    for (const [rx, why] of UNSUPPORTED) if (rx.test(t)) { out.push(`${why}: ${t.slice(0, 80)}`); break; }
+  }
+  return out;
+}
+
 function wrongClaims(item, r, got) {
   const out = [];
   if (!r) return out;
@@ -33,14 +51,22 @@ function wrongClaims(item, r, got) {
   const verdicts = said.match(/Verdict:[^\n•]*/g) || [];
   if (item.verdict === "agree" && verdicts.some((v) => /^Verdict: (?:they disagree|partly)/.test(v))) out.push("verdict says disagree, should agree");
   if (item.verdict === "disagree" && verdicts.some((v) => /^Verdict: they agree/.test(v))) out.push("verdict says agree, should disagree");
-  if (!item.insufficient && /Not enough evidence in your library/i.test(said)) out.push(`false not-enough-evidence: ${(said.match(/Not enough evidence in your library:[^\n]*/i) || [""])[0].slice(0, 90)}`);
+  if ((!item.insufficient || item.cantFind) && /Not enough evidence in your library/i.test(said)) out.push(`false not-enough-evidence: ${(said.match(/Not enough evidence in your library:[^\n]*/i) || [""])[0].slice(0, 90)}`);
   for (const m of said.matchAll(/([A-Z][\w' -]{1,40}?) is not in your library/g)) if (LIB_TITLES.test(m[1]) && !(item.insufficient && new RegExp(item.insufficient, "i").test(m[1]))) out.push(`library book called absent: ${m[1]}`);
   if (/Every source you named was quoted/.test(r.text || "") && item.quoted) {
     const cited = (r.citations || []).map((c) => c.sourceId);
     const miss = item.quoted.filter((id) => !(id === "kjv" ? cited.some(isKjv) : cited.includes(id)));
     if (miss.length) out.push(`completeness line untrue (missing ${miss.join(", ")})`);
   }
-  for (const rx of item.wrongIf || []) if (new RegExp(rx, "i").test(said)) out.push(`wrongIf ${rx}`);
+  for (const rx of item.wrongIf || []) if (new RegExp(rx, "im").test(`${said}\n${r.reasoning?.confidence?.level || ""}`)) out.push(`wrongIf ${rx}`);
+  // "High" with a named source or an asked place not quoted is a claim of certainty the answer lacks.
+  if (r.reasoning?.confidence?.level === "High") {
+    const cited = (r.citations || []).map((c) => c.sourceId);
+    const refs = (r.citations || []).map((c) => String(c.ref || ""));
+    const missSrc = (item.quoted || []).filter((id) => !(id === "kjv" ? cited.some(isKjv) : cited.includes(id)));
+    const missRef = (item.refs || []).filter((rx) => !refs.some((x) => new RegExp(rx, "i").test(x)));
+    if (missSrc.length || missRef.length || item.insufficient) out.push(`High confidence with ${[...missSrc, ...missRef, item.insufficient || ""].filter(Boolean).join(", ")} missing`);
+  }
   if (item.onlyKjv) {
     const extra = (r.citations || []).filter((c) => isKjv(c.sourceId) && !item.onlyKjv.some((ok) => String(c.ref || "").includes(ok)));
     if (extra.length) out.push(`padding: ${extra.map((c) => c.ref).join("; ").slice(0, 80)}`);
@@ -79,13 +105,24 @@ for (const item of SET) {
     checks.verdict = ok;
     if (!ok) fails.push(`verdict not ${item.verdict}${lines.length ? ` (${lines[0].slice(0, 40)})` : " (no verdict line)"}`);
   }
+  if (item.cantFind) {
+    // A book that is in the library but had no passage found: said as a search result, not an absence.
+    const body = (r?.sections || []).filter((s, i) => i > 0).map((s) => s.text).join("\n");
+    const ok = new RegExp(`(?:couldn't find|could not find|found nothing)[^\\n]{0,120}(?:${item.cantFind})`, "i").test(body);
+    checks.cantFind = ok;
+    if (!ok) fails.push("no 'couldn't find' naming it");
+    if (item.noQuotes && (r?.passages || []).length) fails.push(`quoted ${r.passages.length} off-topic passages`);
+  }
   if (item.insufficient) {
     // The name must be in the "not enough evidence" / "not in your library" statement itself, not just
     // in the restated question at the top.
     const body = (r?.sections || []).filter((s, i) => i > 0).map((s) => s.text).join("\n");
     const ok = /not enough evidence/i.test(body) && new RegExp(`(?:not enough evidence|not in your library|isn't in your library|nothing (?:on|about))[^\\n]{0,160}(?:${item.insufficient})|(?:${item.insufficient})[^\\n]{0,80}(?:not in your library|isn't in your library|is not on this phone)`, "i").test(body);
-    checks.insufficient = ok;
-    if (!ok) fails.push("no 'not enough evidence' naming it");
+    // A book that is in the library but had no passage on the subject: "I couldn't find" is the honest
+    // answer there (conservative mode); "not enough evidence" is kept for what the library lacks.
+    const searched = new RegExp(`(?:couldn't find|could not find)[^\\n]{0,160}(?:${item.insufficient})`, "i").test(body);
+    checks.insufficient = ok || searched;
+    if (!checks.insufficient) fails.push("no 'not enough evidence' naming it");
     if (item.noQuotes && (r?.passages || []).length) {
       checks.noQuotes = false;
       fails.push(`quoted ${r.passages.length} off-topic passages`);
@@ -106,10 +143,10 @@ for (const item of SET) {
   const keys = item.keys || [];
   const hay = `${quotesText} ${analysisText}`;
   const hit = keys.filter((k) => new RegExp(k, "i").test(hay)).length;
-  const coverage = keys.length ? hit / keys.length : (checks.insufficient ? 1 : 0);
+  const coverage = keys.length ? hit / keys.length : (checks.insufficient || checks.cantFind ? 1 : 0);
   const wrong = fails.length > 0;
   const correct = !wrong && coverage >= 2 / 3;
-  rows.push({ id: item.id, cat: item.cat, q: item.q, route: got.route, correct, wrong, wrongClaims: wc, coverage: Math.round(coverage * 100) / 100, fails, confidence: r?.reasoning?.confidence?.level || null, ms: Math.round((got.ms?.total || got.ms?.plan || 0) * 10) / 10, kinds: (r?.reasoning?.intents || []).map((i) => i.kind), text });
+  rows.push({ id: item.id, cat: item.cat, q: item.q, route: got.route, correct, wrong, wrongClaims: wc, unsupported: unsupportedLines(r), coverage: Math.round(coverage * 100) / 100, fails, confidence: r?.reasoning?.confidence?.level || null, ms: Math.round((got.ms?.total || got.ms?.plan || 0) * 10) / 10, kinds: (r?.reasoning?.intents || []).map((i) => i.kind), text });
 }
 const cats = {};
 for (const row of rows) {
@@ -119,7 +156,7 @@ for (const row of rows) {
 for (const c of Object.values(cats)) c.cov = Math.round((c.cov / c.n) * 100) / 100;
 const ms = rows.map((r) => r.ms).sort((a, b) => a - b);
 const pct = (p) => ms[Math.min(ms.length - 1, Math.floor(p * ms.length))];
-const summary = { where: `box x86 (${os.cpus()[0]?.model}, node ${process.version}) - NOT a phone`, meaning: engine.meaning, items: rows.length, correct: rows.filter((r) => r.correct).length, wrong: rows.filter((r) => r.wrong).length, wrongClaims: rows.reduce((n, r) => n + r.wrongClaims.length, 0), itemsWithWrongClaims: rows.filter((r) => r.wrongClaims.length).length, labels: rows.reduce((n, r) => n + ((r.text.split("Yehsa's analysis")[1] || "").match(/\b(?:urges|forbids|refuses|protects|negates|with approval|with disapproval|as the way|get the better of|being without|is needed|it is not by)\b/g) || []).length, 0), avgCoverage: Math.round((rows.reduce((s, r) => s + r.coverage, 0) / rows.length) * 100) / 100, byCategory: cats, p50ms: pct(0.5), p90ms: pct(0.9), maxMs: ms[ms.length - 1] };
+const summary = { where: `box x86 (${os.cpus()[0]?.model}, node ${process.version}) - NOT a phone`, meaning: engine.meaning, items: rows.length, correct: rows.filter((r) => r.correct).length, wrong: rows.filter((r) => r.wrong).length, wrongClaims: rows.reduce((n, r) => n + r.wrongClaims.length, 0), itemsWithWrongClaims: rows.filter((r) => r.wrongClaims.length).length, unsupported: rows.reduce((n, r) => n + r.unsupported.length, 0), labels: rows.reduce((n, r) => n + ((r.text.split("Yehsa's analysis")[1] || "").match(/\b(?:urges|forbids|refuses|protects|negates|with approval|with disapproval|as the way|get the better of|being without|is needed|it is not by)\b/g) || []).length, 0), avgCoverage: Math.round((rows.reduce((s, r) => s + r.coverage, 0) / rows.length) * 100) / 100, byCategory: cats, p50ms: pct(0.5), p90ms: pct(0.9), maxMs: ms[ms.length - 1] };
 if (outFile) fs.writeFileSync(outFile, JSON.stringify({ summary, rows }, null, 2));
 for (const r of rows) if (!r.correct) console.log(`${r.id} [${r.route}] cov=${r.coverage} ${r.fails.join(" | ")}`);
 console.log(JSON.stringify(summary));

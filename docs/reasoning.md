@@ -210,6 +210,42 @@ wrong claims separately (WRONG-CLAIM):
 - padding of exact-verse answers
 Unit tests: `test_nr3_stance.mjs` (60+ real passages where naive cues flip).
 
+## nr4 (REASON_VERSION "nr4"): conservative mode, and a switch that is off by default
+
+Blind score of nr3: 30 wrong claims, 27 unsupported, so reasoning is not the default answer. nr4:
+
+- **Settings > Intelligence & Learning > "Reasoning across books (experimental)"**, on the Helpers
+  screen next to "Also in your library". **Off by default**, saved in AsyncStorage
+  (`yehsa.ask.reasoning-across-books.v1`, src/phone/reasoning_setting.js). Off: `routeAsk(..., { reasoning: false })`
+  makes no plan and the one-source probe never runs, so Ask takes exactly the routes it had before
+  reasoning (section lookups, side-by-side compare, book, named doc, synthesis, relation, core; the core
+  "not enough evidence" miss line is unchanged). On: reasoning runs in conservative mode.
+- **Conservative mode** (`synthesize(..., { mode })`, default `"conservative"`; `"full"` keeps the nr3 output
+  for experiments only):
+  - no stance labels ("urges", "forbids", "warns of what X brings", ...) anywhere in the output;
+  - the only analysis lines are verdicts a high-precision rule gives (`ruleBacked`): a reversal ("Ye have
+    heard ... But I say unto you" within three verses of the rule it answers), means ("by faith" against
+    "not by faith"), or an explicit order pair on the same thing (forbid / command / refuse on the same
+    word family or a curated kin word, not meaning-only or across subjects; "agree" also needs the same
+    object, so "love thy neighbour" / "love your enemies" is not agreement; both "overcome evil" agree).
+    A verdict line quotes each side's own words and adds no label;
+  - no verdict line otherwise: no "Verdict: not clear", no "Both ... connect X with Y", no definitions,
+    links, "leads to", opposites or "no two contradict" lines. When a verdict was asked and no rule
+    gives one, "How sure" says so ("I give no verdict ...");
+  - "Not enough evidence in your library" only for what the library lacks (a book or line not in it, a
+    copy not on the phone, or a whole-library search with nothing). A book that is in the library but had
+    no passage found says "I couldn't find a passage in <book> on <subject>." under "What I couldn't find"
+    (a search result, not an absence). The probe ("What does the Bible say about dinosaurs?") shows that line;
+  - High only when every named source and every asked place was quoted, no quote is loose, and there
+    is at least one (rule-backed) analysis line. Anything missing is Moderate or Low.
+- Smaller fixes: "how long ... serves" asks for a term (22nd Amendment found); a silent final e
+  ("love"/"loving") is one word for the stance reader; a part whose passages only a left-out reading used
+  still shows them as plain quotes.
+- Scoring: eval/reasoning/fresh_set4.mjs (34 questions, written before these changes and scored
+  untuned first); fresh_run counts wrong claims (now also: "not enough evidence" for a book that is in
+  the library, High with a named source or place missing) and, apart from them, unsupported lines
+  (labels, "not clear" verdicts, merged lines, definitions, relations).
+
 ## Where it runs
 
 * `routeAsk` (`symbolic/reasoning/ask_route.js`): section -> compare (now carries a reasoning plan) ->

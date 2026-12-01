@@ -98,7 +98,10 @@ function after(text, rx, n = 12) {
 }
 
 function verdictSentence(f, ctx, { n, t, F }) {
-  const side = (x) => `${x.label} ${n(x.id)}${x.voice && !String(x.label).includes(x.voice) ? ` (${x.voice}'s words)` : ""} ${stanceVerb(x.how, ctx.wordIn(x.id, x.term, x.how))} ("${clip(x.phrase, 12)}")`;
+  const voice = (x) => (x.voice && !String(x.label).includes(x.voice) ? ` (${x.voice}'s words)` : "");
+  const side = ctx.conservative
+    ? (x) => `${x.label} ${n(x.id)}${voice(x)} says "${clip(x.phrase, 12)}"`
+    : (x) => `${x.label} ${n(x.id)}${voice(x)} ${stanceVerb(x.how, ctx.wordIn(x.id, x.term, x.how))} ("${clip(x.phrase, 12)}")`;
   switch (f.how || f.verdict) {
     case "reversal": {
       const old = after(ctx.byId(f.oldId)?.text, /\b(?:ye have heard that it hath been said(?: by them of old time)?|it hath been said|it was said(?: by them of old time)?)\b/i);
@@ -115,7 +118,7 @@ function verdictSentence(f, ctx, { n, t, F }) {
       const L = f.lead;
       const word = L.t ? ctx.wordIn(L.a.id, L.t) : null;
       if (f.verdict === "agree") {
-        const extra = (f.extra || []).map((x) => ` ${side(x)} as well.`).join("");
+        const extra = ctx.conservative ? "" : (f.extra || []).map((x) => ` ${side(x)} as well.`).join("");
         return `Verdict: they agree${word ? ` on ${word}` : ""}. ${side(L.a)}, and ${side(L.b)}.${extra}`;
       }
       if (f.verdict === "disagree") return `Verdict: they disagree${word ? ` on ${word}` : ""}. ${side(L.a)}, while ${side(L.b)}.`;
@@ -133,6 +136,47 @@ function verdictSentence(f, ctx, { n, t, F }) {
     default:
       return null;
   }
+}
+
+/**
+ * Conservative mode (the default): the only reading Yehsa adds is a verdict a high-precision rule gives.
+ * - reversal ("Ye have heard ... but I say unto you" against the earlier rule),
+ * - means (one source says by X, the other says not by X),
+ * - an explicit order pair on the same thing: both sides forbid / command / refuse it, in the same word
+ *   family or a curated kin word (not a meaning-only or cross-subject pair), and the verdict is not "partly".
+ * Everything else (stance labels, "not clear", merged "Both ..." lines, definitions, links) is left out.
+ */
+export const REASON_MODES = ["conservative", "full"];
+export const DEFAULT_REASON_MODE = "conservative";
+const HP_HOWS = new Set(["forbid", "command", "refuse"]);
+export function ruleBacked(f) {
+  if (!f || f.type !== "verdict") return false;
+  if (f.how === "reversal" || f.how === "means") return true;
+  if (f.how !== "stance" || !/^(?:agree|disagree)$/.test(f.verdict) || !f.lead) return false;
+  const L = f.lead;
+  if (L.cross) return false;
+  // Both sides overcome the same thing ("overcome evil with good" / "overcome evil by good"): agree only.
+  if (f.verdict === "agree" && L.a?.how === "overcome" && L.b?.how === "overcome") return true;
+  if (!(HP_HOWS.has(L.a?.how) && HP_HOWS.has(L.b?.how) && (f.verdict === "agree" ? L.a.how === L.b.how : L.a.how !== L.b.how))) return false;
+  // The same order given of different things is not agreement ("love thy neighbour" / "love your enemies").
+  if (f.verdict === "agree") {
+    const oa = objectAfter(L.a.phrase, L.a.term || L.t);
+    const ob = objectAfter(L.b.phrase, L.b.term || L.t);
+    if (oa && ob && oa !== ob && !wordIs(oa, contentStems(ob)[0] || ob, { syn: false })) return false;
+  }
+  return true;
+}
+const OBJ_SKIP = /^(?:thy|thine|your|yours|the|a|an|his|her|their|my|our|them|him|me|us|it|this|that|these|those|all|every|unto|to|not|no|more|ye|thou|thee)$/i;
+/** The first content word after the subject word in a phrase ("love thy neighbour" -> "neighbour"). */
+function objectAfter(phrase, term) {
+  const words = String(phrase || "").split(/[^A-Za-z']+/).filter(Boolean);
+  const at = words.findIndex((w) => term && wordIs(w, term, { syn: false }));
+  if (at < 0) return null;
+  for (const w of words.slice(at + 1, at + 4)) {
+    if (OBJ_SKIP.test(w)) continue;
+    return w.length >= 3 ? w.toLowerCase() : null;
+  }
+  return null;
 }
 
 /** One finding -> one sentence (or null when its words cannot be taken from the quotes). */
@@ -265,7 +309,8 @@ function sentenceFor(f, ctx) {
  * The written answer. intents: [{ intent, groups, findings, wordOf }]. missing: requested sources not
  * on the phone or with no such place. Returns { text, display, sections, quotes, analysis, confidence, dropped }.
  */
-export function synthesize(plan, intents, { missing = [] } = {}) {
+export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_MODE } = {}) {
+  const conservative = mode !== "full";
   const all = new Map();
   for (const it of intents) for (const g of it.groups) for (const e of g.items) all.set(e.id, e);
   const numbers = new Map();
@@ -280,7 +325,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   // Which findings to state: the strongest few per intent, never more than LIMITS.findings overall.
   const stated = [];
   for (const [ii, it] of intents.entries()) {
-    const usable = it.findings.filter((f) => f.evidence.length && f.evidence.every((id) => all.has(id)) && f.type !== "gap" && f.type !== "apart");
+    const usable = it.findings.filter((f) => f.evidence.length && f.evidence.every((id) => all.has(id)) && f.type !== "gap" && f.type !== "apart" && (!conservative || ruleBacked(f)));
     const perType = new Map();
     for (const f of usable) {
       const k = f.type;
@@ -297,6 +342,21 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   for (const it of intents) for (const g of it.groups) for (const e of g.items) if (e.exact && !g.bridge && quotes.length < LIMITS.quotes + 2 && !numbers.has(e.id)) number(e.id);
   // Every requested source is shown at least once, even with nothing to compare.
   for (const it of intents) for (const g of it.groups) if (!g.bridge && g.items[0] && quotes.length < LIMITS.quotes && !numbers.has(g.items[0].id)) number(g.items[0].id);
+  // Conservative: with few readings of its own, a second close passage from a source is shown as well,
+  // and a part whose passages only a left-out reading used ("water" [1], "life" [2]) still shows them,
+  // as quotes with no reading added.
+  if (conservative) {
+    for (const it of intents) {
+      const shown = it.groups.some((g) => g.items.some((e) => numbers.has(e.id)));
+      if (shown) continue;
+      const f = it.findings.find((x) => x.evidence.length && x.evidence.every((id) => all.has(id)));
+      if (f) for (const id of f.evidence.slice(0, 2)) if (quotes.length < LIMITS.quotes) number(id);
+    }
+    for (const it of intents) for (const g of it.groups) {
+      const [a, b] = g.items;
+      if (!g.bridge && a && b && !b.loose && quotes.length < LIMITS.quotes - 1 && !numbers.has(b.id) && (b.score ?? 0) >= 0.85 * (a.score ?? 1)) number(b.id);
+    }
+  }
 
   const analysis = [];
   let dropped = 0;
@@ -330,7 +390,8 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
         return null;
       },
       focus: it.intent.focus,
-      focusWord: it.focusWord
+      focusWord: it.focusWord,
+      conservative
     };
     const sentence = sentenceFor(f, ctx);
     if (!sentence) continue;
@@ -356,6 +417,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   }
   // Conflict asked of one source and nothing found pulling apart: say so, with what was read.
   for (const [ii, it] of intents.entries()) {
+    if (conservative) break; // "no two contradict" is a reading no rule backs
     if (it.intent.kind !== "conflict" && it.intent.kind !== "agree") continue;
     if ((it.intent.sources || []).length > 1) continue; // two sources asked: "neither agree nor disagree" covers it
     if (analysis.some((a) => a.intent === ii && /tension|verdict/.test(a.type))) continue;
@@ -386,13 +448,19 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
     else if (m.reason === "no-exact-structure") notes.push(`I can't look up an exact place (${m.ref}) in ${title}, so I did not guess one.`);
   }
   const emptyNamed = [];
+  // Conservative: a book in the library where no passage was found is a search result, not an absence.
+  const cantFind = [];
   for (const [ii, it] of intents.entries()) {
     for (const g of it.groups) {
       if (!g.items.length && !g.bridge && !(it.intent.pair && it.groups.filter((x) => !x.bridge).length === 1)) {
         // A Bible book asked by name is named as asked ("Leviticus"), not as "Bible".
         const book = /^scripture:/.test(g.source.id || "") ? String(g.source.id).slice(10).split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : null;
-        const name = book || shortTitle(g.source.title);
-        if (!foundSources.has(g.source.id)) {
+        const name = book || (g.source.id === "book:kjv" ? "the Bible" : shortTitle(g.source.title));
+        if (conservative) {
+          const line = `I couldn't find a passage in ${name} on ${it.focusWord}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`;
+          if (!foundSources.has(g.source.id) && !emptyNamed.some((x) => x.name === name)) emptyNamed.push({ name, word: it.focusWord });
+          if (!cantFind.includes(line)) cantFind.push(line);
+        } else if (!foundSources.has(g.source.id)) {
           if (!emptyNamed.some((x) => x.name === name)) emptyNamed.push({ name, word: it.focusWord });
         } else if (it.groups.filter((x) => !x.bridge).every((x) => !x.items.length)) {
           // A whole part of the question with nothing found is said plainly, under not enough evidence.
@@ -405,8 +473,11 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
       notes.push(`No passage I read connects ${it.wordOf(A[A.length - 1]) || A[A.length - 1]} and ${it.wordOf(B[B.length - 1]) || B[B.length - 1]}, so I can't say how they relate from these books.`);
     }
   }
-  for (const x of emptyNamed) short.push(`I found nothing on ${x.word} in ${x.name}.`);
-  if (!quotes.length && !short.length) {
+  if (!conservative) for (const x of emptyNamed) short.push(`I found nothing on ${x.word} in ${x.name}.`);
+  if (conservative && !quotes.length && !short.length && plan.scope === "named" && !cantFind.length) {
+    cantFind.push(`I couldn't find a passage on ${subject} in the sources you named.`);
+  }
+  if (!quotes.length && !short.length && !(conservative && plan.scope === "named")) {
     short.push(plan.scope === "named"
       ? `no passage I read in the sources you named is on ${subject}.`
       : `no passage I read in the books on this phone is on ${subject}.`);
@@ -418,19 +489,27 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   const weakQuotes = quotes.filter((q) => q.loose || (q.score ?? 1) < 0.55).length;
   const wantsVerdict = intents.some((it) => /^(?:agree|conflict|compare)$/.test(it.intent.kind) || it.intent.against != null);
   let level = "Moderate";
-  if (!quotes.length) level = "Low";
+  if (conservative) {
+    // High only when every named source and every asked place was quoted, no quote is loose, and the
+    // answer has at least one rule-backed line (every line it has is rule-backed in this mode).
+    const allFound = !short.length && !cantFind.length && !emptyNamed.length && !missing.length && (!requested || foundSources.size >= requested);
+    if (!quotes.length || short.length || cantFind.length) level = "Low";
+    else if (allFound && !weakQuotes && analysis.length) level = "High";
+    else level = "Moderate";
+  } else if (!quotes.length) level = "Low";
   else if (short.length) level = "Low";
   else if (anyMissing && (!strong || foundSources.size < 2 && (requested || 0) >= 2)) level = "Low";
   else if (wantsVerdict && (unclearVerdict || !verdicts.length)) level = strong ? "Moderate" : "Low";
   else if (strong >= 1 && !anyMissing && !weakQuotes && (!wantsVerdict || verdicts.every((v) => v.strength >= 0.8))) level = "High";
   else if (!analysis.length) level = "Low";
-  if (!analysis.length && quotes.length) notes.push("The quotes are on the subject, but I found nothing in them to compare or connect.");
+  if (!analysis.length && quotes.length && !conservative) notes.push("The quotes are on the subject, but I found nothing in them to compare or connect.");
+  if (conservative && wantsVerdict && !verdicts.length && quotes.length) notes.push("I give no verdict: no rule I trust settles it from these quotes, so the quotes are left to speak for themselves.");
   if (weakQuotes) notes.push(`${weakQuotes === 1 ? "One quote is" : `${weakQuotes} quotes are`} only loosely on the topic.`);
   // What was quoted, truthfully: every named source, or which ones had nothing.
   if (requested) {
     const named = [...new Set(intents.flatMap((it) => it.groups.filter((g) => !g.bridge).map((g) => g.source)).filter((x) => foundSources.has(x.id)).map((x) => shortTitle(x.title)))];
     const allQuoted = !emptyNamed.length && foundSources.size >= requested && !missing.some((m) => /^(?:not-in-library|not-on-phone|line-not-found)$/.test(m.reason));
-    if (!short.length && allQuoted) notes.unshift("Every source you named was quoted.");
+    if (!short.length && !cantFind.length && allQuoted) notes.unshift("Every source you named was quoted.");
     // Every source quoted, one part with nothing: say both, plainly.
     else if (allQuoted) notes.unshift(`Every source you named was quoted, but not for every part of the question.`);
     else {
@@ -449,13 +528,14 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
     { title: null, text: opener },
     quotes.length ? { title: "From the sources (quoted as written)", text: quoteLines.join("\n") } : null,
     quotes.length
-      ? { title: "Yehsa's analysis (my reading of the numbered quotes, not a verdict any text states)", text: analysisLines.length ? analysisLines.join("\n") : "I have nothing to add beyond the quotes." }
+      ? (analysisLines.length || !conservative ? { title: "Yehsa's analysis (my reading of the numbered quotes, not a verdict any text states)", text: analysisLines.length ? analysisLines.join("\n") : "I have nothing to add beyond the quotes." } : null)
       : null,
+    cantFind.length ? { title: "What I couldn't find", text: cantFind.join("\n") } : null,
     short.length ? { title: "Not enough evidence in your library", text: short.map((x) => `Not enough evidence in your library: ${x.replace(/^[a-z]/, (c) => c)}`).join("\n") } : null,
     { title: "How sure", text: `${level}. ${notes.join(" ")}`.trim() }
   ].filter(Boolean);
   const text = sections.map((s) => (s.title ? `${s.title}:\n${s.text}` : s.text)).join("\n\n");
   const display = sections.filter((s) => !/^From the sources/.test(s.title || "")).map((s) => (s.title ? `${s.title}:\n${s.text}` : s.text)).join("\n\n");
   for (const a of analysis) delete a.key;
-  return { text, display, sections, quotes, analysis, confidence, dropped, insufficient: short.length > 0 };
+  return { text, display, sections, quotes, analysis, confidence, dropped, insufficient: short.length > 0, nothingFound: !quotes.length, cantFind, mode: conservative ? "conservative" : "full" };
 }
