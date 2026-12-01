@@ -152,8 +152,9 @@ import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answ
 import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relation.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
 import { isExactRef } from "../../symbolic/library/exact_ref.js";
+import { compareAnswer } from "../../symbolic/reasoning/compare_sources.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
-import { allSources, docSource, savedDocs } from "./reasoning_sources.js";
+import { allSources, docSource, loadCompareSources, savedDocs } from "./reasoning_sources.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
 import { MORE_ITEMS, TABS, destinationActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
 import FieldPane from "./FieldPane.js";
@@ -1271,6 +1272,33 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       }).catch(() => patchMessage(msg, { text: relationClarify(route.relation) }));
       return;
     }
+    // Compare two or more named sources: a quotation from each, or a clear "not retrieved" line,
+    // then a labeled interpretation. Exact chapter/verse lookup is left to the quote path.
+    if (route?.kind === "compare") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      priorRef.current = { utterance: typed };
+      const names = route.compare.sources.map((s) => s.title).join(" and ");
+      const msg = pushMessage({ role: "yehsa", text: `Looking in ${names}...` });
+      Promise.all([
+        loadScriptureIndex().catch(() => null),
+        loadCompareSources(route.compare.sources)
+      ]).then(([index, docSources]) => {
+        const got = compareAnswer(effective, {
+          passages: index?.passages || [],
+          docSources: docSources || [],
+          entries: libraryEntriesNow()
+        }, route.compare);
+        patchMessage(msg, got
+          ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
+          : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
+        if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+      }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
+      return;
+    }
     // "Download FM 21-76", "find the Maine hunting regulations PDF": search for documents; nothing downloads until a tap.
     const wantsDoc = documentIntent(effective);
     if (wantsDoc) {
@@ -1285,7 +1313,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
       return;
     }
-    const text = continueUtterance(effective, priorRef.current);
+    const text = continueUtterance(effective, priorRef.current, { entries: libraryEntriesNow() });
     const held = position?.consent === true && position.status === "locked" ? position.fix : null;
     const origin = held || { latitude: 0, longitude: 0 };
     let here = mapTap || null;

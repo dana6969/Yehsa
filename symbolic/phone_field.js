@@ -13,6 +13,7 @@ import { calculate } from "./calculator.js";
 import { premiseFlag } from "./premise.js";
 import { routesToSpiritual } from "./spiritual_route.js";
 import { quoteSpiritual } from "./spiritual_quote.js";
+import { compareAnswer, compareQuestion } from "./reasoning/compare_sources.js";
 import { searchPassages } from "./book_search.js";
 import { safetyAnswer } from "./safety.js";
 import { formatLearned, retrieveLearned } from "./learned_notes.js";
@@ -220,6 +221,29 @@ export function askField(input, passages, options = {}) {
   const question = parseQuestion(expanded);
   const meaning = options.meaning || null;
   const scriptureList = options.spiritualIndex?.passages || options.spiritualIndex;
+  const compare = compareQuestion(raw, { entries: options.entries });
+  if (compare) {
+    const got = compareAnswer(raw, {
+      passages: Array.isArray(scriptureList) ? scriptureList : [],
+      docSources: options.docSources || [],
+      entries: options.entries
+    }, compare);
+    if (got) {
+      return fieldResult({
+        answered: got.answered,
+        text: got.text,
+        cue: null,
+        emotion: { understood: false, emotion: "neutral" },
+        miss: got.answered ? null : got.text,
+        kind: got.kind,
+        symbol: got.symbol || null,
+        title: got.source || null,
+        hits: got.hits || [],
+        citations: got.citations,
+        reader: got.reader || null
+      });
+    }
+  }
   if (routesToSpiritual(raw, question)) {
     const passages = scriptureList;
     let spiritual = Array.isArray(passages) ? quoteSpiritual(raw, passages) : null;

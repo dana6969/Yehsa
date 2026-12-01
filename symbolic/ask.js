@@ -22,6 +22,7 @@ import { fieldGuideAnswer } from "./field_guide.js";
 import { stripFiller } from "./answer_polish.js";
 import { expandKnowledge, namedEntryKnowledge, namedNote } from "./entries.js";
 import { intentAnswer } from "./understanding/pick.js";
+import { compareAnswer, compareQuestion } from "./reasoning/compare_sources.js";
 
 function premiseFromKnowledge(question, knowledge) {
   const texts = [knowledge?.text, ...(knowledge?.hits || []).map((hit) => hit?.text)];
@@ -97,6 +98,11 @@ export function ask(input, options = {}) {
   const calc = calculate(original);
   if (calc) {
     return finish(question, emotion, null, { text: calc.text, kind: "calculator", symbol: "calculate", hits: [] }, options);
+  }
+  const compare = compareQuestion(original);
+  if (compare) {
+    const got = compareAnswer(original, { passages: scripturePassages() }, compare);
+    if (got) return finish(question, emotion, null, got, options);
   }
   if (routesToSpiritual(original, question)) {
     let spiritual = spiritualAnswer(original);
