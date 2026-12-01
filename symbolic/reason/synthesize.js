@@ -22,7 +22,7 @@ const TEMPLATE_VOCAB = new Set(("you asked from the sources quoted as written ye
   + "lists synonyms place has an for intent part parts question questions also does do say words word use uses using whose where second first third fourth "
   + "and/or or but at most two three four five six seven fewer those that's it's isn't don't can't did didn't loosely topic their own all requested sources"
   + " library whole across domains domain field manual notes philosophy scripture history law reference document"
-  + " clearly neither nor emphasise be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
+  + " clearly agree disagree neither nor emphasise be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
 
 function words(text) {
   return String(text || "").toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9'/]+/).filter(Boolean).map((w) => w.replace(/^'+|'+$/g, ""));
@@ -263,7 +263,10 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
     ids.forEach(number);
     const [a, b] = ids;
     const sentence = `In what I read, ${shortTitle(all.get(a).citeTitle || all.get(a).title)} [${numbers.get(a)}] and ${shortTitle(all.get(b).citeTitle || all.get(b).title)} [${numbers.get(b)}] neither clearly agree nor clearly disagree on ${it.focusWord}.`;
-    if (!ungrounded(sentence, [plan.question, ...ids.map((id) => `${all.get(id).text} ${all.get(id).title} ${all.get(id).citeTitle}`)].join(" ")).length) {
+    const bad = ungrounded(sentence, [plan.question, ...ids.map((id) => `${all.get(id).text} ${all.get(id).title} ${all.get(id).citeTitle}`)].join(" "));
+    if (bad.length) dropped += 1;
+    if (bad.length && typeof process !== "undefined" && process.env?.REASON_DEBUG) console.error("dropped:", sentence, bad);
+    if (!bad.length) {
       analysis.push({ intent: ii, type: "no-verdict", text: sentence, evidence: ids.map((id) => numbers.get(id)), strength: 0.3 });
     }
   }
