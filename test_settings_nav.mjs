@@ -100,7 +100,13 @@ test("search works across all categories and individual settings", () => {
   assert.ok(first("version").includes("build"));
   assert.ok(first("backup").includes("backup"));
   assert.ok(first("undownload").includes("downloads"));
-  assert.deepEqual(first("connectivity"), ["hotspot", "radio", "trusted"], "a category name lists its settings");
+  assert.deepEqual(first("connectivity"), ["hotspot", "radio", "trusted", "messages", "disappearing"], "a category name lists its settings");
+  // R16 integration: Settings reach Online/Nearby, Disappearing, the library-passages switch and the AI speed test.
+  assert.ok(first("nearby").includes("messages"));
+  assert.ok(first("disappearing").includes("disappearing"));
+  assert.ok(first("chat keys").includes("keys"));
+  assert.ok(first("also in your library").includes("passages"));
+  assert.ok(first("speed test").includes("bench"));
   assert.equal(first("privacy & security").length, 5);
   assert.deepEqual(first("zzzz"), []);
   assert.equal(nav.searchSettings("").length, 7);

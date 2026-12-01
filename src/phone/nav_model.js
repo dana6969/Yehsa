@@ -48,10 +48,10 @@ export const SETTINGS_CATEGORIES = [
     hint: "Helpers, optional models, learned notes, indexing",
     items: [
       { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
-      { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
       { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
       { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
-      { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · in Field", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "field", tile: "library" } }
+      { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · in Field", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "field", tile: "library" } },
+      { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } }
     ]
   },
   {
