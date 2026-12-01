@@ -6,6 +6,7 @@
 
 import { guardedFetch, checkUrl } from "./fetch_guard.js";
 import { cleanFetched, sensitiveKind } from "./sanitize.js";
+import { capQuery, hasFilingIdentifier, holdFilingSpans, restoreHeld } from "../docs/filing_query.js";
 
 export const WIKI_LICENSE = { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" };
 export const GOV_LICENSE = { name: "US Government work (public domain unless the page says otherwise)", url: "https://www.usa.gov/government-works" };
@@ -23,24 +24,34 @@ const LEAD = /^(?:please |hey |yehsa,? )?(?:can you |could you |would you )?(?:l
 
 /**
  * The words that would leave the phone. Personal-looking pieces (emails, phone numbers, coordinates,
- * zip codes, street addresses, long numbers) are removed. Only this text is sent, and the card shows it.
+ * zip codes, street addresses, long numbers) are removed. Case numbers, docket numbers, court
+ * abbreviations (U.S., S.D.N.Y., v., No.) and filing dates are kept whole — they are not zip codes
+ * or sentence endings. Only this text is sent, and the card shows it.
  */
 export function outboundQuery(question) {
   let text = String(question || "").replace(/[\r\n\t]+/g, " ");
+  const held = holdFilingSpans(text);
+  text = held.text;
   for (const [pattern, replacement] of PII) text = text.replace(pattern, replacement);
   // Keep the first sentence, and drop clauses that talk about the person ("my number is...", "I am at...").
-  const sentence = text.split(/(?<=[?!.])\s+/).map((part) => part.trim()).find((part) => part.length > 0) || "";
+  const pieces = text.split(/(?<=[?!.])\s+/).map((part) => part.trim()).filter((part) => part.length > 0);
+  const hasHeld = (part) => /\uF8FF\d+\uF8FF/.test(part);
+  const sentence = (pieces.filter((part, i) => i === 0 || hasHeld(part)).join(" ") || pieces[0] || "");
   const clauses = sentence.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
   const personal = /\b(?:i|i'm|im|i've|me|my|mine|we|our|ours|us)\b/i;
-  const impersonal = clauses.filter((clause) => !personal.test(clause));
+  // "I need 2:23-cv-01234" is a request, not a personal fact. "I am at 12 Main Street" still is.
+  const request = /^(?:(?:i|we)\s+(?:need|want|would like|'d like|am looking for|are looking for)\b)/i;
+  const impersonal = clauses.filter((clause) => request.test(clause) || !personal.test(clause));
   text = (impersonal.length ? impersonal : clauses.slice(0, 1)).join(" ");
   text = text.replace(LEAD, "").replace(/[?!.]+$/g, "").replace(/\s+/g, " ").trim();
-  if (text.length > 100) text = text.slice(0, 100).replace(/\s+\S*$/, "");
-  return text;
+  text = restoreHeld(text, held.held).replace(/\s+/g, " ").trim();
+  return capQuery(text, { base: 100, filing: 180 });
 }
 
 export function queryAllowed(query) {
-  if (!query || query.split(/\s+/).filter((w) => w.length > 2).length === 0) {
+  const q = String(query || "").trim();
+  if (hasFilingIdentifier(q)) return { ok: true };
+  if (!q || q.split(/\s+/).filter((w) => w.length > 2).length === 0) {
     return { ok: false, reason: "I need a few plain words to look up. Nothing was sent." };
   }
   return { ok: true };

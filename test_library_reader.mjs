@@ -152,6 +152,10 @@ test("the reader keeps your place and text size, and finds words across pages", 
   const pages = ["alpha", "beta Gamma", "gamma ray", "delta"];
   assert.deepEqual(findPages(pages, "gamma", 3), [3, 2]);
   assert.deepEqual(findPages(pages, "g"), []);
+  const filingPages = ["Intro.", "Docket: Smith v. Jones, No. 2:23-cv-01234, ECF No. 45.", "End."];
+  assert.deepEqual(findPages(filingPages, "2:23-cv-01234"), [2]);
+  assert.deepEqual(findPages(filingPages, "ECF No. 45"), [2]);
+  assert.deepEqual(findPages(filingPages, "1:20-cv-03037/DE"), []);
   assert.equal(chapterAt([{ page: 1 }, { page: 5 }], 4), 0);
   assert.equal(chapterAt([{ page: 1 }, { page: 5 }], 5), 1);
 });

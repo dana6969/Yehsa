@@ -47,14 +47,19 @@ export function withSize(prefs, step) {
   return { ...prefs, size: next };
 }
 
-/** Pages containing the words, in order from `from` (1-based), wrapping. Case-insensitive. */
+function foldFind(text) {
+  return String(text || "").toLowerCase().replace(/[\u2010-\u2015\u2212]/g, "-");
+}
+
+/** Pages containing the words, in order from `from` (1-based), wrapping. Case-insensitive.
+ *  The query is kept whole (hyphens, colons, slashes in a case number stay put). */
 export function findPages(pages, query, from = 1) {
-  const q = String(query || "").trim().toLowerCase();
+  const q = foldFind(query).trim();
   if (q.length < 2) return [];
   const hits = [];
   for (let k = 0; k < pages.length; k += 1) {
     const i = (from - 1 + k) % pages.length;
-    if (String(pages[i] || "").toLowerCase().includes(q)) hits.push(i + 1);
+    if (foldFind(pages[i]).includes(q)) hits.push(i + 1);
   }
   return hits;
 }

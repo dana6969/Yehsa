@@ -6,6 +6,7 @@ import { queryTokens, textHasToken } from "../book_search.js";
 import { looksLikeInstruction, sensitiveKind } from "./sanitize.js";
 import { expandTokens } from "./synonyms.js";
 import { outboundQuery } from "./sources.js";
+import { holdFilingSpans, restoreHeld } from "../docs/filing_query.js";
 
 export const MAX_SENTENCES = 3;
 export const MAX_PER_SOURCE = 2;
@@ -26,7 +27,10 @@ const BOILERPLATE = /\b(?:click|tap here|visit (?:our|the|www|https?)|please vis
 export function splitSentences(text) {
   return String(text || "")
     .split(/\n+/)
-    .flatMap((block) => block.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z0-9"(])|\s*•\s*/))
+    .flatMap((block) => {
+      const held = holdFilingSpans(block.replace(/\s+/g, " "));
+      return held.text.split(/(?<=[.!?])\s+(?=[A-Z0-9"(])|\s*•\s*/).map((part) => restoreHeld(part, held.held));
+    })
     .map((part) => cleanQuote(part.trim()))
     .filter((part) => part.length >= 30 && part.length <= 420 && proseLike(part));
 }

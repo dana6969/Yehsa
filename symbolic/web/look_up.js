@@ -12,6 +12,7 @@ import { guardedFetch } from "./fetch_guard.js";
 import { pagesFor } from "./gov_directory.js";
 import { cleanFetched } from "./sanitize.js";
 import { GOV_LICENSE, WIKI_LICENSE, outboundQuery, parseSearch, queryAllowed, wikipediaPageUrl, wikipediaSearchUrl } from "./sources.js";
+import { describeFilingMatch, filingNotFoundMessage, matchFiling, parseFilingQuery } from "../docs/filing_query.js";
 import { stateWildlifeLink } from "./state_wildlife.js";
 import { ADVICE_LINE, adviceKind, webCandidates, webFirst, webQuery } from "./web_search.js";
 
@@ -224,6 +225,32 @@ export async function lookUp({ question, fetchImpl = null, atpPack = null, homeS
   // Only the search pages get words. Government pages and result pages are fetched by their address.
   const sent = online ? sendQuery : "";
   const disclosure = online ? disclosureLine({ sent, sentTo, area: web?.area || null, nearMe: web?.nearMe === true }) : "";
+  const filing = parseFilingQuery(question);
+  const filingKeys = filing.caseNumber || filing.docket || filing.parties || filing.court || filing.filed;
+  if (filingKeys) {
+    const hay = candidates.map((c) => `${c.title || ""} ${c.section || ""} ${c.text || ""} ${c.url || ""}`).join("\n");
+    const filingMatch = matchFiling(filing, hay);
+    if (filingMatch.none) {
+      return {
+        ok: false,
+        offline,
+        sent,
+        sentTo,
+        disclosure,
+        tried,
+        filing,
+        filingMatch,
+        reason: offline
+          ? `${filingNotFoundMessage(filing, { where: "library" })} I couldn't reach the internet to look further.`
+          : filingNotFoundMessage(filing, { where: "search" })
+      };
+    }
+    if (answer && !filingMatch.exact) {
+      answer = { ...answer, filingMatch, matchLabel: describeFilingMatch(filingMatch, filing) };
+    } else if (answer) {
+      answer = { ...answer, filingMatch, matchLabel: describeFilingMatch(filingMatch, filing) };
+    }
+  }
   if (!answer) {
     return {
       ok: false,
