@@ -1,3 +1,5 @@
+import { continueForSources } from "./reasoning/compare_sources.js";
+
 // Session wording for the phone chat. This does not store a profile and does not claim new powers.
 
 const CAPABILITY = /\b(what can you do|what are your capabilities|your capabilities|what do you do|who are you|what are you)\b/i;
@@ -6,7 +8,7 @@ export function isCapabilityQuestion(text) {
   return CAPABILITY.test(String(text || ""));
 }
 
-export function continueUtterance(text, prior) {
+export function continueUtterance(text, prior, opts = {}) {
   const raw = String(text || "").trim();
   const base = String(prior?.utterance || "").replace(/[?!.]+$/g, "").trim();
   if (!raw || !base) return raw;
@@ -14,8 +16,10 @@ export function continueUtterance(text, prior) {
   const follow = /^(and|also|what about|how about)\b/i.test(short)
     || /^(for|about)\s+\w+$/i.test(short);
   if (!follow) return raw;
-  const extra = short.replace(/^(and|also)\s+/i, "");
-  return `${base} ${extra}?`;
+  // A new book or subject in the new question wins; the previous question is not prepended
+  // in a way that would keep the old book in the query. Short qualifiers ("and for kids?")
+  // still attach to the prior question.
+  return continueForSources(raw, prior, opts).text;
 }
 
 export function capabilitySummary(meta = {}) {
