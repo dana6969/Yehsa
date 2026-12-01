@@ -307,7 +307,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   }
   for (const [ii, it] of intents.entries()) {
     for (const g of it.groups) {
-      if (!g.items.length && !g.bridge && !(it.intent.pair && it.groups.filter((x) => !x.bridge).length === 1)) notes.push(`I found nothing on ${it.focusWord} in ${shortTitle(g.source.title)}${intents.length > 1 ? ` for part ${ii + 1}` : ""}, so I don't compare it there.`);
+      if (!g.items.length && !g.bridge && !(it.intent.pair && it.groups.filter((x) => !x.bridge).length === 1)) notes.push(`I found nothing on ${it.focusWord} in ${shortTitle(g.source.title)}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`);
     }
     if (it.intent.pair && !it.findings.some((f) => f.type === "together" || f.type === "bridge" || f.type === "link")) {
       const [A, B] = it.intent.pair;
@@ -336,7 +336,9 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   const sections = [
     { title: null, text: opener },
     quotes.length ? { title: "From the sources (quoted as written)", text: quoteLines.join("\n") } : null,
-    { title: "Yehsa's analysis (my reading of the numbered quotes, not a verdict any text states)", text: analysisLines.length ? analysisLines.join("\n") : "I have nothing to add beyond the quotes." },
+    quotes.length
+      ? { title: "Yehsa's analysis (my reading of the numbered quotes, not a verdict any text states)", text: analysisLines.length ? analysisLines.join("\n") : "I have nothing to add beyond the quotes." }
+      : { title: "Yehsa's analysis", text: "Not enough evidence: no passage I read in the sources you named is on this, so I have nothing to compare or connect." },
     { title: "How sure", text: `${level}. ${notes.join(" ")}`.trim() }
   ].filter(Boolean);
   const text = sections.map((s) => (s.title ? `${s.title}:\n${s.text}` : s.text)).join("\n\n");
