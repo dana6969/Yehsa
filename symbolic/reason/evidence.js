@@ -17,6 +17,7 @@ import { display, norm, unitSpans, verifySpan } from "./sentences.js";
 
 export const EVIDENCE = Object.freeze({
   perSource: 3,      // evidence sentences kept per (intent, source)
+  synonymCos: 0.5,   // meaning floor when the sentence names the idea only by a dictionary synonym
   perSourceConflict: 5, // more when one source is asked whether it contradicts itself
   candidates: 8,     // candidates per (intent, source) passed on for meaning scores
   libraryBest: 5,    // sources kept for a whole-library question
@@ -52,13 +53,20 @@ export function baseOf(w) {
   return m ? m[1] : x;
 }
 
-export function hasStem(stems, t) {
+/** One word family: "kill"/"killing", "suffer"/"suffering", "arrogance"/"arrogancy". */
+export function sameFamily(w, t) {
+  if (w === t) return true;
   const b = baseOf(t);
-  return stems.some((w) => {
-    if (w === t) return true;
-    const c = baseOf(w);
-    return c === b || (b.length >= 5 && c.length >= 5 && (c.startsWith(b) || b.startsWith(c)) && Math.abs(c.length - b.length) <= 3);
-  });
+  const c = baseOf(w);
+  if (c === b) return true;
+  if (b.length >= 5 && c.length >= 5 && (c.startsWith(b) || b.startsWith(c)) && Math.abs(c.length - b.length) <= 3) return true;
+  let k = 0;
+  while (k < w.length && k < t.length && w[k] === t[k]) k += 1;
+  return k >= 7 && Math.abs(w.length - t.length) <= 2;
+}
+
+export function hasStem(stems, t) {
+  return stems.some((w) => sameFamily(w, t));
 }
 
 /** Focus words as groups (a word with its dictionary synonyms) plus weighted related words from the graph. */
@@ -68,7 +76,7 @@ export function expandFocus(focus) {
   const related = new Set();
   for (const t of focus) {
     // The dictionary's synonyms that this library actually uses most, a few only.
-    const syn = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 4);
+    const syn = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 6);
     groups.push([t, ...syn]);
     weights.set(t, 1);
     for (const s of syn) if (!weights.has(s)) weights.set(s, 0.7);
@@ -144,11 +152,27 @@ function exactEvidence(target) {
   return { evidence: [item(source, chunk, span, { exact: true, cov: 1, cos: null, score: 2, claim: readClaim(chunk.text) })] };
 }
 
+const familyMemo = new Map();
+function familyIn(index, key, w) {
+  const k = `${key}|${w}`;
+  if (familyMemo.has(k)) return familyMemo.get(k);
+  const out = [];
+  for (const term of index.df.keys()) if (term !== w && term[0] === w[0] && sameFamily(term, w)) out.push(term);
+  if (familyMemo.size > 5000) familyMemo.clear();
+  familyMemo.set(k, out);
+  return out;
+}
+
 /** Candidates for one (intent, source): word index plus, for scripture rows, the meaning index. */
 export function candidatesFor(source, focus, { queryVector = null, scripture = null, k = EVIDENCE.candidates } = {}) {
   if (!focus.length || !source?.chunks?.length) return [];
   const { groups, weights, related } = expandFocus(focus);
   const index = cachedIndex(`reason:${source.id}`, source.version || String(source.chunks.length), () => source.chunks);
+  // The index's own spellings of each word family ("arrogancy" for "arrogance", "killing" for "kill").
+  for (const [w, wt] of [...weights.entries()]) {
+    if (w.length < 4) continue;
+    for (const term of familyIn(index, `${source.id}|${source.version || source.chunks.length}`, w)) if (!weights.has(term)) weights.set(term, wt * 0.9);
+  }
   const found = new Map();
   const verse = source.kind === "verses";
   for (const hit of search(index, [...weights.keys()], { k: 24, weights })) {
@@ -195,7 +219,8 @@ export function scoreCandidate(c, passageVector, queryVector) {
   }
   const lex = c.cov;
   if (cos != null) {
-    if (cos < EVIDENCE.minCos && lex < 1) return null;
+    // Every asked idea named (a dictionary synonym at least): a lower meaning floor; otherwise minCos.
+    if (cos < (lex >= 0.6 ? EVIDENCE.synonymCos : EVIDENCE.minCos) && lex < 1) return null;
     if (!lex && !(c.rel && cos >= EVIDENCE.strongCos)) return null;
     return { cos, score: 0.5 * lex + 0.15 * Math.min(1, (c.bm25 || 0) / 15) + 0.35 * Math.max(0, Math.min(1, (cos - 0.5) / 0.3)) };
   }
