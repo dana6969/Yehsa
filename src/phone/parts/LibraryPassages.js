@@ -1,18 +1,19 @@
 // Yehsa's integrated answer, shown inside the same answer bubble: the passages from other books on
 // this phone that speak to the question, each quoted as written with its book and page, and an
-// Open button when the reader has that book. Yehsa adds no words of its own here.
+// Open button when the reader has that book. Yehsa adds no words of its own here. R17: a reasoned
+// answer shows its numbered quotes here too (kicker "From the sources, quoted as written").
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { themedStyles } from "../ui.js";
 
-export default function LibraryPassages({ passages, lead = true, onOpen }) {
+export default function LibraryPassages({ passages, lead = true, onOpen, kicker = null, numbered = false }) {
   if (!passages?.length) return null;
   return (
     <View style={styles.wrap} accessibilityLabel="Also in your library">
-      <Text style={styles.kicker}>{lead ? "Also in your library" : "Not in my field notes. Your library has this, quoted as written"}</Text>
+      <Text style={styles.kicker}>{kicker || (lead ? "Also in your library" : "Not in my field notes. Your library has this, quoted as written")}</Text>
       {passages.map((p, i) => (
         <View key={`${p.title}-${p.where}-${i}`} style={styles.item}>
-          <Text style={styles.quote}>{`"${p.text}"`}</Text>
+          <Text style={styles.quote}>{numbered ? `[${p.n || i + 1}] "${p.text}"` : `"${p.text}"`}</Text>
           <View style={styles.row}>
             <Text style={styles.cite}>{`${p.title}, ${p.where}`}</Text>
             {p.readerId && p.page && onOpen ? (

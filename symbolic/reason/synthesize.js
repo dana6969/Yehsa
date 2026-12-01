@@ -314,7 +314,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   const sections = [
     { title: null, text: opener },
     quotes.length ? { title: "From the sources (quoted as written)", text: quoteLines.join("\n") } : null,
-    { title: "Yehsa's analysis (my reading of the quotes above, not a verdict any text states)", text: analysisLines.length ? analysisLines.join("\n") : "I have nothing to add beyond the quotes." },
+    { title: "Yehsa's analysis (my reading of the numbered quotes, not a verdict any text states)", text: analysisLines.length ? analysisLines.join("\n") : "I have nothing to add beyond the quotes." },
     { title: "How sure", text: `${level}. ${notes.join(" ")}`.trim() }
   ].filter(Boolean);
   const text = sections.map((s) => (s.title ? `${s.title}:\n${s.text}` : s.text)).join("\n\n");

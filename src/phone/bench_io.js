@@ -16,6 +16,10 @@ import { documents, questionVector } from "./documents.js";
 import { libraryPassages } from "./grounded_provider.js";
 import { loadBook } from "./library_source.js";
 import { plainBookAnswer, plainBookRoute } from "../../symbolic/library/plain_book.js";
+import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
+import { libraryEntriesNow } from "./library_source.js";
+import { savedDocs } from "./reasoning_sources.js";
+import { reasonOnPhone } from "./reason_provider.js";
 
 function kb(text, key) {
   const m = String(text || "").match(new RegExp(`${key}:\\s+(\\d+)\\s*kB`));
@@ -94,6 +98,25 @@ export function blockNetwork() {
     throw new Error(`Blocked during the speed test: ${String(url).slice(0, 60)}`);
   };
   return { count: () => n, restore: () => { globalThis.fetch = real; } };
+}
+
+/** The reasoning cases (symbolic/reason/bench_reason.js): the Ask tab's route, then the reasoner. */
+export function reasonBenchIo() {
+  const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
+  const route = (q) => routeAsk(q, { entries: libraryEntriesNow(), docs: savedDocs() });
+  return {
+    now,
+    routeKind: (q) => route(q)?.kind || null,
+    core: (q) => coreAnswer(q),
+    async reason(q) {
+      const r = route(q);
+      if (!r?.plan) return { route: r?.kind || null, result: null, meaning: false };
+      // No budget here: the bench measures the full time; Ask itself stops at 2.5 s.
+      const got = await reasonOnPhone(q, r.plan, { budgetMs: 60000, now });
+      await readMemory();
+      return { route: r.kind, result: got?.result || null, meaning: Boolean(got?.meaning) };
+    }
+  };
 }
 
 export function benchIo({ fuse = null } = {}) {

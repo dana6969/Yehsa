@@ -159,6 +159,7 @@ import { allSources, docSource, loadCompareSources, savedDocs } from "./reasonin
 import { libraryPassages } from "./grounded_provider.js";
 import { useLibraryPassagesSetting } from "./library_passages_setting.js";
 import LibraryPassages from "./parts/LibraryPassages.js";
+import { reasonMessage, reasonOnPhone } from "./reason_provider.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
 import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
 import FieldPane from "./FieldPane.js";
@@ -1121,7 +1122,26 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     pushMessage({ role: "yehsa", text: decision.undo ? "Undone on this phone." : "That one cannot be undone." });
   }
 
-  function runAsk(raw, { speak } = {}) {
+  // Compare two or more named sources (R8): a quotation from each, or a clear "not retrieved" line.
+  function compareInto(msg, compare, effective, speak) {
+    const names = compare.sources.map((s) => s.title).join(" and ");
+    Promise.all([
+      loadScriptureIndex().catch(() => null),
+      loadCompareSources(compare.sources)
+    ]).then(([index, docSources]) => {
+      const got = compareAnswer(effective, {
+        passages: index?.passages || [],
+        docSources: docSources || [],
+        entries: libraryEntriesNow()
+      }, compare);
+      patchMessage(msg, got
+        ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
+        : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
+      if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+    }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
+  }
+
+  function runAsk(raw, { speak, skipReason = false } = {}) {
     const typed = String(raw ?? "").trim();
     if (!typed) {
       setPhase("empty");
@@ -1204,7 +1224,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     // "Summary of kubark", "chapters of ATP 3-50.21", "chapter 2 of the Kybalion", "open the Bible":
     // answered from the book or document itself, never from a web search.
-    const route = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
+    const routed = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
+    const route = skipReason && routed?.kind === "reason" ? null : routed;
     const wantsBook = route?.kind === "book" ? route.book : null;
     if (wantsBook) {
       stopProse();
@@ -1323,6 +1344,34 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       }).catch(() => patchMessage(msg, { text: relationClarify(route.relation) }));
       return;
     }
+    // R17: reasoning across named sources or the library (symbolic/reason): numbered quotes as written,
+    // Yehsa's labeled analysis that cites them, and how sure. A comparison it can't ground falls back to
+    // the side-by-side quotes below; any other reasoning question falls back to the ordinary answer.
+    if (!skipReason && (route?.kind === "reason" || (route?.kind === "compare" && route.plan))) {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      const youId = pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      priorRef.current = { utterance: typed };
+      const names = route.plan.sources.map((s) => s.title).join(" and ");
+      const msg = pushMessage({ role: "yehsa", text: names ? `Reading ${names} and weighing what they say...` : "Reading across the books on this phone and weighing what they say..." });
+      reasonOnPhone(effective, route.plan).then((got) => {
+        if (got?.result?.answered) {
+          patchMessage(msg, reasonMessage(got.result));
+          if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+          return;
+        }
+        if (route.kind === "compare") {
+          compareInto(msg, route.compare, effective, speak);
+          return;
+        }
+        // Nothing grounded to reason over: the ordinary answer instead, as if reasoning was never tried.
+        setMessages((current) => current.filter((item) => item.id !== msg && item.id !== youId));
+        runAsk(typed, { speak, skipReason: true });
+      }).catch(() => (route.kind === "compare" ? compareInto(msg, route.compare, effective, speak) : patchMessage(msg, { text: `I couldn't read ${names || "the library"} on this phone just now.` })));
+      return;
+    }
     // Compare two or more named sources: a quotation from each, or a clear "not retrieved" line,
     // then a labeled interpretation. Exact chapter/verse lookup is left to the quote path.
     if (route?.kind === "compare") {
@@ -1334,20 +1383,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       priorRef.current = { utterance: typed };
       const names = route.compare.sources.map((s) => s.title).join(" and ");
       const msg = pushMessage({ role: "yehsa", text: `Looking in ${names}...` });
-      Promise.all([
-        loadScriptureIndex().catch(() => null),
-        loadCompareSources(route.compare.sources)
-      ]).then(([index, docSources]) => {
-        const got = compareAnswer(effective, {
-          passages: index?.passages || [],
-          docSources: docSources || [],
-          entries: libraryEntriesNow()
-        }, route.compare);
-        patchMessage(msg, got
-          ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
-          : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
-        if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
-      }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
+      compareInto(msg, route.compare, effective, speak);
       return;
     }
     // "Download FM 21-76", "find the Maine hunting regulations PDF": search for documents; nothing downloads until a tap.
@@ -1876,7 +1912,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
                 ))}
               </View>
             ) : null}
-            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} onOpen={openReader} /> : null}
+            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} kicker={item.libraryKicker || null} numbered={Boolean(item.libraryNumbered)} onOpen={openReader} /> : null}
             {item.role === "yehsa" ? <SourcesFold source={item.source ? `Source: ${item.source}` : ""} chips={item.chips} label={friendlySource} /> : (item.chips?.length ? <SourcesFold chips={item.chips} label={friendlySource} /> : null)}
             {item.role === "yehsa" && item.feedbackEligible === true ? (
               <FeedbackNote
