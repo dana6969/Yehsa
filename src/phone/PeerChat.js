@@ -11,24 +11,49 @@
 // the sealed Online store and survive restarts; (4) messages go end to end over the Online relays
 // (double ratchet, symbolic/online/channel.js) only after the person turns Online on, and every
 // message shows Held, Sent or Delivered from what really happened.
+//
+// R15b: Nearby (Bluetooth phone to phone, off until turned on) carries the same sealed messages to
+// verified contacts with no internet. Disappearing sets a timer inside the sealed message and both
+// phones delete their copy. The Practice contact is back, clearly local: it never leaves the phone
+// and is never shown as delivered.
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "qrcode";
 import * as Clipboard from "expo-clipboard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { PEER_CHAT_PLAIN, publicCard } from "../../symbolic/peer_chat.js";
+import { PEER_CHAT_PLAIN, generateIdentity, openDirect, publicCard, sealDirect, sweepExpired } from "../../symbolic/peer_chat.js";
 import { safetyNumber as sharedSafetyNumber } from "../../symbolic/online/safety.js";
-import { TEXT as ONLINE_TEXT } from "../../symbolic/online/channel.js";
+import { DISAPPEAR_OPTIONS_MS, TEXT as ONLINE_TEXT } from "../../symbolic/online/channel.js";
+import { nearbyState } from "../../symbolic/online/nearby.js";
 import { codeLines, deliveryState, explainMismatch, linkState, pairingCode, parsePairingCode, reachState, trustState } from "../../symbolic/online/pairing.js";
 import { CLONE_MESSAGE, KEY_CHANGE_WARNING } from "../../symbolic/peer_vault.js";
-import { approveFreshIdentity, loadOrCreateIdentity } from "./mesh_keys.js";
-import { restartOnline, setOnlineEnabled, useOnline } from "./online_link.js";
+import { approveFreshIdentity, loadOrCreateIdentity, loadPeerHistory, savePeerHistory } from "./mesh_keys.js";
+import { restartOnline, setNearbyEnabled, setOnlineEnabled, useOnline } from "./online_link.js";
 import { getHunt } from "./hunt_state.js";
 import QrScan from "./QrScan.js";
 import { Action, Quiet, StatusPill, colors, themedStyles } from "./ui.js";
 
 const PARTY_IMPORTED = "yehsa.people.partyImported.v1";
+const DISAPPEAR_KEY = "yehsa.people.disappear.v1";
+const PRACTICE_ID = "practice";
+
+function timerLabel(ms) {
+  if (!ms) return "Off";
+  if (ms < 60 * 60 * 1000) return `${Math.round(ms / 60000)} min`;
+  if (ms < 24 * 60 * 60 * 1000) return `${Math.round(ms / 3600000)} h`;
+  if (ms < 7 * 24 * 60 * 60 * 1000) return "1 day";
+  return "1 week";
+}
+
+function leftLabel(expireAt) {
+  const left = expireAt - Date.now();
+  if (left <= 0) return "disappearing now";
+  const minutes = Math.ceil(left / 60000);
+  if (minutes < 60) return `disappears in ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `disappears in ${hours} h` : `disappears in ${Math.round(hours / 24)} days`;
+}
 
 function qrCells(text) {
   const code = QRCode.create(text, { errorCorrectionLevel: "M" });
@@ -96,6 +121,12 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
   const [draft, setDraft] = useState("");
   const [sosPlace, setSosPlace] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [practice, setPractice] = useState(null);
+  const [practiceMessages, setPracticeMessages] = useState([]);
+  const [practicePeers, setPracticePeers] = useState({});
+  const [practiceReady, setPracticeReady] = useState(false);
+  const [timers, setTimers] = useState({});
+  const [, setClock] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -115,8 +146,35 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
     };
   }, []);
 
+  // Practice contact: the stored practice key and thread come back as they were (nothing reset).
+  useEffect(() => {
+    let live = true;
+    loadPeerHistory().then((history) => {
+      if (!live) return;
+      setPractice(history?.practice?.boxSecret ? history.practice : generateIdentity());
+      setPracticeMessages(history?.messages || []);
+      setPracticePeers(history?.peers || {});
+      setPracticeReady(true);
+    }).catch(() => {
+      if (live) setPracticeReady(false);
+    });
+    AsyncStorage.getItem(DISAPPEAR_KEY).then((raw) => {
+      if (live && raw) setTimers(JSON.parse(raw) || {});
+    }).catch(() => {});
+    const tick = setInterval(() => setClock((n) => n + 1), 30 * 1000);
+    return () => {
+      live = false;
+      clearInterval(tick);
+    };
+  }, []);
+  useEffect(() => {
+    if (!practiceReady || !practice) return;
+    savePeerHistory({ messages: sweepExpired(practiceMessages, Date.now()), peers: practicePeers, practice }).catch(() => {});
+  }, [practiceReady, practiceMessages, practice]);
+
   useEffect(() => {
     if (!channel) return;
+    channel.sweepExpired().catch(() => {});
     importPartyOnce(channel).then((added) => {
       if (added) setNote(`${added} Hunt party contact${added === 1 ? "" : "s"} now also show here.`);
     });
@@ -128,8 +186,15 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
 
   const myCode = useMemo(() => (me ? pairingCode(me) : ""), [me]);
   const cells = useMemo(() => (myCode ? qrCells(myCode) : []), [myCode]);
-  const contact = openId ? online.state?.contacts?.[openId] : null;
+  const isPractice = openId === PRACTICE_ID;
+  const contact = openId && !isPractice ? online.state?.contacts?.[openId] : null;
   const enabled = online.state?.enabled === true;
+  const near = online.nearby || {};
+  const nearOn = near.on === true;
+  const nearRunning = nearOn && near.running === true;
+  const canSend = enabled || nearRunning;
+  const nearInfo = nearbyState({ supported: near.supported !== false, on: nearOn, running: near.running === true, reason: near.reason, last: near.last });
+  const timer = openId ? timers[openId] || 0 : 0;
   const link = linkState({ enabled, connected: online.link?.connected, open: online.link?.open, total: online.link?.total, held: online.state?.outbox?.length || 0, everConnected: online.everConnected });
 
   function go(next, id = null) {
@@ -139,6 +204,40 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
     setScanFor(null);
     if (id !== null) setOpenId(id);
     setView(next);
+  }
+
+  async function toggleNearby(value) {
+    const done = await setNearbyEnabled(value);
+    if (value && !done.ok) setNote(done.reason || "Nearby did not start.");
+    else if (value) setNote("Nearby is on. This phone can now be found by other Yehsa phones with Nearby on, and it carries messages to verified contacts in Bluetooth range.");
+  }
+
+  function cycleTimer() {
+    const options = [0, ...DISAPPEAR_OPTIONS_MS];
+    const next = options[(options.indexOf(timer) + 1) % options.length];
+    const all = { ...timers, [openId]: next };
+    if (!next) delete all[openId];
+    setTimers(all);
+    AsyncStorage.setItem(DISAPPEAR_KEY, JSON.stringify(all)).catch(() => {});
+    setNote(next ? `New messages disappear after ${timerLabel(next)} on both phones. ${ONLINE_TEXT.disappearing}` : "New messages are kept.");
+  }
+
+  function sendPractice(text) {
+    if (!me || !practice || !text.trim()) return;
+    const envelope = sealDirect(me, publicCard(practice), text.trim(), {
+      expireAt: timer ? Date.now() + timer : null
+    });
+    const opened = openDirect(practice, envelope);
+    setPracticeMessages((current) => [...sweepExpired(current, Date.now()), {
+      id: envelope.id,
+      peerId: PRACTICE_ID,
+      mine: true,
+      text: opened.ok ? opened.text : "Could not open.",
+      status: "practice",
+      expireAt: envelope.expireAt
+    }]);
+    setDraft("");
+    setNote("Practice only: sealed and opened on this phone. It was not sent anywhere.");
   }
 
   async function toggleOnline(value) {
@@ -210,14 +309,24 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
   }
 
   async function send(text) {
+    if (isPractice) {
+      sendPractice(text);
+      return;
+    }
     if (!contact || !text.trim()) return;
-    const result = await channel.send(contact.id, text);
+    const result = await channel.send(contact.id, text, { expireInMs: timer || null });
     if (!result.ok) {
       setNote(result.reason);
       return;
     }
     setDraft("");
-    setNote(result.status === "held" ? (online.link?.connected ? "No relay took it yet. It stays held and goes out on its own." : link.next) : "");
+    if (result.status !== "held") {
+      setNote("");
+      return;
+    }
+    if (nearRunning && !enabled && !contact.verified) setNote("Nearby only carries messages to verified contacts. Verify them (safety number or scan), or turn on Online. The message is held.");
+    else if (nearRunning) setNote(nearInfo.next || "No Yehsa phone took it yet. It stays held and is retried every 30 seconds.");
+    else setNote(online.link?.connected ? "No relay took it yet. It stays held and goes out on its own." : link.next);
   }
 
   function sos() {
@@ -232,7 +341,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
     if (!contact) return;
     const result = await channel.checkLink(contact.id);
     if (!result.ok) setNote(result.reason);
-    else setNote(result.status === "sent" ? "Test sent. It shows Answered when their phone opens it (they need Online on and you in their People)." : link.next);
+    else setNote(result.status === "sent" ? "Test sent. It shows answered when their phone opens it (they need Online or Nearby on, and you in their People)." : nearRunning ? (nearInfo.next || "No Yehsa phone in range took it yet. It is retried every 30 seconds.") : link.next);
   }
 
   async function shareCode() {
@@ -337,8 +446,21 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
             <Switch accessibilityLabel="Online messages" value={enabled} onValueChange={toggleOnline} disabled={!channel} />
           </View>
           {link.next ? <Quiet>{link.next}</Quiet> : null}
-          <Quiet>Nearby phone-to-phone Bluetooth chat is not in this build: Yehsa phones do not advertise yet, so two phones cannot find each other by radio. Messages go over Online.</Quiet>
+          <View style={styles.onlineRow}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.personName}>Nearby (Bluetooth)</Text>
+              <StatusPill label={nearInfo.label} tone={nearInfo.key === "up" ? "good" : nearInfo.key === "off" ? undefined : "warn"} />
+            </View>
+            <Switch accessibilityLabel="Nearby Bluetooth messages" value={nearOn} onValueChange={toggleNearby} disabled={near.supported === false} />
+          </View>
+          {nearInfo.next ? <Quiet>{nearInfo.next}</Quiet> : null}
           {contacts.length === 0 ? <Quiet>No one paired yet. Tap Pair to show your code and add theirs.</Quiet> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Practice contact, on this phone only" onPress={() => go("chat", PRACTICE_ID)} style={styles.person}>
+            <Ionicons name="school-outline" size={16} color={colors.brass} />
+            <Text style={styles.personName}>Practice contact</Text>
+            <StatusPill label="Local practice" />
+            <Quiet>On this phone only. Not another phone; nothing is sent.</Quiet>
+          </Pressable>
           {contacts.map((item) => {
             const t = trustState(item);
             return (
@@ -351,6 +473,32 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
             );
           })}
         </ScrollView>
+      ) : isPractice ? (
+        <View style={styles.chat}>
+          <ScrollView contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
+            <View style={styles.row}>
+              <Text style={styles.personName}>Practice contact</Text>
+              <StatusPill label="Local practice" />
+            </View>
+            <Quiet>Try sealing and opening a message. Both keys are on this phone. Nothing is sent and nothing here is ever counted as delivered.</Quiet>
+            {sweepExpired(practiceMessages, Date.now()).filter((m) => m.peerId === PRACTICE_ID || !m.peerId).map((message) => (
+              <View key={message.id} style={[styles.bubble, message.mine && styles.mine]}>
+                <Text style={styles.body}>{message.text}</Text>
+                <Text style={styles.meta}>{`Practice: stayed on this phone${message.expireAt ? ` · ${leftLabel(message.expireAt)}` : ""}`}</Text>
+              </View>
+            ))}
+          </ScrollView>
+          <View style={styles.composer}>
+            <TextInput accessibilityLabel="Practice message" value={draft} onChangeText={setDraft} placeholder="Practice message" placeholderTextColor={colors.muted} style={styles.input} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Seal and open on this phone" onPress={() => send(draft)} disabled={!draft.trim() || !practiceReady} style={[styles.send, (!draft.trim() || !practiceReady) && { opacity: 0.5 }]}>
+              <Ionicons name="send" size={18} color={colors.bg} />
+            </Pressable>
+          </View>
+          <View style={styles.row}>
+            <Action label={`Disappearing: ${timerLabel(timer)}`} tone="quiet" onPress={cycleTimer} />
+            <Action label="Delete practice chat" tone="clay" onPress={() => { setPracticeMessages([]); setNote("The practice chat was deleted."); }} />
+          </View>
+        </View>
       ) : contact ? (
         <View style={styles.chat}>
           <ScrollView contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
@@ -373,7 +521,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
             ) : null}
             {reach.next ? <Quiet>{reach.next}</Quiet> : null}
             <View style={styles.row}>
-              <Action label="Test link" tone="quiet" onPress={testLink} disabled={!enabled} />
+              <Action label="Test link" tone="quiet" onPress={testLink} disabled={!canSend} />
               {!enabled ? <Action label="Turn on Online" tone="quiet" onPress={() => toggleOnline(true)} /> : null}
             </View>
             {ping ? <Quiet>{`Last test ${when(ping.at)}: ${ping.status === "delivered" ? "answered by their phone" : ping.status === "sent" ? "sent, no answer yet" : "held on this phone"}`}</Quiet> : null}
@@ -382,19 +530,21 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
               return (
                 <View key={message.id} style={[styles.bubble, message.mine && styles.mine]}>
                   <Text style={styles.body}>{message.text}</Text>
-                  <Text style={styles.meta}>{message.mine ? d.label : `Received ${when(message.ts)}`}</Text>
+                  <Text style={styles.meta}>{`${message.mine ? d.label : `Received ${when(message.ts)}`}${message.via ? ` · over ${message.via.replace("+", " and ").replace("nearby", "Nearby").replace("online", "Online")}` : ""}${message.expireAt ? ` · ${leftLabel(message.expireAt)}` : ""}`}</Text>
                 </View>
               );
             })}
           </ScrollView>
           <View style={styles.composer}>
-            <TextInput accessibilityLabel="Peer message" value={draft} onChangeText={setDraft} placeholder={enabled ? "Message" : "Turn on Online to send"} placeholderTextColor={colors.muted} style={styles.input} />
+            <TextInput accessibilityLabel="Peer message" value={draft} onChangeText={setDraft} placeholder={canSend ? "Message" : "Turn on Online or Nearby to send"} placeholderTextColor={colors.muted} style={styles.input} />
             <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(draft)} disabled={!draft.trim()} style={[styles.send, !draft.trim() && { opacity: 0.5 }]}>
               <Ionicons name="send" size={18} color={colors.bg} />
             </Pressable>
           </View>
           <View style={styles.row}>
-            <Action label="SOS" tone="clay" onPress={sos} disabled={!enabled} />
+            <Action label="SOS" tone="clay" onPress={sos} disabled={!canSend} />
+            <Action label={nearOn ? "Nearby on" : "Nearby"} tone={nearOn ? "brass" : "quiet"} onPress={() => toggleNearby(!nearOn)} accessibilityHint="Bluetooth phone to phone. Carries messages to verified contacts in range." />
+            <Action label={`Disappearing: ${timerLabel(timer)}`} tone="quiet" onPress={cycleTimer} />
             <Action label={sosPlace ? "Location on for SOS" : "Location off for SOS"} tone="quiet" onPress={() => setSosPlace((value) => !value)} />
             <Action label="Delete chat" tone="clay" onPress={() => channel.deleteThread(contact.id).then(() => setNote("This chat was deleted on this phone."))} />
             <Action label={confirmRemove ? "Tap again to remove" : "Remove contact"} tone="clay" onPress={() => (confirmRemove ? removeContact() : setConfirmRemove(true))} />

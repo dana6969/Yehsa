@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Action, Field, Quiet, ScreenHeader, themedStyles } from "./ui.js";
 import { Card, Chips, Line, screenStyles } from "./hunt_ui.js";
-import { getHunt, setHunt, useHunt } from "./hunt_state.js";
+import { getHunt, huntKeyStatus, setHunt, useHunt } from "./hunt_state.js";
+import { STATUS_TEXT as HUNT_KEY_TEXT } from "../../symbolic/hunt/hunt_key.js";
 import { explain, getOrCreateIdentity, replaceIdentity } from "./identity.js";
 import { transmitNote } from "./ble_provider.js";
 import { chunkEnvelope, meshChunkText } from "../../symbolic/peer_chat.js";
@@ -175,6 +176,7 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
           {notice.action === "extend" ? <Action label="Add 30 minutes" tone="quiet" onPress={() => { const r = extendSession(roster); if (r.ok) save(r.roster); else setProblem(r.reason); }} /> : null}
         </Card>
       ))}
+      {hunt.keyStatus && hunt.keyStatus !== "ok" && HUNT_KEY_TEXT[huntKeyStatus()] ? <Quiet live>{HUNT_KEY_TEXT[huntKeyStatus()]}</Quiet> : null}
       {sharing ? (
         <Card title="Sharing now">
           <Text style={styles.big}>{timeLeftText(roster)}</Text>

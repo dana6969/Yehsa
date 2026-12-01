@@ -2791,7 +2791,7 @@ function MeshPane({ mesh, setMesh, owner, position, onBack }) {
         onBack={onBack}
         backLabel="People"
       />
-      <Quiet>Two Yehsa phones cannot find each other by Bluetooth in this build: Yehsa does not advertise itself yet, so a scan only finds other Yehsa radio devices. To message another phone, pair in People and turn on Online on both.</Quiet>
+      <Quiet>To message another Yehsa phone, pair in People, then turn on Nearby (Bluetooth, no internet) or Online on both phones. A Yehsa phone shows up in this scan only while its Nearby is on.</Quiet>
       <View style={styles.statusBlock}>
         <Text style={styles.sectionLabel}>{status.title}</Text>
         <StatusPill label={pill} tone={tone} />

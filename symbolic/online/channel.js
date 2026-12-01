@@ -21,13 +21,19 @@ export const MAX_SESSIONS = 3;
 export const MAX_SEEN = 1000;
 export const MAX_MESSAGES = 200;
 export const MAX_TEXT = 3000;
+// Disappearing messages: the sender sets the timer inside the sealed message. Both phones delete
+// their copy when it runs out. A modified app on the other phone could ignore it; this is not DRM.
+export const DISAPPEAR_OPTIONS_MS = [5 * 60 * 1000, 60 * 60 * 1000, 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000];
+export const MAX_DISAPPEAR_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const TEXT = {
   notice: "Messages in an Online thread leave this phone through a connection you already have. Mesh stays on the radios between you. Yehsa does not create an account for you.",
   waiting: "Waiting for a connection. Messages are held on this phone until you are back online.",
   keyChanged: "Safety number changed. Re-verify this person before you trust the new key.",
   revoked: "This person retired their key. Pair again before you send anything.",
-  blocked: "Re-verify this person before you send. Nothing was sent."
+  blocked: "Re-verify this person before you send. Nothing was sent.",
+  noTransport: "Online and Nearby are both off. Turn one on in People. Nothing was sent.",
+  disappearing: "Disappearing messages are deleted on both phones when the timer runs out. A changed or copied app on the other phone could keep them; Yehsa cannot force that."
 };
 
 export function emptyOnlineState() {
@@ -122,10 +128,32 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     contact.messages = [...(contact.messages || []), record].slice(-MAX_MESSAGES);
   }
 
-  function setStatus(contactId, messageId, status) {
+  function setStatus(contactId, messageId, status, via = null) {
     const contact = state.contacts[contactId];
     const found = contact?.messages?.find((m) => m.id === messageId);
-    if (found && !(found.status === "delivered")) found.status = status;
+    if (found && !(found.status === "delivered")) {
+      found.status = status;
+      if (via) found.via = via;
+    }
+  }
+
+  // Either carrier counts: Online (relays) when the person turned it on, or Nearby (Bluetooth).
+  function transportOn() {
+    return state.enabled === true || pool?.status?.().nearby === true;
+  }
+
+  // Disappearing: drop expired messages and held items whose timer already ran out.
+  function sweepInner() {
+    const t = now();
+    let changed = false;
+    for (const contact of contactList()) {
+      const before = contact.messages?.length || 0;
+      if (before) contact.messages = contact.messages.filter((m) => !m.expireAt || m.expireAt > t);
+      if ((contact.messages?.length || 0) !== before) changed = true;
+    }
+    const held = state.outbox.length;
+    state.outbox = state.outbox.filter((item) => !(item.body?.exp && item.body.exp <= t));
+    return changed || held !== state.outbox.length;
   }
 
   function usable(contact) {
@@ -151,7 +179,8 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
   async function publishPacket(contact, packetB64) {
     const tag = tagFor(keyFor(contact), contact.boxPublic, epochOf(nowSeconds()));
     const event = wrapPacket(unb64(packetB64), tag, nowSeconds());
-    return pool.publish(event);
+    // Nearby carries only for verified contacts; the routed pool reads this.
+    return pool.publish(event, { verified: contact.verified === true && !contact.keyChanged && !contact.revoked });
   }
 
   function trimOutbox() {
@@ -161,6 +190,7 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
 
   async function flushInner() {
     trimOutbox();
+    sweepInner();
     const connected = pool?.status().connected === true;
     let sent = 0;
     if (connected) {
@@ -184,7 +214,8 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         const result = await publishPacket(contact, item.packet);
         if (result.accepted > 0) {
           state.outbox = state.outbox.filter((x) => x !== item);
-          setStatus(item.contactId, item.messageId, "sent");
+          setStatus(item.contactId, item.messageId, "sent", Array.isArray(result.via) ? result.via.join("+") : "online");
+          if (item.body?.t === "ping" && contact.lastPing?.id === item.body.id && contact.lastPing.status === "held") contact.lastPing.status = "sent";
           sent += 1;
         } else {
           break;
@@ -211,7 +242,14 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       if (typeof body.text !== "string" || body.text.length > MAX_TEXT || typeof body.id !== "string") return "bad";
       if (!Number.isFinite(body.ts) || t - body.ts > MESSAGE_MAX_AGE_MS || body.ts - t > 10 * 60 * 1000) return "stale";
       if (contact.messages?.some((m) => m.id === body.id)) return "dup";
-      addMessage(contact, { id: body.id, mine: false, text: body.text, ts: body.ts, status: "received", transport: "online" });
+      let expireAt = null;
+      if (body.exp !== undefined && body.exp !== null) {
+        const exp = Number(body.exp);
+        if (!Number.isFinite(exp)) return "bad";
+        if (exp <= t) return "expired";
+        expireAt = Math.min(exp, t + MAX_DISAPPEAR_MS);
+      }
+      addMessage(contact, { id: body.id, mine: false, text: body.text, ts: body.ts, status: "received", transport: "online", expireAt });
       contact.lastSeen = t;
       callbacks.onMessage?.(contact, body);
       return "ok";
@@ -464,18 +502,25 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       });
     },
     /** Queues the message. It is only "sent" after a relay accepted it. */
-    send(id, text) {
+    send(id, text, { expireInMs = null } = {}) {
       return locked(async () => {
         const contact = state.contacts[id];
         const gate = usable(contact);
         if (!gate.ok) return { ok: false, reason: gate.reason };
-        if (state.enabled !== true) return { ok: false, reason: "Online is off. Turn it on in People first. Nothing was sent." };
+        if (!transportOn()) return { ok: false, reason: TEXT.noTransport };
         const clean = String(text || "").trim();
         if (!clean) return { ok: false, reason: "There is nothing to send." };
         if (clean.length > MAX_TEXT) return { ok: false, reason: "That message is too long." };
         const messageId = idOf();
         const body = { t: "msg", id: messageId, ts: now(), text: clean };
-        addMessage(contact, { id: messageId, mine: true, text: clean, ts: body.ts, status: "held", transport: "online" });
+        let expireAt = null;
+        if (expireInMs !== null && expireInMs !== undefined) {
+          const ms = Number(expireInMs);
+          if (!Number.isFinite(ms) || ms < 60 * 1000 || ms > MAX_DISAPPEAR_MS) return { ok: false, reason: "Pick a disappearing time between 1 minute and 7 days." };
+          expireAt = body.ts + ms;
+          body.exp = expireAt;
+        }
+        addMessage(contact, { id: messageId, mine: true, text: clean, ts: body.ts, status: "held", transport: "online", expireAt });
         queueBody(contact, body, { maxAge: HELD_MAX_AGE_MS, messageId });
         await save();
         const result = await flushInner();
@@ -489,7 +534,7 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         const contact = state.contacts[id];
         const gate = usable(contact);
         if (!gate.ok) return { ok: false, reason: gate.reason };
-        if (state.enabled !== true) return { ok: false, reason: "Online is off. Turn it on first. Nothing was sent." };
+        if (!transportOn()) return { ok: false, reason: TEXT.noTransport };
         const pingId = idOf();
         contact.lastPing = { id: pingId, at: now(), status: "held" };
         state.outbox = state.outbox.filter((x) => !(x.contactId === id && x.body.t === "ping"));
@@ -504,7 +549,7 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     /** Location for a hunt party. Only to verified people. Held updates older than five minutes are dropped. */
     shareLocation(ids, fix, exp) {
       return locked(async () => {
-        if (state.enabled !== true) return { ok: false, queued: 0 };
+        if (!transportOn()) return { ok: false, queued: 0 };
         let queued = 0;
         for (const id of ids) {
           const contact = state.contacts[id];
@@ -519,6 +564,12 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     },
     flush() {
       return locked(flushInner);
+    },
+    /** Deletes expired disappearing messages on this phone. Call on a timer and when a screen opens. */
+    sweepExpired() {
+      return locked(async () => {
+        if (sweepInner()) await save();
+      });
     },
     onEvent(event) {
       return locked(() => receiveInner(event));

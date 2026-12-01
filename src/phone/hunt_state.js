@@ -7,13 +7,13 @@ import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import "./install_prng.js";
-import { keyFromText, keyToText, newKey, open as openBox, seal } from "../../symbolic/hunt/secure_box.js";
+import { open as openBox, seal } from "../../symbolic/hunt/secure_box.js";
+import { resolveHuntKey } from "../../symbolic/hunt/hunt_key.js";
 import { emptyLog as emptyBaro } from "../../symbolic/hunt/baro.js";
 import { emptyLog as emptySightings } from "../../symbolic/hunt/sightings.js";
 import { emptyKit, emptyFamily } from "../../symbolic/hunt/kit.js";
 import { emptyRoster } from "../../symbolic/hunt/party.js";
 
-const KEY_NAME = "yehsa.hunt.key.v1";
 const SEALED = new Set(["sightings", "family", "roster", "spots"]);
 
 export const DEFAULTS = {
@@ -37,26 +37,45 @@ let state = { ...DEFAULTS, loaded: false };
 let loading = null;
 const listeners = new Set();
 
-async function keyBytes() {
-  let text = null;
-  try {
-    text = await SecureStore.getItemAsync(KEY_NAME, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-  } catch {
-    // The browser preview has no secure store. It falls back below.
-  }
-  let key = keyFromText(text);
-  if (key) return key;
-  key = newKey();
-  try {
-    await SecureStore.setItemAsync(KEY_NAME, keyToText(key), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-  } catch {
-    const fallback = await AsyncStorage.getItem(KEY_NAME).catch(() => null);
-    const parsed = keyFromText(fallback);
-    if (parsed) return parsed;
-    await AsyncStorage.setItem(KEY_NAME, keyToText(key)).catch(() => {});
-  }
-  return key;
+// R15: the sealing key comes from symbolic/hunt/hunt_key.js. It is never written to AsyncStorage,
+// and a secure-store read error never makes a new key (see that file).
+let keyInfo = null;
+let keyLoading = null;
+
+async function keyState() {
+  if (keyInfo && keyInfo.status !== "store-error") return keyInfo;
+  if (keyLoading) return keyLoading;
+  keyLoading = resolveHuntKey({
+    secure: {
+      get: (name) => SecureStore.getItemAsync(name, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }),
+      set: (name, value) => SecureStore.setItemAsync(name, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY })
+    },
+    plain: {
+      get: (name) => AsyncStorage.getItem(name),
+      remove: (name) => AsyncStorage.removeItem(name)
+    }
+  }).then((info) => {
+    keyInfo = info;
+    keyLoading = null;
+    if (info.status !== "ok") {
+      state = { ...state, keyStatus: info.status };
+      listeners.forEach((listener) => listener(state));
+    }
+    return info;
+  }, () => {
+    keyLoading = null;
+    return { key: null, persist: false, status: "store-error", legacy: null };
+  });
+  return keyLoading;
 }
+
+export function huntKeyStatus() {
+  return keyInfo?.status || "ok";
+}
+
+// Names whose sealed copy on disk could not be opened. They are never written over this session,
+// so a temporary key problem cannot replace real saved data with an empty default.
+const unreadable = new Set();
 
 async function readOne(name) {
   const raw = await AsyncStorage.getItem(`yehsa.hunt.${name}`).catch(() => null);
@@ -64,15 +83,42 @@ async function readOne(name) {
   try {
     const parsed = JSON.parse(raw);
     if (!SEALED.has(name)) return parsed;
-    return openBox(parsed, await keyBytes()) ?? undefined;
+    const info = await keyState();
+    if (!info.key) {
+      unreadable.add(name);
+      return undefined;
+    }
+    let value = openBox(parsed, info.key);
+    if ((value === null || value === undefined) && info.legacy) {
+      value = openBox(parsed, info.legacy);
+      // Re-seal with the secure key so the old key is no longer needed for this item.
+      if (value !== null && value !== undefined && info.persist) {
+        await AsyncStorage.setItem(`yehsa.hunt.${name}`, JSON.stringify(seal(value, info.key))).catch(() => {});
+      }
+    }
+    if (value === null || value === undefined) {
+      // No key we hold opens it. Keep the sealed copy aside (never deleted) so new entries can be saved.
+      const aside = `yehsa.hunt.${name}.unopened.v1`;
+      const kept = await AsyncStorage.getItem(aside).catch(() => null);
+      if (!kept) await AsyncStorage.setItem(aside, raw).catch(() => {});
+      return undefined;
+    }
+    unreadable.delete(name);
+    return value;
   } catch {
     return undefined;
   }
 }
 
 async function writeOne(name, value) {
-  const body = SEALED.has(name) ? seal(value, await keyBytes()) : value;
-  await AsyncStorage.setItem(`yehsa.hunt.${name}`, JSON.stringify(body)).catch(() => {});
+  if (!SEALED.has(name)) {
+    await AsyncStorage.setItem(`yehsa.hunt.${name}`, JSON.stringify(value)).catch(() => {});
+    return;
+  }
+  const info = await keyState();
+  // No key, a key that cannot be saved securely, or saved data we could not open: keep it in memory only.
+  if (!info.key || !info.persist || unreadable.has(name)) return;
+  await AsyncStorage.setItem(`yehsa.hunt.${name}`, JSON.stringify(seal(value, info.key))).catch(() => {});
 }
 
 export function loadHunt() {

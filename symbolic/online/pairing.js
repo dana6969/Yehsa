@@ -175,11 +175,16 @@ export function deliveryState(message) {
     case "delivered":
       return { key: "delivered", label: "Delivered", next: "" };
     case "sent":
+      if (String(message.via || "").includes("nearby") && !String(message.via || "").includes("online")) {
+        return { key: "sent", label: "Sent nearby, not yet delivered", next: "A Yehsa phone in Bluetooth range took it. It shows Delivered when their phone opens it and answers." };
+      }
       return { key: "sent", label: "Sent, not yet delivered", next: "A relay has it. It shows Delivered when their phone opens it. They need Online on and you in their People list." };
     case "failed":
       return { key: "failed", label: "Not sent", next: "This contact needs to be checked again before anything can go. Nothing was sent." };
     case "received":
       return { key: "received", label: "Received", next: "" };
+    case "practice":
+      return { key: "practice", label: "Practice: stayed on this phone", next: "" };
     default:
       return { key: "held", label: "Held on this phone", next: "Waiting for Online and a relay. It goes out on its own when one is reachable." };
   }
