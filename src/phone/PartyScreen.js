@@ -6,7 +6,10 @@ import { Card, Chips, Line, screenStyles } from "./hunt_ui.js";
 import { getHunt, setHunt, useHunt } from "./hunt_state.js";
 import { explain, getOrCreateIdentity, replaceIdentity } from "./identity.js";
 import { transmitNote } from "./ble_provider.js";
-import { chunkEnvelope, meshChunkText, qrPayload } from "../../symbolic/peer_chat.js";
+import { chunkEnvelope, meshChunkText } from "../../symbolic/peer_chat.js";
+import { pairingCode } from "../../symbolic/online/pairing.js";
+import { safetyNumber } from "../../symbolic/online/safety.js";
+import { onlineSnapshot, useOnline } from "./online_link.js";
 import { queueServiceText } from "../../symbolic/phone_mesh.js";
 import { DEFAULT_MINUTES, PARTY_RULES, VERIFY_FAIL_TEXT, addMember, extendSession, partyNotices, refreshSafety, buildUpdates, cardFromText, dueForUpdate, emptyRoster, isSharing, noteSent, removeMember, shareLine, startSession, stopSession, tickSession, timeLeftText, verifiedMembers, verifyMember } from "../../symbolic/hunt/party.js";
 
@@ -47,6 +50,18 @@ export function usePartyTicker({ position, mesh, setMesh }) {
         }
       }
       if (session !== meshRef.current) setMesh?.(session);
+      // R15: the radio path above has no receiver on another Yehsa phone yet. When Online is on,
+      // the same update also goes end to end to the matching verified People contact.
+      const online = onlineSnapshot();
+      if (fix && online.channel && online.state?.enabled) {
+        const contacts = Object.values(online.state.contacts || {});
+        const ids = updates
+          .map((update) => roster.members.find((member) => member.id === update.memberId))
+          .map((member) => contacts.find((c) => c.boxPublic === member?.boxPublic && c.signPublic === member?.signPublic && c.verified))
+          .filter(Boolean)
+          .map((c) => c.id);
+        if (ids.length) online.channel.shareLocation(ids, fix, roster.session.endsAt).catch(() => {});
+      }
     }, 15000);
     return () => clearInterval(timer);
   }, [position?.status, position?.consent]);
@@ -56,6 +71,8 @@ export function usePartyTicker({ position, mesh, setMesh }) {
 export default function PartyScreen({ position, mesh, onBack, onPair }) {
   const hunt = useHunt();
   const roster = hunt.roster || emptyRoster();
+  const online = useOnline();
+  const peopleContacts = Object.values(online.state?.contacts || {});
   const [me, setMe] = useState(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -106,6 +123,24 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
     setName("");
     setCode("");
     setAdding(false);
+  }
+
+  // R15: add someone already paired in People. Verified there means the same two keys were checked.
+  function addFromPeople(contact) {
+    const result = addMember(roster, { name: contact.name, card: { boxPublic: contact.boxPublic, signPublic: contact.signPublic }, me });
+    if (!result.ok) { setProblem(result.reason); return; }
+    const verifiedThere = contact.verified === true && !contact.keyChanged && contact.safety === safetyNumber({ boxPublic: me.boxPublic, signPublic: me.signPublic }, contact);
+    const next = verifiedThere ? { ...result.roster, members: result.roster.members.map((m) => (m.id === result.member.id ? { ...m, verified: true } : m)) } : result.roster;
+    setProblem("");
+    save(next);
+  }
+
+  function lastSpot(member) {
+    const contact = peopleContacts.find((c) => c.boxPublic === member.boxPublic);
+    const spot = contact?.location;
+    if (!spot || !(spot.exp > Date.now())) return "";
+    const minutes = Math.max(0, Math.round((Date.now() - spot.at) / 60000));
+    return `Their last spot: ${spot.latitude.toFixed(5)}, ${spot.longitude.toFixed(5)} (${minutes} min ago, over Online)`;
   }
 
   function verify(member) {
@@ -171,6 +206,7 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
       {roster.members.map((member) => (
         <Card key={member.id} title={member.name}>
           <Text style={styles.number}>{member.safety}</Text>
+          {lastSpot(member) ? <Quiet>{lastSpot(member)}</Quiet> : null}
           {member.verified ? <Quiet>{noPeers ? "Safety number · verified · no peers nearby" : "Safety number · verified"}</Quiet> : (
             <>
               <Quiet>Safety number · unverified · cannot join until verified</Quiet>
@@ -185,18 +221,23 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
       ))}
       {adding ? (
         <Card title="Add someone">
-          <Quiet>Ask them to open People, Pair, and show their pairing code. Paste it here.</Quiet>
+          <Quiet>Ask them to open People, Pair, and copy their pairing code (YEHSA1-…). Paste it here.</Quiet>
           <Field label="Name" value={name} onChangeText={setName} placeholder="Sam" />
           <Field label="Their pairing code" value={code} onChangeText={setCode} multiline />
           <Action label="Add" onPress={add} disabled={!me} />
           {!me && keyResult.state !== "loading" ? <Quiet>Your key is not ready, so adding is paused. See the notice at the top.</Quiet> : null}
           <Action label="Cancel" tone="quiet" onPress={() => { setAdding(false); setProblem(""); }} />
           {me ? <Quiet>Your own pairing code, to give them:</Quiet> : null}
-          {me ? <Text selectable style={styles.code}>{qrPayload(me)}</Text> : null}
+          {me ? <Text selectable style={styles.code}>{pairingCode(me)}</Text> : null}
+          {me && peopleContacts.filter((c) => !roster.members.some((m) => m.boxPublic === c.boxPublic)).length ? <Quiet>Or add someone you already paired in People:</Quiet> : null}
+          {me ? peopleContacts.filter((c) => !roster.members.some((m) => m.boxPublic === c.boxPublic)).map((c) => (
+            <Action key={c.id} label={`Add ${c.name}${c.verified ? " (verified)" : ""}`} tone="quiet" onPress={() => addFromPeople(c)} />
+          )) : null}
         </Card>
       ) : roster.members.length ? <Action label="Add someone" tone="quiet" onPress={() => setAdding(true)} /> : null}
       {PARTY_RULES.map((rule) => <Quiet key={rule}>{rule}</Quiet>)}
-      <Quiet>Your sightings log is never part of this. You can share one pin by hand.</Quiet>
+      <Quiet>Your sightings log is never part of this.</Quiet>
+      <Quiet>{online.state?.enabled ? "Updates go to verified people over Online (end to end) while Yehsa is open." : "Online is off, so updates cannot reach another phone. Turn on Online in People on both phones."}</Quiet>
     </ScrollView>
   );
 }

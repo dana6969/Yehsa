@@ -6,6 +6,7 @@
 
 import { sealDirect, publicCard } from "../peer_chat.js";
 import { safetyNumber } from "../online/safety.js";
+import { parsePairingCode } from "../online/pairing.js";
 
 export const MIN_MINUTES = 15;
 export const MAX_MINUTES = 12 * 60;
@@ -23,6 +24,9 @@ export function emptyRoster() {
 }
 
 export function cardFromText(text) {
+  // R15: the People pairing code (YEHSA1-…) and the older JSON card both read here.
+  const parsed = parsePairingCode(text);
+  if (parsed.ok) return parsed.card;
   try {
     const card = JSON.parse(String(text || "").trim());
     if (typeof card?.boxPublic === "string" && typeof card?.signPublic === "string" && card.boxPublic.length > 20 && card.signPublic.length > 20) {

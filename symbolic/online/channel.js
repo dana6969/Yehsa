@@ -12,7 +12,7 @@ import { b64, fromUtf8, hex, unb64, utf8 } from "./codec.js";
 import { DEFAULT_RELAYS, KIND, packetOf, tagOf, validateRelayUrl, wrapPacket, MAX_RELAYS } from "./nostr.js";
 import { canSend, decrypt, encrypt, initiate, parsePacket, respond, MAX_BODY_BYTES } from "./ratchet.js";
 import { safetyNumber, sameNumber } from "./safety.js";
-import { conversationKey, epochOf, tagFor, tagsToWatch } from "./tags.js";
+import { conversationKey, epochOf, tagFor, tagsToWatch, MAX_CATCH_UP_DAYS } from "./tags.js";
 
 export const HELD_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const LOCATION_MAX_AGE_MS = 5 * 60 * 1000;
@@ -72,6 +72,24 @@ function idOf() {
 export function createChannel({ me: initialMe, state: initialState, persist = async () => {}, pool, now = () => Date.now(), callbacks = {} }) {
   let me = initialMe;
   let state = { ...emptyOnlineState(), ...(initialState || {}) };
+  // R15: the store remembers whose key it was made with. After a reset or a backup import the
+  // phone has a new key: contacts are kept (nothing deleted), but their number is recomputed,
+  // old sessions and held packets are dropped, and each contact must be checked again.
+  if (me?.boxPublic) {
+    if (state.owner && state.owner !== me.boxPublic) {
+      for (const contact of Object.values(state.contacts || {})) {
+        contact.sessions = [];
+        contact.safety = safetyNumber(me, contact);
+        contact.verified = false;
+        contact.verifiedBy = null;
+        contact.location = null;
+        contact.lastPing = null;
+      }
+      state.outbox = [];
+      state.ownerChanged = true;
+    }
+    state.owner = me.boxPublic;
+  }
   let chain = Promise.resolve();
   const keyCache = new Map();
 
@@ -198,7 +216,16 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       callbacks.onMessage?.(contact, body);
       return "ok";
     }
+    if (body.t === "ping") {
+      // A link test from them. Not a chat message: it is answered with an ack and not stored.
+      if (typeof body.id !== "string" || body.id.length > 40) return "bad";
+      if (!Number.isFinite(body.ts) || t - body.ts > MESSAGE_MAX_AGE_MS || body.ts - t > 10 * 60 * 1000) return "stale";
+      return "ok";
+    }
     if (body.t === "ack") {
+      if (contact.lastPing && contact.lastPing.id === String(body.id)) {
+        contact.lastPing = { ...contact.lastPing, status: "delivered", answeredAt: t };
+      }
       setStatus(contact.id, String(body.id), "delivered");
       const found = contact.messages?.find((m) => m.id === body.id);
       if (found) found.status = "delivered";
@@ -299,10 +326,13 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       await save();
       return { ok: false, reason: "malformed" };
     }
+    // The packet opened with this contact's keys, so it came from them: the two-way link works.
+    contact.lastHeard = now();
     const outcome = handleBody(contact, body);
-    if (outcome === "ok" && body.t === "msg") queueBody(contact, { t: "ack", id: body.id, ts: now() }, { maxAge: HELD_MAX_AGE_MS, messageId: null });
+    const answer = outcome === "ok" && (body.t === "msg" || body.t === "ping");
+    if (answer) queueBody(contact, { t: "ack", id: body.id, ts: now() }, { maxAge: HELD_MAX_AGE_MS, messageId: null });
     await save();
-    if (outcome === "ok" && body.t === "msg") await flushInner();
+    if (answer) await flushInner();
     return { ok: outcome === "ok" || outcome === "rotated" || outcome === "revoked", reason: outcome, type: body.t };
   }
 
@@ -321,7 +351,12 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       if (contact.revoked) continue;
       const id = `y-${contact.id}`;
       wanted.add(id);
-      const since = Math.max(0, (state.since || t) - 3600);
+      // R15: a contact we have never heard from gets the full catch-up window. Before, a new
+      // contact only looked back about two hours, so a message they sent before we added them
+      // (or while this phone was off) was never fetched and stayed "sent" on their side forever.
+      const floor = t - MAX_CATCH_UP_DAYS * 86400;
+      const last = contact.lastHeard ? Math.floor(contact.lastHeard / 1000) : floor;
+      const since = Math.max(floor, Math.min(state.since || t, last) - 3600);
       pool.subscribe(id, [{ kinds: [KIND], "#p": tagsToWatch(keyFor(contact), me.boxPublic, t, since), since: Math.max(0, since - 3600) }]);
     }
     for (const id of activeSubs) if (!wanted.has(id)) pool.unsubscribe(id);
@@ -367,7 +402,8 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         return { ok: true, relays: urls };
       });
     },
-    addContact({ name, card }) {
+    /** scanned: true only when the card came from scanning their screen in person (that is the check). */
+    addContact({ name, card, scanned = false }) {
       return locked(async () => {
         const clean = cleanCard(card);
         const label = String(name || "").trim().slice(0, 40);
@@ -376,7 +412,7 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         if (clean.boxPublic === me.boxPublic) return { ok: false, reason: "That is your own code." };
         const id = contactIdFor(clean.boxPublic);
         if (state.contacts[id]) return { ok: false, reason: "That person is already here.", contact: state.contacts[id] };
-        const contact = { id, name: label, ...clean, safety: safetyNumber(me, clean), verified: false, keyChanged: false, revoked: false, sessions: [], messages: [], createdAt: now() };
+        const contact = { id, name: label, ...clean, safety: safetyNumber(me, clean), verified: scanned === true, verifiedBy: scanned === true ? "scan" : null, keyChanged: false, revoked: false, sessions: [], messages: [], createdAt: now() };
         state.contacts[id] = contact;
         await save();
         refreshSubs();
@@ -445,6 +481,24 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         const result = await flushInner();
         const status = contact.messages.find((m) => m.id === messageId)?.status || "held";
         return { ok: true, status, held: result.held, message: status === "held" ? TEXT.waiting : "" };
+      });
+    },
+    /** Sends a link test. It shows "delivered" only when their phone opened it and answered. */
+    checkLink(id) {
+      return locked(async () => {
+        const contact = state.contacts[id];
+        const gate = usable(contact);
+        if (!gate.ok) return { ok: false, reason: gate.reason };
+        if (state.enabled !== true) return { ok: false, reason: "Online is off. Turn it on first. Nothing was sent." };
+        const pingId = idOf();
+        contact.lastPing = { id: pingId, at: now(), status: "held" };
+        state.outbox = state.outbox.filter((x) => !(x.contactId === id && x.body.t === "ping"));
+        queueBody(contact, { t: "ping", id: pingId, ts: now() }, { maxAge: HELD_MAX_AGE_MS, messageId: null });
+        await save();
+        const result = await flushInner();
+        if (!state.outbox.some((x) => x.body.t === "ping" && x.body.id === pingId) && contact.lastPing?.status === "held") contact.lastPing.status = "sent";
+        await save();
+        return { ok: true, status: contact.lastPing.status, connected: result.connected };
       });
     },
     /** Location for a hunt party. Only to verified people. Held updates older than five minutes are dropped. */

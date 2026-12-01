@@ -2791,6 +2791,7 @@ function MeshPane({ mesh, setMesh, owner, position, onBack }) {
         onBack={onBack}
         backLabel="People"
       />
+      <Quiet>Two Yehsa phones cannot find each other by Bluetooth in this build: Yehsa does not advertise itself yet, so a scan only finds other Yehsa radio devices. To message another phone, pair in People and turn on Online on both.</Quiet>
       <View style={styles.statusBlock}>
         <Text style={styles.sectionLabel}>{status.title}</Text>
         <StatusPill label={pill} tone={tone} />
@@ -2899,6 +2900,7 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
       <View style={[styles.pane, scan && styles.hidden]}>
         <PeerChat
           includeLocation={position?.consent === true && position.status === "locked"}
+          fix={position?.consent === true && position.status === "locked" ? position.fix : null}
           header={<ScreenHeader compact title="People" lead="Private chat with phones you trust." />}
           onView={setChatView}
           toolbar={(
