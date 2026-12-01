@@ -1,0 +1,65 @@
+{
+ "query": "Mexico City Station pdf",
+ "fetchedAt": "2026-12-01T14:55:40.709Z",
+ "engine": "DuckDuckGo",
+ "engineUrl": "https://html.duckduckgo.com/html/?q=Mexico%20City%20Station%20pdf",
+ "tried": [
+  {
+   "source": "DuckDuckGo search",
+   "ok": true,
+   "reason": null
+  }
+ ],
+ "results": [
+  {
+   "url": "https://metrocdmx.org/en/mexico-city-metro-map/",
+   "title": "Mexico City Metro map 2026 (PDF and full size) - metrocdmx.org",
+   "snippet": "Map of the Mexico City Metro with all 12 lines and every station . Free PDF download, or open it full size."
+  },
+  {
+   "url": "https://mexicometro.org/wp-content/uploads/Mexico-City-Metro-Map-October-2015.pdf",
+   "title": "PDF Mexico City Metro Map - October 2015",
+   "snippet": "The scale in this map is not 100% geographically accurate, especially for the Tren Ligero."
+  },
+  {
+   "url": "https://en.mapamexicodf360.com.mx/mexico-metro-map",
+   "title": "Map of Mexico City metro, subway, underground & tube: stations & lines",
+   "snippet": "Printable & PDF maps of Mexico City metro, subway, underground & tube with information about the network map, the stations and the 12 lines & routes."
+  },
+  {
+   "url": "https://www.mexicometro.org/about/maps/",
+   "title": "Maps » Mexico City Metro System",
+   "snippet": "Website dedicated to the Mexico City Metro system, as well as the Metrobus, Tren Ligero and Tren Suburbano systems. Not affiliated with the STC."
+  },
+  {
+   "url": "https://metrocdmx.net/wp-content/uploads/Mapa-Red-Metro-CDMX.pdf",
+   "title": "PDF Mapa de la Red del Metro CDMX 2026",
+   "snippet": "MAPA DE LA RED DEL METRO CDMX 12 líneas · 163 estaciones · 2026"
+  },
+  {
+   "url": "https://mapa-metro.com/en/mexico/cdmx/",
+   "title": "Mexico City Metro (CDMX): Map, Lines, Stations, Tickets, and Schedules",
+   "snippet": "All the updated information about the Metro in Mexico City : Operating hours, lines and stations , tickets and cards, fun facts, regulations, and tips to use it like a pro."
+  },
+  {
+   "url": "https://elmetrocdmx.com/mapa/",
+   "title": "Mapa del metro CDMX - El Metro CDMX",
+   "snippet": "Aquí podrás encontrar el mapa oficial del metro de la Ciudad de México tanto en versión web como una versión con mayor calidad para descargar en PDF . También podrás encontrar los mapas de cada una de las líneas que componen la red del metro."
+  },
+  {
+   "url": "https://www.scribd.com/document/393039/Red-del-Metro-DF-Simple",
+   "title": "Mapa Completo del Metro CDMX | PDF - Scribd",
+   "snippet": "Red del Metro DF Simple - Free download as PDF File (. pdf ), Text File (.txt) or read online for free. The document appears to be a map of the Mexico City Metro system."
+  },
+  {
+   "url": "https://mexicocity.cdmx.gob.mx/e/getting-around/the-metro-system-map/?lang=en",
+   "title": "The Metro System Map - Mexico City",
+   "snippet": "It's probably what most people think the Mexico City Metro map looks like, as we seldom realize we're very often using it to make reference to the surrounding streets and neighborhoods."
+  },
+  {
+   "url": "https://metroeasy.com/wp-content/uploads/2025/09/Mexico-City-Metro-Map.pdf",
+   "title": "PDF metroeasy.com",
+   "snippet": "Niños Etiopía/Plaza de la Transparencia Eugenia Viveros/Derechos Humanos Miguel Ángel de Quevedo Copilco Universidad Balbuena Zaragoza San Lázaro Fray Chapultepec Observatorio San Pedro de los Pinos San Antonio Mixcoac Barranca del Muerto Mixiuhca Ciudad Velódromo Deportiva Iztacalco Apatlaco Aculco"
+  }
+ ]
+}

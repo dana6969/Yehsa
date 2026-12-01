@@ -2,6 +2,7 @@
 // The Expo bundle carries that dictionary merge and the full medical name lists.
 // The original corpora stay on disk. Emotion is a cue beside the note. No profile file is written.
 
+import { preRoute } from "./intent/action_first.js";
 import { readEmotion } from "./emotion_read.js";
 import { haversineKm, initialBearingDeg } from "./landscape_math.js";
 import { navigationSentence } from "./nav_sentence.js";
@@ -149,6 +150,10 @@ export function askField(input, passages, options = {}) {
     const error = new Error("Field notes could not be read offline.");
     error.code = "NOTES_UNAVAILABLE";
     throw error;
+  }
+  // R17: an explicit document command is never answered by a note (great-circle, weather, water...).
+  if (preRoute(raw)?.family === "document") {
+    return fieldResult({ settled: true, answered: false, text: null, cue: null, emotion: { understood: false, emotion: "neutral" }, miss: "That is a request for a document, not a question for the notes.", kind: "document-command" });
   }
   const safety = safetyAnswer(raw, (query, limit) => searchPassages(passages, query, limit));
   if (safety?.abstain || safety?.text) {
