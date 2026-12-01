@@ -26,8 +26,14 @@ export function namesSubject(text, focus, cos = null) {
   if (!want.length) return true;
   const words = String(text || "").split(/[^A-Za-z']+/).filter((w) => w.length >= 3);
   return want.some((t) => words.some((w) => wordIs(w, t, { syn: false })
-    || (ARCHAIC[t] || ARCHAIC[baseOf(t)] || []).some((a) => wordIs(w, a, { syn: false }))
+    || archaicOf(t).some((a) => wordIs(w, a, { syn: false }))
     || (cos != null && cos >= EVIDENCE.subjectSynCos && (wordIs(w, t) || synonyms(t).concat(synonyms(baseOf(t))).some((y) => wordIs(w, y, { syn: false }))))));
+}
+
+function archaicOf(t) {
+  const out = [...(ARCHAIC[t] || ARCHAIC[baseOf(t)] || [])];
+  for (const b of derivBases(t)) out.push(...(ARCHAIC[b] || ARCHAIC[baseOf(b)] || []), b);
+  return [...new Set(out)];
 }
 
 export const EVIDENCE = Object.freeze({
@@ -160,16 +166,35 @@ const ARCHAIC = {
   tomorrow: ["morrow"], worry: ["thought", "careful"], worrying: ["thought", "careful"], worri: ["thought", "careful"],
   anxious: ["careful", "thought"], anxieti: ["careful", "thought"], love: ["charity"], loving: ["charity"],
   old: ["age", "year"], age: ["year", "old"], forgiv: ["forgive"], forgive: ["forgiveth"], money: ["silver", "riches", "mammon"],
-  you: ["thou", "thee", "ye"], your: ["thy", "thine"], yourself: ["thyself"], neighbor: ["neighbour"], honor: ["honour"]
+  you: ["thou", "thee", "ye"], your: ["thy", "thine"], yourself: ["thyself"], neighbor: ["neighbour"], honor: ["honour"],
+  // v6: more of the old wording (KJV, Muller, Legge) for everyday words.
+  lazi: ["sluggard", "slothful", "sloth", "idle", "idleness"], lazy: ["sluggard", "slothful", "sloth", "idle"],
+  fleet: ["vanity", "vapour", "bubble", "shadow", "passeth"], transient: ["vanity", "vapour", "bubble", "passeth"], temporari: ["vanity", "vapour", "passeth"],
+  speak: ["speech", "tongue", "lips", "mouth", "words"], speech: ["tongue", "lips", "mouth", "words"], silenc: ["peace", "refraineth", "still", "speech"], silence: ["peace", "refraineth", "still", "speech"], silent: ["peace", "still"],
+  content: ["contentedness", "contented", "enough"], contentment: ["contentedness", "contented", "enough"], wealth: ["riches", "treasure"], rich: ["riches"],
+  kill: ["slay", "slain", "slew", "slayeth"], killed: ["slain", "slay"], die: ["perish", "death"], condemn: ["abomination", "woe"],
+  patienc: ["longsuffering", "patient"], patience: ["longsuffering", "patient"], greed: ["covetousness", "covet", "covetous", "greedy"], greedi: ["covetousness", "covet", "covetous"]
 };
+// v6: the base word of a derived noun or verb form ("laziness" -> "lazy", "speaking" -> "speak",
+// "contentment" -> "content"): its dictionary synonyms and old wording count for the asked word.
+export function derivBases(t) {
+  const w = String(t || "");
+  const out = new Set();
+  for (const [rx, to] of [[/iness$/, "y"], [/ness$/, ""], [/ing$/, ""], [/ment$/, ""], [/ful$/, ""], [/ity$/, "e"], [/ity$/, ""], [/i$/, "y"], [/ship$/, ""], [/s$/, ""]]) {
+    if (rx.test(w)) { const b = w.replace(rx, to); if (b.length >= 3 && b !== w) out.add(b); }
+  }
+  return [...out];
+}
 export function expandFocus(focus) {
   const groups = [];
   const weights = new Map();
   const related = new Set();
   for (const t of focus) {
     // The dictionary's synonyms that this library actually uses most, a few only.
-    const dict = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 6);
-    const syn = [...new Set([...(ARCHAIC[t] || ARCHAIC[baseOf(t)] || []), ...dict])].filter((x) => x !== t);
+    const bases = derivBases(t);
+    const own = synonyms(t).length ? synonyms(t) : synonyms(baseOf(t));
+    const dict = [...new Set([...own, ...(own.length ? [] : bases.flatMap((b) => synonyms(b)))])].filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 6);
+    const syn = [...new Set([...archaicOf(t), ...dict])].filter((x) => x !== t);
     groups.push([t, ...syn]);
     weights.set(t, 1);
     for (const s of syn) if (!weights.has(s)) weights.set(s, 0.7);
@@ -621,11 +646,13 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
     // Only where the book is weighed against another, and not for one name said in several words
     // ("stock market investing" is not "stock"); a sentence the meaning model reads as off topic is not kept.
     const q = String(plan?.question || "").toLowerCase();
-    const compound = focusHere.some((a, i) => focusHere.some((b, j) => i !== j && new RegExp(`\\b${crude(a)}[a-z']*\\s+${crude(b)}`).test(q)));
+    const compound = focusHere.some((a, i) => focusHere.some((b, j) => i !== j && !/(?:ed|en)$/.test(b) && new RegExp(`\\b${crude(a)}[a-z']*\\s+${crude(b)}`).test(q)));
     const weighed = (intent?.sources || []).length >= 2 || (plan?.intents || []).length >= 2;
-    if (!chosen.length && plan?.scope !== "library" && focusHere.length >= 2 && !compound && weighed && (!slot.side || slot.side === "both")) {
+    // v6: also for one book asked about two or more words ("is laziness condemned"): the book is searched
+    // for each word before a "couldn't find" line is written for it.
+    if (!chosen.length && plan?.scope !== "library" && focusHere.length >= 2 && !compound && (weighed || (plan?.sources || []).length === 1) && (!slot.side || slot.side === "both")) {
       for (const t of focusHere) {
-        const again = candidatesFor(slot.target.source, [t], { k: 4 }).filter((c) => c.verified && c.cov >= 1);
+        const again = candidatesFor(slot.target.source, [t], { k: 4 }).filter((c) => c.verified && (c.cov >= 1 || namesSubject(c.raw, [t], null)));
         const sided = intent && /^(?:agree|conflict|compare)$/.test(intent.kind);
         const best = again.map((c) => ({ c, s: scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector) })).filter((x) => x.s)
           .filter((x) => x.s.cos == null || x.s.cos >= EVIDENCE.minCos)
@@ -651,6 +678,19 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
         const c = chosen[i];
         if (c.exact || c.byRef || (c.cov ?? 1) >= 0.5 || (c.cos != null && c.cos >= EVIDENCE.denseCos)) continue;
         chosen.splice(i, 1);
+      }
+    }
+    // v6: per source, a passage that names the subject outranks one that reaches it only by a
+    // dictionary synonym or by meaning: when the source has one, the others (not asked places, not
+    // clearly on topic by meaning) are left out, so a side verse or filler is not quoted beside it.
+    if (plan?.scope !== "library" && focusHere.length && !(intent?.lines?.length)) {
+      const strict = (c) => namesSubject(c.raw, focusHere, null);
+      if (chosen.some((c) => !c.exact && strict(c))) {
+        for (let i = chosen.length - 1; i >= 0; i--) {
+          const c = chosen[i];
+          if (c.exact || c.byRef || strict(c) || (c.cos != null && c.cos >= EVIDENCE.denseCos)) continue;
+          chosen.splice(i, 1);
+        }
       }
     }
     if (plan?.scope !== "library" && focusHere.length && !(intent?.lines?.length)) {

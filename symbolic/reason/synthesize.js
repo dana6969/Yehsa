@@ -515,7 +515,7 @@ export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_
     const named = [...new Set(intents.flatMap((it) => it.groups.filter((g) => !g.bridge).map((g) => g.source)).filter((x) => foundSources.has(x.id)).map((x) => shortTitle(x.title)))];
     const allQuoted = !emptyNamed.length && foundSources.size >= requested && !missing.some((m) => /^(?:not-in-library|not-on-phone|line-not-found)$/.test(m.reason));
     // v5: a book the question described without naming one here: no claim that every source was quoted.
-    if (plan.described?.length) notes.unshift(`${named.length ? `Quoted: ${list(named)}. ` : ""}I couldn't tell which book you meant by "${plan.described[0].replace(/^(?:the|that|this|an?)\s+/i, "the ")}", so I did not quote it.`);
+    if (plan.described?.length) notes.unshift(`${named.length ? `Quoted: ${list(named)}. ` : ""}I couldn't tell which book or saved document you meant by "${plan.described[0].replace(/^(?:the|that|this|an?)\s+/i, "the ")}", so I did not quote it.`);
     else if (!short.length && !cantFind.length && allQuoted) notes.unshift("Every source you named was quoted.");
     // Every source quoted, one part with nothing: say both, plainly.
     else if (allQuoted) notes.unshift(`Every source you named was quoted, but not for every part of the question.`);

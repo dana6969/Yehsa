@@ -17,7 +17,36 @@ import { locatePage } from "./locate.js";
  *   deadline: ms on now()'s clock after which vectors are skipped (words only), optional
  * }
  */
-export async function runReasoning(plan, io) {
+// v6: "what does Wells write about Rome" with two saved Wells documents: the one whose text is about
+// the asked subject, when only one clearly is; otherwise neither is quoted and the answer says so.
+export function pickOneOf(plan, lib) {
+  if (!plan?.intents?.some((it) => it.oneOf)) return plan;
+  const out = { ...plan, intents: plan.intents.map((it) => ({ ...it })), sources: [...plan.sources], described: [...(plan.described || [])] };
+  for (const it of out.intents) {
+    if (!it.oneOf) continue;
+    const focus = new Set(it.focus || []);
+    const scored = it.oneOf.cands.map((c) => {
+      const src = (lib?.plain || []).find((p) => p.id === c.id);
+      let score = 0;
+      for (const ch of src?.chunks || []) {
+        const n = new Set(contentStems(ch.text).filter((w) => focus.has(w))).size;
+        score += n * n;
+      }
+      return { c, score };
+    }).sort((a, b) => b.score - a.score);
+    const [best, next] = scored;
+    if (best && ((best.score >= 2 && !next?.score) || (best.score >= 4 && best.score >= 3 * next.score))) {
+      it.sources = [...new Set([best.c.id, ...it.sources])];
+      if (!out.sources.some((s) => s.id === best.c.id)) out.sources.push(best.c);
+      out.described = out.described.filter((d) => d !== it.oneOf.name);
+    }
+    delete it.oneOf;
+  }
+  return out;
+}
+
+export async function runReasoning(planIn, io) {
+  const plan = pickOneOf(planIn, io.lib);
   const now = io.now || (() => Date.now());
   const t0 = now();
   let qv = null;

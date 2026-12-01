@@ -73,7 +73,7 @@ test("a described book is read as that book; an unresolved description blocks th
   assert.deepEqual(withSectionRefs("What does the old Egyptian text say about the soul?").described, ["the old Egyptian text"]);
   const r = await ask("What does the old Egyptian text say about the soul, and what does the Gita say about the soul?");
   assert.doesNotMatch(text(r), /Every source you named was quoted/);
-  assert.match(text(r), /couldn't tell which book you meant by "the old Egyptian text"/);
+  assert.match(text(r), /couldn't tell which book or saved document you meant by "the old Egyptian text"/);
 });
 
 test("side-by-side fallback: no shared-word reading, no off-topic quote", async () => {

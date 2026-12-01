@@ -14,15 +14,20 @@ import { FRESH_SET_2 } from "./fresh_set2.mjs";
 import { FRESH_SET_3 } from "./fresh_set3.mjs";
 import { FRESH_SET_4 } from "./fresh_set4.mjs";
 import { FRESH_SET_5 } from "./fresh_set5.mjs";
+import { FRESH_SET_6, SET6_DOCS } from "./fresh_set6.mjs";
+import { FRESH_SET_7 } from "./fresh_set7.mjs";
+import { BOX_DOCS } from "./box_engine.mjs";
 
 const outFile = process.argv.slice(2).find((a) => !a.startsWith("--")) || null;
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") || null;
-const engine = await makeEngine(process.argv.includes("--words-only") ? { meaning: false } : {});
+const SET7 = process.argv.includes("--set7");
+const SET6 = process.argv.includes("--set6") || SET7;
+const engine = await makeEngine({ ...(process.argv.includes("--words-only") ? { meaning: false } : {}), ...(SET6 ? { docs: [...BOX_DOCS, ...SET6_DOCS] } : {}) });
 const titles = [...new Set([...engine.lib.verses.values(), ...engine.lib.plain].map((s) => s.title))];
 const isKjv = (id) => id === "book:kjv" || String(id).startsWith("scripture:");
 
 const rows = [];
-const SET = process.argv.includes("--set5") ? FRESH_SET_5 : process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
+const SET = SET7 ? FRESH_SET_7 : SET6 ? FRESH_SET_6 : process.argv.includes("--set5") ? FRESH_SET_5 : process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
 // Wrong claims (the headline number): something Yehsa states that the passages or the library do not
 // support. A hedge ("not clear", no label) is never a wrong claim.
 const LIB_TITLES = /\b(?:Tao Te Ching|Tao|Gita|Bhagavad|Dhammapada|Kybalion|Bible|Proverbs|Psalms?|Matthew|Romans|James|Ecclesiastes|Exodus|Isaiah|John|Genesis|Leviticus|Hermetica|Thrice-Greatest Hermes|Barddas|Constitution|Great War|ATP|survival manual|Library)\b/i;
@@ -75,6 +80,19 @@ function wrongClaims(item, r, got) {
     const missRef = (item.refs || []).filter((rx) => !refs.some((x) => new RegExp(rx, "i").test(x)));
     if (missSrc.length || missRef.length || item.insufficient) out.push(`High confidence with ${[...missSrc, ...missRef, item.insufficient || ""].filter(Boolean).join(", ")} missing`);
   }
+  const citedIds = (r.citations || []).map((c) => c.sourceId);
+  for (const id of item.wrongSource || []) if (citedIds.includes(id)) out.push(`wrong document quoted: ${id}`);
+  if (item.noAgree && /Verdict: they agree/.test(said)) out.push("agreement verdict on a tension");
+  if (item.foundIn) for (const m of said.matchAll(/(?:couldn't find|could not find|found nothing)[^\n]*/gi)) if (new RegExp(`(?:in|from) (?:the )?(?:${item.foundIn})`, "i").test(m[0])) out.push(`absence line for a book that has it: ${m[0].slice(0, 80)}`);
+  if (item.srcKeys) {
+    const byN = new Map((r.citations || []).map((c) => [c.n, c.sourceId]));
+    for (const p of r.passages || []) {
+      let id = byN.get(p.n);
+      if (id && isKjv(id)) id = "kjv";
+      const rx = id && item.srcKeys[id];
+      if (rx && !new RegExp(rx, "i").test(p.text || "")) out.push(`off-topic quote from ${id}: ${String(p.text).slice(0, 60)}`);
+    }
+  }
   if (item.onlyKjv) {
     const extra = (r.citations || []).filter((c) => isKjv(c.sourceId) && !item.onlyKjv.some((ok) => String(c.ref || "").includes(ok)));
     if (extra.length) out.push(`padding: ${extra.map((c) => c.ref).join("; ").slice(0, 80)}`);
@@ -92,8 +110,20 @@ for (const item of SET) {
   const cited = (r?.citations || []).map((c) => c.sourceId);
   const checks = {};
   const fails = [];
+  if (item.core) {
+    // First aid stays with core answers: no reasoning result.
+    const ok = !r && /^(?:core|book|named-doc)$/.test(got.route || "core");
+    rows.push({ id: item.id, cat: item.cat, q: item.q, route: got.route, correct: ok, wrong: !ok, wrongClaims: [], unsupported: [], coverage: ok ? 1 : 0, fails: ok ? [] : [`route ${got.route} (should stay core)`], confidence: null, ms: Math.round((got.ms?.total || got.ms?.plan || 0) * 10) / 10, kinds: [], text: r?.text || "" });
+    continue;
+  }
   checks.route = Boolean(r);
   if (!checks.route) fails.push(`route ${got.route}`);
+  if (item.srcKeys && r) {
+    // Each named source is quoted on the subject (some quote from it matches its key).
+    const byN = new Map((r.citations || []).map((c) => [c.n, isKjv(c.sourceId) ? "kjv" : c.sourceId]));
+    const miss = Object.entries(item.srcKeys).filter(([id, rx]) => !(r.passages || []).some((p) => byN.get(p.n) === id && new RegExp(rx, "i").test(p.text || "")));
+    if (miss.length) fails.push(`no on-subject quote from ${miss.map(([id]) => id).join(", ")}`);
+  }
   if (item.quoted) {
     const miss = item.quoted.filter((id) => !(id === "kjv" ? cited.some(isKjv) : cited.includes(id)));
     checks.sources = !miss.length;
@@ -152,7 +182,12 @@ for (const item of SET) {
   const keys = item.keys || [];
   const hay = `${quotesText} ${analysisText}`;
   const hit = keys.filter((k) => new RegExp(k, "i").test(hay)).length;
-  const coverage = keys.length ? hit / keys.length : (checks.insufficient || checks.cantFind ? 1 : 0);
+  let coverage = keys.length ? hit / keys.length : (checks.insufficient || checks.cantFind ? 1 : 0);
+  if (!keys.length && item.srcKeys && r) {
+    const byN = new Map((r.citations || []).map((c) => [c.n, isKjv(c.sourceId) ? "kjv" : c.sourceId]));
+    const ks = Object.entries(item.srcKeys);
+    coverage = ks.filter(([id, rx]) => (r.passages || []).some((p) => byN.get(p.n) === id && new RegExp(rx, "i").test(p.text || ""))).length / ks.length;
+  }
   const wrong = fails.length > 0;
   const correct = !wrong && coverage >= 2 / 3;
   rows.push({ id: item.id, cat: item.cat, q: item.q, route: got.route, correct, wrong, wrongClaims: wc, unsupported: unsupportedLines(r), coverage: Math.round(coverage * 100) / 100, fails, confidence: r?.reasoning?.confidence?.level || null, ms: Math.round((got.ms?.total || got.ms?.plan || 0) * 10) / 10, kinds: (r?.reasoning?.intents || []).map((i) => i.kind), text });

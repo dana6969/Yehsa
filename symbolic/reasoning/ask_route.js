@@ -40,7 +40,12 @@ export function routeAsk(text, { entries = [], recentFound = null, docs = [], re
   const isDoc = (e) => e?.kind === "document" || /^doc:/.test(String(e?.id || ""));
   const listed = entries.map((e) => (isDoc(e) ? { ...e, aliases: [...new Set([...(e.aliases || []), ...docAliases(e.title)])] } : e));
   const listedIds = new Set(listed.map((e) => e.id));
-  const withDocs = [...listed, ...docs.map((d) => ({ id: d.docId ? `doc:${d.docId}` : `doc:${d.id}`, docId: d.docId || d.id, title: d.title, aliases: docAliases(d.title), kind: "document" })).filter((e) => !listedIds.has(e.id))];
+  const withDocs0 = [...listed, ...docs.map((d) => ({ id: d.docId ? `doc:${d.docId}` : `doc:${d.id}`, docId: d.docId || d.id, title: d.title, aliases: docAliases(d.title), kind: "document" })).filter((e) => !listedIds.has(e.id))];
+  // v6: a short name two saved documents share ("Wells" for "A Short History of the World (Wells)" and
+  // "Wells on the Rise of Islam") names neither: it is not kept as an alias of one of them.
+  const docTitles = withDocs0.filter(isDoc).map((e) => ({ id: e.id, t: String(e.title || "").toLowerCase() }));
+  const shared = (e, a) => a.split(/\s+/).length === 1 && docTitles.some((d) => d.id !== e.id && new RegExp(`\\b${a.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(d.t));
+  const withDocs = withDocs0.map((e) => (isDoc(e) ? { ...e, aliases: (e.aliases || []).filter((a) => !shared(e, String(a))) } : e));
   // nr2: a reasoning question is recognised first: several named sources (or a book named by a quoted
   // line, or one the library does not hold), several parts, agree / contradict / compare / relate, one
   // part weighed against another. planReasoning returns null for a pure single lookup, so "what's my

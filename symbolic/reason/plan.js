@@ -105,7 +105,9 @@ export function subjectText(clause, sources, extraNames = []) {
     .replace(/\b(?:chapter|chapters|verse|verses|paragraph|stanza|page|article|section|amendment)\s+[\divxlc]+(?:\s*[-–]\s*\d+)?\b|\b\d{1,3}(?::\d{1,3}(?:\s*[-–]\s*\d{1,3})?)?\b/gi, " ")
     .replace(/["“”‘’]/g, " ").replace(/\s+/g, " ").trim();
   const frame = /^(?:(?:and|but|so|also|then)\s+)?(?:(?:which|what)\s+(?:of\s+)?(?:my\s+|the\s+|these\s+)?(?:books?|texts?|sources?|documents?)\s+(?:in\s+my\s+library\s+)?(?:explains?|says?|talks?\s+about|mentions?|describes?|covers?|teach(?:es)?|tells?(?:\s+me)?)\s+(?:about\s+)?|(?:what|how|why|where|when|who|which|does|do|did|is|are|can|could|would|will|should)\b[^?]*?\b(?:say|says|said|teach|teaches|tell|tells|write|writes|mean|means|speak|speaks|think|thinks|agree|agrees|disagree|compare)\b\s*(?:anything\s+)?(?:about|on|of|regarding|concerning|with|that)?\s*|(?:in|according to|per)\b[^,]*,\s*(?:what|how)\s+(?:is|are|does|do)\s+(?:said|it say|they say)?\s*(?:about|on|of)?\s*|(?:compare|contrast)\s+(?:the\s+)?(?:and\s+)?(?:on|about)?\s*)/i;
-  t = t.replace(frame, "").replace(/^(?:the|and|of|on|about|in|a|an)\s+(?=\S)/i, (m) => (/^(?:the|a|an)\s/i.test(m) ? m : "")).replace(/\s*\b(?:according to|in|of|from)(?:\s+(?:the|my))?\s*[?.!]*$/i, "").replace(/[?.!,;:\s]+$/g, "").trim();
+  // v6: what is left of "compare A and the B on X" once the names are gone ("and the on X") is the frame too.
+  t = t.replace(/^(?:in|according to|per|from)?[\s,;:]+/i, "").replace(/^(?:is|are|was|were|does|do|did)\s+(?=\w)/i, "");
+  t = t.replace(frame, "").replace(/^(?:(?:and|with|to|versus|vs\.?|the|on|about|regarding|of|compare|contrast|agree|agrees|disagree|disagrees|say|says|teach|teaches)\s+)*(?:on|about|regarding)\s+/i, "").replace(/^(?:the|and|of|on|about|in|a|an)\s+(?=\S)/i, (m) => (/^(?:the|a|an)\s/i.test(m) ? m : "")).replace(/\s*\b(?:according to|in|of|from)(?:\s+(?:the|my))?\s*[?.!]*$/i, "").replace(/[?.!,;:\s]+$/g, "").trim();
   return t.length >= 3 ? t : "";
 }
 
@@ -122,6 +124,13 @@ export function focusOf(clause, sources, extraNames = []) {
   for (const w of words) {
     const s = contentStems(w)[0];
     if (s && !stems.includes(s) && !FILLER.has(s)) stems.push(s);
+  }
+  // v6: a frame word that is the subject itself, after "on" / "about" ("on speaking and silence").
+  const tail = /\b(?:on|about|regarding|concerning)\s+(.+)$/i.exec(String(clause || ""))?.[1] || "";
+  for (const w of tail.toLowerCase().split(/[^a-z']+/)) {
+    if (!/^(?:speak|speaking|speech|talk|talking|words?|teaching|teachings|saying|sayings|silence)$/.test(w)) continue;
+    const s = contentStems(w)[0] || w;
+    if (!stems.includes(s)) stems.unshift(s);
   }
   // Words of time and quantity ("at any time", "every day") are not the subject when there is one.
   const real = stems.filter((x) => !WEAK.has(x));
@@ -255,10 +264,13 @@ function refsIn(clause, sources, addSource) {
  *   sources, absent, refs, scope, why, topic } or null.
  * scope "named": only the named sources are read. scope "library": everything on the phone.
  */
-export function planReasoning(text, { entries = [], single = false } = {}) {
+export function planReasoning(text, { entries: entriesIn = [], single = false } = {}) {
   const given = clean(text);
   if (given.length < 12 || given.length > 600) return null;
   if (coreOnly(given)) return null;
+  // v6: saved documents called by part of their title, in any part of the question.
+  const dn = docNames(given, entriesIn);
+  const entries = dn.entries;
   // "the Sermon on the Mount", "the Twenty-third Psalm": read as their places (Matthew 5, Psalm 23).
   // A manual named by its bare number ("what 3-50.21 says"): the number is that manual, never a place.
   let given2 = given;
@@ -335,7 +347,10 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
       focus = (real.length >= 2 ? real : ls).slice(0, 6);
     }
     let ids = [...new Set([...own, ...quoteSources].map((s) => s.id))];
-    if (!ids.length && !ownAbsent.length) ids = intents.length && back ? intents[intents.length - 1].sources.slice() : sources.map((s) => s.id);
+    // v6: a part that names a saved document Yehsa could not identify reads no other source in its place.
+    const oneOfHere = dn.oneOf.find((u) => new RegExp(`\\b${u.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(clause));
+    const unclearHere = !!oneOfHere;
+    if (!ids.length && !ownAbsent.length && !unclearHere) ids = intents.length && back ? intents[intents.length - 1].sources.slice() : sources.map((s) => s.id);
     // "how does that relate to what Wells writes": "that" is the previous part's source.
     if (intents.length && ids.length && back && /^(?:relate|compare|agree|conflict)$/.test(kind)) ids = [...new Set([...intents[intents.length - 1].sources, ...ids])];
     // "does the Hermetica say anything similar?": one source weighed against the part before.
@@ -358,7 +373,7 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
       if (Object.keys(per).length >= 2 && distinct.size >= 2) focusBy = per;
     }
     const about = subjectText(lineFree, named, [...sec.names, ...ownAbsent.map((a) => a.name), ...absent.flatMap((a) => [a.name.replace(/^the\s+/i, ""), ...(a.owner ? [a.owner] : [])])]);
-    const intent = { kind, text: clause, about, focus, focusBy, pair, sources: ids, refs, speakers, lines: myLines.map((l) => l.line), absent: ownAbsent.map((a) => a.name), against: null };
+    const intent = { kind, text: clause, about, focus, focusBy, pair, sources: ids, refs, speakers, lines: myLines.map((l) => l.line), absent: ownAbsent.map((a) => a.name), against: null, ...(oneOfHere ? { oneOf: { name: dn.unclear[dn.oneOf.indexOf(oneOfHere)], cands: oneOfHere.ids.map((id) => resolve(entries.find((e) => e.id === id)?.title || "", entries).find((s) => s.id === id)).filter(Boolean) } } : {}) };
     // A clause that answers, reverses or is weighed against the one before ("and what does Jesus say
     // instead?", "how does Krishna answer him?"): its passages are compared with that clause's.
     if (intents.length && (ANSWERS.test(clause) || (kind === "conflict" || kind === "agree") && back && !own.length)) {
@@ -390,7 +405,8 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   const real = sources.filter((s) => s.kind !== "quote");
   const quotes = sources.filter((s) => s.kind === "quote");
   const reasoningKind = kinds.has("compare") || kinds.has("agree") || kinds.has("conflict") || kinds.has("relate");
-  const named = real.length + quotes.length;
+  // A saved document named ambiguously ("my Wells book") still counts as a named source.
+  const named = real.length + quotes.length + (real.length + quotes.length ? dn.oneOf.length : 0);
   let why = null;
   // A book the library lacks counts only when its contents are asked about ("what does Hamlet say",
   // "according to the Analects"), never "who wrote Hamlet?".
@@ -410,7 +426,10 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   // v5: also one whole chapter asked about a subject ("what does 1 Corinthians 13 say love is"): the
   // on-subject verses of that chapter, not its first verse.
   const chapterOnly = refCount === 1 && Object.values(refs).flat().every((r) => r.chapter != null && r.n == null && r.unit == null);
-  if (!why && single && named === 1 && (!refCount || chapterOnly) && intents.length === 1 && intents[0].focus.length && QWORD.test(raw)) why = "one named source";
+  // v6: also asked without a question word ("Give me the Bible's advice on anger", "The Gita on duty"),
+  // never an order to open, download, read or play something.
+  const asksAbout = QWORD.test(raw) || (/\b(?:on|about|regarding|concerning)\b/i.test(raw) && !/^\s*(?:please\s+)?(?:open|download|get|fetch|read|play|delete|remove|save|share|send|print|find me a copy)\b/i.test(raw));
+  if (!why && single && named === 1 && (!refCount || chapterOnly) && intents.length === 1 && intents[0].focus.length && asksAbout) why = "one named source";
   if (!why) return null;
   if (!intents.some((i) => i.focus.length) && !refCount && !absent.length) return null;
   // One source and one exact place only, asked plainly: that is the exact-citation path, not reasoning.
@@ -420,7 +439,7 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   const scope = named || absent.length ? "named" : "library";
   return {
     question: raw,
-    described: sec.described || [],
+    described: [...(sec.described || []), ...dn.unclear],
     intents,
     sources,
     absent,
@@ -442,6 +461,47 @@ export function probePlan(text, { entries = [], entry = null, name = "" } = {}) 
   const known = entries.map((e) => (e.id === lead.entry.id ? { ...e, aliases: [...new Set([...(e.aliases || []), lead.name])] } : e));
   const again = planReasoning(text, { entries: known, single: true });
   return again && again.why === "one named source" && again.sources.length === 1 && again.sources[0].id === lead.entry.id ? again : null;
+}
+
+// v6: a saved document named by part of its title where a source is named ("does the Wells history
+// say", "compare the Islam excerpt and ...", "in my canning manual"): matched to one saved document
+// (title words, matchTitle >= 0.9) and read as that document. A name that fits two saved documents
+// equally ("the Wells document") is not guessed: it is reported as not identified, and nothing from
+// either is quoted for it. Book titles keep their own resolution (documents only here).
+const SRC_AFTER = "say|says|said|teach|teaches|taught|tell|tells|mention|mentions|explain|explains|describe|describes|write|writes|agree|agrees|disagree|disagrees";
+export function docNames(text, entries) {
+  const docs = (entries || []).filter((e) => e.kind === "document" || /^doc:/.test(String(e.id || "")));
+  if (!docs.length) return { entries, unclear: [], oneOf: [] };
+  const raw = String(text || "");
+  const phrases = [];
+  const NAME = "((?:[A-Za-z0-9][\\w'.-]*\\s+){0,5}?[A-Za-z0-9][\\w'.-]*)";
+  const pats = [
+    new RegExp(`\\b(?:does|do|did|would|could)\\s+(?:the|my|your)\\s+${NAME}\\s+(?:${SRC_AFTER})\\b`, "gi"),
+    new RegExp(`\\b(?:compare|comparing|between|in|from|according to)\\s+(?:the|my|your)\\s+${NAME}(?=\\s+(?:and|with|to|versus|vs\\.?|on|about|regarding)\\b|\\s*[,?.]|$)`, "gi"),
+    new RegExp(`\\b(?:and|with|versus|vs\\.?)\\s+(?:the|my|your)\\s+${NAME}(?=\\s+(?:on|about|regarding|say|says|teach|teaches)\\b|\\s*[,?.]|$)`, "gi")
+  ];
+  for (const rx of pats) for (const m of raw.matchAll(rx)) phrases.push(m[1].trim());
+  // "what does Wells write about Rome": an author's name standing for one of the saved documents.
+  for (const rx of [new RegExp(`\\b(?:does|do|did|would|could)\\s+([A-Z][\\w'-]+)\\s+(?:${SRC_AFTER})\\b`, "g"), /\b(?:what|how)\s+([A-Z][\w'-]+)\s+(?:says|writes|teaches|describes|thinks)\b/g]) {
+    for (const m of raw.matchAll(rx)) phrases.push(m[1].trim());
+  }
+  const known = new Set((entries || []).flatMap((e) => [e.title, ...(e.aliases || [])]).map((x) => String(x || "").toLowerCase()));
+  const add = new Map();
+  const unclear = [];
+  const oneOf = [];
+  for (const name of [...new Set(phrases)]) {
+    if (known.has(name.toLowerCase())) continue;
+    // "the Wells text", "my canning notes": the kind of thing it is, not part of its title.
+    const bare = name.replace(/\s+(?:text|texts|notes|excerpt|document|doc|file|pdf|book|copy|writings?)$/i, "");
+    const hit = matchTitle(docs, name) || (bare !== name ? matchTitle(docs, bare) : null);
+    if (!hit || hit.score < 0.9) continue;
+    const same = sameNameDocs(docs, bare, hit.entry);
+    if (same.length > 1) { unclear.push(/^[A-Z]/.test(name) && name === bare && !/\s/.test(name) ? name : `the ${name}`); oneOf.push({ name, ids: same.map((e) => e.id) }); continue; }
+    if (!add.has(hit.entry.id)) add.set(hit.entry.id, []);
+    add.get(hit.entry.id).push(name);
+  }
+  if (!add.size) return { entries, unclear, oneOf };
+  return { entries: entries.map((e) => (add.has(e.id) ? { ...e, aliases: [...new Set([...(e.aliases || []), ...add.get(e.id)])] } : e)), unclear, oneOf };
 }
 
 // "In the canning manual, what does it say about altitude?", "In my Wells history, what happened to

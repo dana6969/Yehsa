@@ -51,6 +51,14 @@ function meansSide(items) {
   return { pos, neg };
 }
 
+function sharedRun(a, b, n) {
+  const w = (t) => String(t || "").toLowerCase().split(/[^a-z']+/).filter((x) => x && !/^(?:a|an|the)$/.test(x));
+  const A = w(a);
+  const B = w(b).join(" ");
+  for (let i = 0; i + n <= A.length; i += 1) if (new RegExp(`\\b${A.slice(i, i + n).join(" ")}\\b`).test(B)) return true;
+  return false;
+}
+
 function overlapStems(a, b) {
   const A = new Set(contentStems(a).filter((s) => s.length >= 3));
   return contentStems(b).filter((s) => A.has(s)).length;
@@ -82,8 +90,12 @@ export function verdictOf(sides, allTerms, { against = false, sim = null } = {})
   }
   if (fresh) {
     // The other book's own rule, when the old saying quotes it ("an eye for an eye" in Matthew and Exodus).
-    const quotedRule = old ? all.find(({ e }) => e.id !== old.e.id && e.id !== fresh.e.id && e.sourceId !== fresh.e.sourceId && overlapStems(e.text, old.e.text) >= 2) : null;
-    if (old && (against || quotedRule || live.length >= 2 || sides.length === 1)) {
+    // v6: the other book gives that rule only when it has the rule's own words, three in a row ("an eye for
+    // an eye"); two shared words ("love", "hate") are not the rule.
+    const quotedRule = old ? all.find(({ e }) => e.id !== old.e.id && e.id !== fresh.e.id && e.sourceId !== fresh.e.sourceId && overlapStems(e.text, old.e.text) >= 2 && sharedRun(e.text, old.e.text, 3)) : null;
+    // v6: a rule and its reversal inside one side ("Ye have heard ... But I say unto you" in the Bible)
+    // is that side's own teaching, not a disagreement with another source.
+    if (old && (against || quotedRule || sides.length === 1 || (live.length >= 2 && old.s !== fresh.s))) {
       return {
         type: "verdict",
         verdict: "disagree",

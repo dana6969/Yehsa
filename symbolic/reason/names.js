@@ -157,6 +157,9 @@ export function absentNames(raw, knownAliases = []) {
   };
   for (const [name, rx] of WORKS) {
     const m = rx.exec(text);
+    // v6: a work that is the subject asked about ("what does the Wells text say about the Koran") is
+    // not a source the question asks to read.
+    if (m && /\b(?:say|says|said|teach|teaches|taught|write|writes|wrote|tell|tells|mention|mentions|explain|explains|describe|describes)\s+(?:anything\s+)?(?:about|on|regarding|concerning|of)\s+(?:the\s+)?$/i.test(text.slice(Math.max(0, m.index - 48), m.index))) continue;
     if (m) add(name, "work", m.index);
   }
   // "Plato's Republic", "Sun Tzu's Art of War": a capitalised owner and a capitalised title.

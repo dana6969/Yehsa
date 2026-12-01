@@ -300,6 +300,15 @@ Set 5 (`eval/reasoning/fresh_set5.mjs`, 36 items) was written and scored before 
 * Bench: About & Transparency > AI speed test runs the 14 reasoning cases (`symbolic/reason/bench_reason.js`)
   after the core cases, cold then warm, and adds them to the copied report.
 
+## v6 (nr6)
+
+- **Passage ranking per source.** Derived word forms read through their bases (laziness → lazy → sluggard/slothful; fleeting → vanity/vapour; speaking → tongue/lips). When a source has a passage that strictly names the subject, synonym-only passages from that source are dropped. The per-word fallback also runs for one-source questions.
+- **Saved-document names.** "the/my X" and author names ("what does Wells write") in source position are matched to saved documents. When a name fits two saved documents ("Wells", "the Wells text"), the part is read only from the one whose text clearly holds the asked subject; otherwise neither is quoted and the answer says it couldn't tell which document was meant. An unclear part never borrows another part's source. Generic nouns (text, notes, book, document) are not part of the title match; one-word aliases shared by two titles are dropped.
+- **Agreement verdict.** "They agree" needs no strong opposite-sign passage on either side (conflicts are checked first), each lead passage exact or in its side's top two, each lead passage naming every core subject word, and, for two places in one book asked as a tension, both lead passages exact. A reversal inside one side is no longer a disagreement verdict when two sides are live; a "gives that rule" reading needs three shared consecutive words.
+- **Absence lines.** A work that is the asked subject ("what does Wells say about the Koran") is not reported as a missing source.
+- **Routing.** One named book asked without a question word ("Give me the Bible's advice on anger") goes to reasoning; open/read/download orders do not; the first-aid manual stays core.
+- Fresh sets: `fresh_set6.mjs` (49 items, written before v6 changes) and `fresh_set7.mjs` (26 items, held out from tuning); `node eval/reasoning/fresh_run.mjs <out> --set6|--set7`.
+
 ## Commands (box, x86 node; not phone numbers)
 
 * Any questions: `node eval/reasoning/run_questions.mjs questions.jsonl out.json` (one `{"q": "..."}`

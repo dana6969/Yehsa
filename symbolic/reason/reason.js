@@ -12,7 +12,7 @@
 // Never on getMappedAction's path.
 import { bridges } from "./graph.js";
 import { planReasoning, probePlan, singleSourceReads } from "./plan.js";
-import { candidatesFor, gatherCandidates, resolveTargets, selectEvidence } from "./evidence.js";
+import { candidatesFor, gatherCandidates, namesSubject, resolveTargets, selectEvidence } from "./evidence.js";
 import { alignIntent } from "./align.js";
 import { verdictOf, sideStance } from "./verdict.js";
 import { NEW_RULE, OLD_RULE } from "./stance.js";
@@ -126,6 +126,7 @@ function addVerdicts(plan, intents, { sim = null } = {}) {
         }
       }
     }
+    if (v?.verdict === "agree" && v.how === "stance" && !agreementHolds(v, sides, it, intent, plan)) v = null;
     const covered = new Set(v ? v.evidence : []);
     const says = [];
     if (!v || v.verdict === "unclear" || v.verdict === "gap") {
@@ -142,7 +143,53 @@ function addVerdicts(plan, intents, { sim = null } = {}) {
   }
 }
 
-export const REASON_VERSION = "nr5";
+// v6: "they agree" only when it is safe to say. Conflicts are checked first: any passage read for this
+// part (on any side) that takes the opposite side on the subject, or a side that reads both ways,
+// means no verdict. Then the core claim must be covered on both sides: each side's agreeing passage is
+// an asked place or one of that side's two best passages on the subject (not a side verse). A question
+// about tension inside one book ("does Proverbs agree with itself", "contradict") is agreed only on
+// the exact places asked.
+const TENSION = /\b(?:contradict\w*|tension|conflict\w*|inconsisten\w*|at odds|reconcile\w*|with (?:itself|himself|themselves|each other|one another))\b/i;
+const LIGHT = /^(?:bring|brings|make|makes|give|gives|get|gets|take|takes|do|does|have|has|say|says|come|comes|go|goes|mean|means|whether|thing|way|lead|leads|keep|keeps|need|needs)$/;
+const bookOf = (id) => { const b = String(id || "").split("#")[0]; return /^scripture:/.test(b) ? "book:kjv" : b; };
+function agreementHolds(v, sides, it, intent, plan) {
+  const L = v.lead;
+  if (!L?.a?.id || !L?.b?.id) return false;
+  const want = Math.sign(L.a.pol || 0);
+  if (!want || Math.sign(L.b.pol || 0) !== want) return false;
+  const terms = [...new Set([...(intent.focus || []), ...Object.values(intent.focusBy || {}).flat()])];
+  const items = [...new Map([...sides.flatMap((s) => s.items), ...it.groups.flatMap((g) => g.items || [])].map((e) => [e.id, e])).values()];
+  for (const e of items) {
+    for (const x of sideStance([e], terms).values()) {
+      if (x.sign && x.sign !== want && x.strong) return false;
+    }
+  }
+  for (const s of sides) for (const x of sideStance(s.items, terms).values()) if (x.mixed && x.strong) return false;
+  const sideOf = (id) => sides.find((s) => s.items.some((e) => e.id === id));
+  for (const id of [L.a.id, L.b.id]) {
+    const s = sideOf(id);
+    if (!s) return false;
+    const at = s.items.findIndex((e) => e.id === id);
+    if (!s.items[at]?.exact && at > 1) return false;
+  }
+  // The core claim: every asked subject word (not a light verb) is named by each side's agreeing passage
+  // ("wisdom brings happiness": a verse on wisdom alone does not cover it).
+  const core = (intent.focus || []).filter((t) => t.length >= 3 && !LIGHT.test(t));
+  if (core.length >= 2) {
+    for (const id of [L.a.id, L.b.id]) {
+      const e = sideOf(id)?.items.find((x) => x.id === id);
+      if (!e || core.some((t) => !namesSubject(e.raw || e.text, [t], e.exact ? 1 : e.cos ?? null))) return false;
+    }
+  }
+  const one = new Set(sides.map((s) => bookOf(s.sourceId))).size === 1;
+  if (one && TENSION.test(String(plan.question || ""))) {
+    const ex = (id) => Boolean(sideOf(id)?.items.find((e) => e.id === id)?.exact);
+    if (!ex(L.a.id) || !ex(L.b.id)) return false;
+  }
+  return true;
+}
+
+export const REASON_VERSION = "nr6";
 
 // The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
