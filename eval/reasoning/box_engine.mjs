@@ -1,13 +1,13 @@
 // Box (x86, node) engine for the native reasoning layer: the same pure code the phone runs
 // (symbolic/reason/*), the same library files, the same bge-small model through onnxruntime-node.
 // Every timing is a real clock reading on this box. NOT phone numbers.
-import { planReasoning, reasonCandidates, reasonCompose, evidenceVectors } from "../../symbolic/reason/reason.js";
+import { planReasoning } from "../../symbolic/reason/reason.js";
+import { runReasoning } from "../../symbolic/reason/run.js";
 import { loadNodeLibrary, nodeSources, documentFromText } from "../../symbolic/reason/node_library.mjs";
 import { loadNodeEmbedder, modelAvailable } from "../../symbolic/meaning/embed_node.js";
 import { MODEL_INFO } from "../../symbolic/meaning/embedder.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
 import { libraryList } from "../../symbolic/library/library.js";
-import { locatePage } from "../../symbolic/reason/locate.js";
 
 // The downloaded documents a phone might hold, as fixtures (public-domain texts in eval/fixtures).
 export const BOX_DOCS = [
@@ -33,43 +33,27 @@ export async function makeEngine({ docs = BOX_DOCS, meaning = modelAvailable() }
   async function answer(q) {
     const a = performance.now();
     const route = routeAsk(q, { entries, docs: docMetas });
-    const plan = route?.kind === "reason" ? route.plan : (route ? null : planReasoning(q, { entries }));
+    const plan = route?.plan || (route ? null : planReasoning(q, { entries }));
     if (!plan) return { route: route?.kind || "core", plan: null, result: null, ms: { plan: performance.now() - a } };
     const b = performance.now();
-    let qv = null;
-    if (embedder) {
-      const key = `q:${q}`;
-      if (!cache.has(key)) cache.set(key, (await embedder.embed([q], { maxLength: MODEL_INFO.queryMaxTokens }))[0]);
-      qv = cache.get(key);
-    }
-    const c = performance.now();
-    const gathered = reasonCandidates(plan, lib, { queryVector: qv });
-    const d = performance.now();
-    const need = embedder ? gathered.needVectors.filter((t) => !cache.has(`p:${t}`)) : [];
-    if (need.length) {
-      const vs = await embedder.embed(need, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 16 });
-      need.forEach((t, i) => cache.set(`p:${t}`, vs[i]));
-    }
-    const e = performance.now();
-    const pv = (t) => cache.get(`p:${t}`) || null;
-    const result = reasonCompose(plan, gathered, { queryVector: qv, passageVector: pv, vectorOf: evidenceVectors(lib.scripture, pv) });
-    const f = performance.now();
-    // Reader places for verse quotes: found in the reader book's own pages (verbatim, spaces aside).
-    for (const p of result.passages) {
-      if (p.page || !p.readerId) continue;
-      const book = books.get(p.readerId);
-      const page = book ? locatePage(book, p.text) : null;
-      if (page) p.page = page;
-    }
-    for (const c2 of result.citations) c2.page = c2.page || result.passages[c2.n - 1]?.page || null;
-    const g = performance.now();
-    return {
-      route: "reason",
-      plan,
-      result,
-      embedded: need.length,
-      ms: { plan: b - a, queryVector: c - b, gather: d - c, embed: e - d, compose: f - e, locate: g - f, total: g - a, firstUseful: f - a }
-    };
+    const run = await runReasoning(plan, {
+      lib,
+      now: () => performance.now(),
+      queryVector: embedder ? async (text) => {
+        const key = `q:${text}`;
+        if (!cache.has(key)) cache.set(key, (await embedder.embed([text], { maxLength: MODEL_INFO.queryMaxTokens }))[0]);
+        return cache.get(key);
+      } : null,
+      passageVectors: embedder ? async (texts) => {
+        const need = texts.filter((t) => !cache.has(`p:${t}`));
+        if (!need.length) return;
+        const vs = await embedder.embed(need, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 16 });
+        need.forEach((t, i) => cache.set(`p:${t}`, vs[i]));
+      } : null,
+      passageVector: (t) => cache.get(`p:${t}`) || null,
+      book: async (id) => books.get(id) || null
+    });
+    return { route: route?.kind || "reason", plan, result: run.result, embedded: run.embedded, meaning: run.meaning, ms: { plan: b - a, ...run.ms, total: b - a + run.ms.total, firstUseful: b - a + run.ms.firstUseful } };
   }
   return { answer, lib, entries, docMetas, books, meaning: Boolean(embedder), libraryMs, modelMs };
 }

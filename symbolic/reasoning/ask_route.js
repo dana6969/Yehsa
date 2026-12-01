@@ -47,9 +47,11 @@ export function routeAsk(text, { entries = [], recentFound = null, docs = [] } =
   const listedIds = new Set(listed.map((e) => e.id));
   const withDocs = [...listed, ...docs.map((d) => ({ id: d.docId ? `doc:${d.docId}` : `doc:${d.id}`, docId: d.docId || d.id, title: d.title, aliases: docAliases(d.title), kind: "document" })).filter((e) => !listedIds.has(e.id))];
   const plan = planReasoning(text, { entries: withDocs });
-  if (plan && plan.sources.length >= 2) return { kind: "reason", plan };
   const compare = compareQuestion(text, { entries: withDocs });
-  if (compare) return { kind: "compare", compare };
+  // R17: a comparison keeps its route; the plan rides along so the app can reason over it and fall
+  // back to the R8 side-by-side quotes when reasoning finds nothing.
+  if (compare) return plan ? { kind: "compare", compare, plan } : { kind: "compare", compare };
+  if (plan && plan.sources.length >= 2) return { kind: "reason", plan };
   const book = planBookRequest(text, { entries, recentFound });
   if (book) return { kind: "book", book };
   const named = docReference(text, docs);
