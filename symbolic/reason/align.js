@@ -9,7 +9,7 @@ import { areOpposite, docFreq, neighbours, opposites, synonyms } from "./graph.j
 
 const LIGHT = new Set(("come came cometh coming made make maketh making let called call went go goeth going take taken took give given gave giveth know knew known knoweth see saw seen seeth put bring brought set look sent send saying say saith said according among now first three two four five many part side off away forth pass passed way time times day days great place thing things men man one also shall unto like upon every therefore thus even yet still whole within without hath doth thee thine thy ye art become became get got keep kept hold held stand stood find found use used need way much well good can will must should").split(" "));
 const POSITIVE = new Set(("good blessed bless blest wise wisdom righteous righteousness holy virtue virtuous joy peace love honour honor glory pure purity truth true just justice mercy merciful kind gentle humble humility perfect perfection strength strong life light freedom free calm content happy happiness rest safe safety right noble").split(" "));
-const NEGATIVE = new Set(("evil wicked wickedness sin sinful sinner fool foolish folly shame grief sorrow suffering suffer destroy destruction vain vanity curse cursed death die dead fear hate hatred anger wrath pride proud lust greed greedy envy enemy danger harm pain misery ignorance ignorant wrong unjust impure unclean darkness bondage weak weakness").split(" "));
+const NEGATIVE = new Set(("evil wicked wickedness sin sinful sinner fool foolish folly shame grief sorrow suffering suffer destroy destruction vain vanity curse cursed death die dead fear hate hatred anger wrath pride proud lust greed greedy envy enemy danger harm pain misery ignorance ignorant wrong unjust impure unclean darkness bondage weak weakness captive captivity slave slavery fetter fetters chains bound snare").split(" "));
 const BY = /\b(?:by|through|with)\s+((?:[a-z]+\s+){0,2}[a-z]+)/gi;
 
 function meaningful(s, focus) {
@@ -45,7 +45,7 @@ function wordOf(s, items) {
   return null;
 }
 
-const WINDOW = 6;
+const WINDOW = 3;
 
 function evaluation(claim, s) {
   // +1 when the passage speaks of s with praise words close to it (within WINDOW words), -1 with
@@ -60,10 +60,11 @@ function evaluation(claim, s) {
   const near = new Set();
   for (const i of at) for (let j = Math.max(0, i - WINDOW); j <= Math.min(toks.length - 1, i + WINDOW); j += 1) if (j !== i && toks[j] && toks[j] !== s) near.add(toks[j]);
   for (const t of near) {
-    if (POSITIVE.has(t)) pos += claim.negScope.has(t) ? -1 : 1;
-    if (NEGATIVE.has(t)) neg += claim.negScope.has(t) ? -1 : 1;
+    if (areOpposite(t, s)) continue; // "war ... peace" is a contrast, not praise of war
+    if (POSITIVE.has(t)) pos += negatedHere(claim.text, t) ? -1 : 1;
+    if (NEGATIVE.has(t)) neg += negatedHere(claim.text, t) ? -1 : 1;
   }
-  if (claim.negScope.has(s)) [pos, neg] = [neg, pos];
+  if (negatedHere(claim.text, s)) [pos, neg] = [neg, pos];
   if (pos > neg) return 1;
   if (neg > pos) return -1;
   return 0;
@@ -233,11 +234,13 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const mA = fa ? mastered(p.a.text, fa) : null;
       const mB = fa ? mastered(p.b.text, fa) : null;
       // Being free of a thing and mastering it point the same way.
-      const flips = fa ? nA !== nB && !mA && !mB : false;
+      const flips = fa ? nA !== nB && !mA && !mB && !(nA ? evB < 0 : evA < 0) : false;
       const evA = fa ? evaluation(p.a.claim, fa) : 0;
       const evB = fa ? evaluation(p.b.claim, fa) : 0;
-      if ((mA || nA) && (mB || nB)) {
-        findings.push({ type: "agree", evidence: [p.a.id, p.b.id], on: fa, overcome: fa, mA, mB, nA, nB, shared: p.shared.slice(0, 3), cos: p.cos, strength: 0.75 });
+      const againstA = Boolean(mA || nA || evA < 0);
+      const againstB = Boolean(mB || nB || evB < 0);
+      if (fa && (mA || nA || mB || nB) && againstA && againstB) {
+        findings.push({ type: "agree", evidence: [p.a.id, p.b.id], on: fa, overcome: fa, mA, mB, nA, nB, mixed: !((mA && mB) || (nA && nB)), shared: p.shared.slice(0, 3), cos: p.cos, strength: 0.75 });
         seen.add(key);
         continue;
       }

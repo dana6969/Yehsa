@@ -169,7 +169,11 @@ export function phraseBetween(text, a, b, maxWords = 12) {
     if (hi - lo + 1 <= maxWords && (!best || hi - lo < best[1] - best[0])) best = [lo, hi];
   }
   if (!best) return null;
-  return words.slice(best[0], best[1] + 1).join(" ").replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, "");
+  // A word of context either side when it fits ("by works was faith made perfect").
+  let [lo, hi] = best;
+  if (hi - lo + 1 < maxWords && lo > 0 && !/[.;:!?]$/.test(words[lo - 1])) lo -= 1;
+  for (let k = 0; k < 2 && hi - lo + 1 < maxWords && hi < words.length - 1 && !/[.;:!?,]$/.test(words[hi]); k += 1) hi += 1;
+  return words.slice(lo, hi + 1).join(" ").replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, "");
 }
 
 // "X is the beginning of Y", "X is the root of Y": a stated relation.

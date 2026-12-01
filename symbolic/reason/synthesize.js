@@ -77,6 +77,7 @@ function sentenceFor(f, ctx) {
         };
         const pa = piece(a, f.mA, f.nA);
         const pb = piece(b, f.mB, f.nB);
+        if (f.mixed) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} speak against ${w(f.overcome)} ("${f.mA || f.nA ? pa : ph(a, f.overcome)}"; "${f.mB || f.nB ? pb : ph(b, f.overcome)}").`;
         if (!f.mA && !f.mB) return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} speak of being without ${w(f.overcome)} ("${pa}"; "${pb}").`;
         return `Both ${t(a)} ${n(a)} and ${t(b)} ${n(b)} treat ${w(f.overcome)} as something to get the better of ("${pa}"; "${pb}").`;
       }
@@ -136,7 +137,7 @@ function sentenceFor(f, ctx) {
       if (f.how === "a-causes-b") return `${t(a)} ${n(a)} links them as cause and effect: ${A} leads to ${B}.`;
       if (f.how === "b-causes-a") return `${t(a)} ${n(a)} links them as cause and effect: ${B} leads to ${A}.`;
       if (f.how === "opposites") return `${t(a)} ${n(a)} sets ${A} against ${B}, and the dictionary treats them as opposites.`;
-      if (f.how === "one-without-other") return `${t(a)} ${n(a)} names ${A} and ${B} together, with one negated ("${clip(ctx.byId(a)?.text, 12)}").`;
+      if (f.how === "one-without-other") return `${t(a)} ${n(a)} names ${A} and ${B} together, with one negated ("${f.phrase || clip(ctx.byId(a)?.text, 12)}").`;
       if (f.how === "stated") return `${t(a)} ${n(a)} states the link outright: "${f.phrase}".`;
       return `${t(a)} ${n(a)} names ${A} and ${B} together ("${f.phrase || ph(a, f.b) || clip(ctx.byId(a)?.text, 12)}").`;
     }
