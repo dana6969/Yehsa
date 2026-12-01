@@ -9,7 +9,7 @@ import { transmitNote } from "./ble_provider.js";
 import { chunkEnvelope, meshChunkText } from "../../symbolic/peer_chat.js";
 import { pairingCode } from "../../symbolic/online/pairing.js";
 import { safetyNumber } from "../../symbolic/online/safety.js";
-import { onlineSnapshot, useOnline } from "./online_link.js";
+import { ensureOnline, onlineSnapshot, useOnline } from "./online_link.js";
 import { queueServiceText } from "../../symbolic/phone_mesh.js";
 import { DEFAULT_MINUTES, PARTY_RULES, VERIFY_FAIL_TEXT, addMember, extendSession, partyNotices, refreshSafety, buildUpdates, cardFromText, dueForUpdate, emptyRoster, isSharing, noteSent, removeMember, shareLine, startSession, stopSession, tickSession, timeLeftText, verifiedMembers, verifyMember } from "../../symbolic/hunt/party.js";
 
@@ -28,6 +28,9 @@ export function usePartyTicker({ position, mesh, setMesh }) {
   meshRef.current = mesh;
   useEffect(() => {
     getOrCreateIdentity().then((result) => { meRef.current = result.identity || null; });
+    // Opens the sealed contacts once so Online (if the person left it on) carries party updates
+    // even when People was not opened this run. No socket opens while Online is off.
+    ensureOnline().catch(() => {});
   }, []);
   useEffect(() => {
     const timer = setInterval(async () => {
