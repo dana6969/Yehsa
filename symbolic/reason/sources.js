@@ -97,7 +97,7 @@ export function bibleBookSource(kjv, catalogSource) {
 export function bookSource(book) {
   const s = sourceFromBook(book);
   if (!s) return null;
-  return { ...s, kind: String(s.id).startsWith("doc:") ? "document" : "book", domain: domainOf(s) };
+  return { ...s, pages: book.pages, kind: String(s.id).startsWith("doc:") ? "document" : "book", domain: domainOf(s) };
 }
 
 export function notesSource(passages) {

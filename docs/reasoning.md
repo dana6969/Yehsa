@@ -88,6 +88,54 @@ stored next to it.
    text of the quotes it cites; a sentence with any other word is dropped (counted in `dropped`, logged
    with `REASON_DEBUG=1`). With no passage at all the analysis says "Not enough evidence ...".
 
+## nr2 (REASON_VERSION "nr2")
+
+What changed, by the failure patterns of the first blind score:
+
+1. **Routing.** `planReasoning` runs before any other route. Multi-part, several-source, compare, agree,
+   relate, a quoted line ("which book says '...'"), a book the library lacks, and a part weighed against
+   an earlier one ("what does Jesus say instead?") all plan. The Constitution section path is only for a
+   pure single part. Safety/medical questions are still never planned (`coreOnly`). Several questions
+   about one saved document keep the named-document path. `getMappedAction` is untouched.
+2. **Sources and completeness.** Bible books are their own sources (`names.js`, all 66 books, ambiguous
+   names like "James" need a reference or scripture context). A quoted line is found by searching the
+   text (`findLine`). The How sure line says "Every source you named was quoted" only when it is true;
+   otherwise "Quoted: A, B. Nothing quoted from C."
+3. **Cross-domain.** Each part of a question gets its own subject and its own meaning vector; "what A
+   says about X and what B says about Y" gives each source its own subject (`focusBy`). A part that only
+   points back ("does the Bible agree with it?") is embedded with what it points to.
+4. **Analysis.** `stance.js` reads where a passage stands on the subject from its own words: refusal
+   ("I will not fight"), prohibition ("Thou shalt not", archaic "Swear not"), order ("Fight!", "Love your
+   enemies"), protection ("shall not be infringed"), overcoming / being without, the means named ("by
+   faith, without the deeds"; "by works, and not by faith only"), and praise or blame said *of* the
+   subject (adjacent, after "is", or after it when it opens the clause; concessions skipped). `verdict.js`
+   turns two sides' stances into an explicit line: "Verdict: they agree / disagree / partly / not clear",
+   with each side's quoted words. A rule and its reversal ("it hath been said ... But I say unto you") is
+   read as a reversal; neighbouring verses are pulled in so both are quoted. Speakers (Arjuna, Krishna,
+   Jesus ...) label their side. Shared-word "emphasis" lines are gone; a cause is stated only when both
+   halves are complete.
+5. **References.** Each place is bound to the book named next to it ("Proverbs 16:18 and the Tao Te
+   Ching" is never Tao 16.18; "ATP 4-02.11" is never verse 11). Ranges are honoured (first and last verse
+   and the ones between most on the subject), every exact place is quoted, chapter-only Bible refs and
+   "chapter 8 and chapter 78" continuations work.
+6. **Polysemy.** Front matter, Gutenberg boilerplate and editor apparatus are excluded; the per-part
+   meaning vector re-ranks candidates; a dictionary synonym counts for a stance only when the stance is
+   explicit (never for praise/blame read off nearby words).
+7. **Confidence and not enough evidence.** High only when every named source and place was found and
+   any verdict asked for rests on explicit stance. Anything missing makes it Low. A book the library
+   lacks, a quoted line no book has, or a named source with nothing on the subject gets a "Not enough
+   evidence in your library: ..." section, with `answered: true` so the phone shows it rather than
+   falling back. One named source asked about one subject (`probePlan`) is checked first on the phone:
+   if that source has nothing, the answer is "not enough evidence"; otherwise the ordinary answer runs.
+   The core miss line is now "Not enough evidence in your library to answer this offline. Save it to look
+   up next time you're online?"; with live look-ups on, the message says so before searching.
+
+Fresh sets (written for nr2 from verified passages, distinct from the dev set and the private blind set):
+`eval/reasoning/fresh_set.mjs` (64 items, used while developing) and `eval/reasoning/fresh_set2.mjs`
+(24 items, written after the changes and first scored without tuning). Run with
+`node eval/reasoning/fresh_run.mjs out.json [--set2]`. A verdict only counts as an explicit
+"Verdict:" line. Unit tests: `test_nr2_reason.mjs`.
+
 ## Where it runs
 
 * `routeAsk` (`symbolic/reasoning/ask_route.js`): section -> compare (now carries a reasoning plan) ->
@@ -113,7 +161,8 @@ stored next to it.
 * Dev set: `node eval/reasoning/dev_run.mjs [out.json]` (38 questions in `eval/reasoning/dev_set.mjs`,
   written for development; exit 1 on any wrong item).
 * Bench: `node eval/reasoning/bench_box.mjs out.json`.
-* Unit tests: `test_native_reason.mjs` (in `npm test`).
+* Unit tests: `test_native_reason.mjs`, `test_nr2_reason.mjs` (in `npm test`).
+* Fresh sets: `node eval/reasoning/fresh_run.mjs out.json [--set2] [--only=ids]`.
 
 ## Results (box, Intel Xeon x86, node 24, bge-small int8 through onnxruntime-node)
 
@@ -129,9 +178,10 @@ stored next to it.
 
 ## Limits (known)
 
-* Rule-based claim reading under-claims: it says "different emphasis" or "neither clearly agree nor
-  clearly disagree" rather than invent a disagreement. No pronoun resolution, no long-range negation,
-  no irony; archaic "verb not" is ignored on purpose.
+* Rule-based stance reading under-claims: when no explicit stance is read it says "Verdict: not clear
+  from these passages" rather than invent one. No pronoun resolution, no long-range negation, no irony,
+  no inference across concepts (Exodus "not kill" against Krishna's "fight" is read as not clear).
+  Praise/blame comes from a small word list and can misread poetry (the Tao praising weakness).
 * Agreement is evidence that passages use similar language, not that the authors meant the same; the
   How sure line says so.
 * Emphasis words are chosen by graph strength and can be dull (place names, "chapter").

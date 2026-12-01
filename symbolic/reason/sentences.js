@@ -2,7 +2,7 @@
 // re-read from the library text at exactly the place it came from.
 import { cleanQuote } from "../reasoning/quote_clean.js";
 
-const FURNITURE = /^(?:here endeth|contents|index|figure \d|table \d|page \d)|\b(?:project gutenberg|copyright|all rights reserved|isbn)\b/i;
+const FURNITURE = /^(?:here endeth|contents|index|figure \d|table \d|page \d|title:|author:|editor:|credits:|language:|translator:|illustrated by|transcriber)|\b(?:project gutenberg|gutenberg|copyright|all rights reserved|isbn|ebook|e-text|etext|release date|produced by|this file|www\.|https?:)\b/i;
 
 export function norm(text) {
   return String(text || "").replace(/\s+/g, " ").trim();

@@ -11,9 +11,11 @@
 // an embedder, reasonCompose() runs on the word index alone. Pure: no storage, no network, no clock.
 // Never on getMappedAction's path.
 import { bridges } from "./graph.js";
-import { planReasoning } from "./plan.js";
+import { planReasoning, probePlan } from "./plan.js";
 import { candidatesFor, gatherCandidates, resolveTargets, selectEvidence } from "./evidence.js";
 import { alignIntent } from "./align.js";
+import { verdictOf, sideStance } from "./verdict.js";
+import { NEW_RULE, OLD_RULE } from "./stance.js";
 import { synthesize } from "./synthesize.js";
 import { contentStems, phraseBetween } from "./claims.js";
 import { docFreq } from "./graph.js";
@@ -41,7 +43,98 @@ function linkThrough(aItems, bItems, a, b) {
   return best;
 }
 
-export const REASON_VERSION = "nr1";
+// "artificial intelligence", not "artificial and intelligence", when the words stand together in the question.
+function joinFocus(ws, question) {
+  if (ws.length < 2) return ws[0] || "";
+  const q = String(question || "").toLowerCase();
+  const phrase = ws.join(" ");
+  if (q.includes(phrase.toLowerCase())) return phrase;
+  return ws.join(" and ");
+}
+
+const VERDICT_KINDS = /^(?:agree|conflict|compare)$/;
+const label = (title) => String(title || "").replace(/\s*\((?:Legge|Muller|Arnold|Mead|Williams, 1862|KJV)\)\s*/g, " ").replace(/\s+/g, " ").trim();
+
+/** Merge an intent's real (non-bridge) groups by source. */
+function sourceSides(it) {
+  const m = new Map();
+  for (const g of it.groups) {
+    if (g.bridge) continue;
+    if (!m.has(g.source.id)) m.set(g.source.id, { label: label(g.source.title), sourceId: g.source.id, items: [] });
+    const side = m.get(g.source.id);
+    for (const e of g.items) if (!side.items.some((x) => x.id === e.id)) side.items.push(e);
+  }
+  // A Bible book is named by its book ("Romans"), not "Bible".
+  for (const side of m.values()) if (/^scripture:/.test(side.sourceId) && side.items[0]) side.label = String(side.items[0].title || "").split(", ")[1] || side.label;
+  return [...m.values()];
+}
+
+/**
+ * Stance findings: a verdict per agree/conflict/compare part (and per part weighed against an
+ * earlier one), and a "says" line for each source the verdict does not already cover. Word-matching
+ * findings (emphasis, shared words, dictionary opposites) give way to a verdict.
+ */
+function addVerdicts(plan, intents) {
+  for (const it of intents) {
+    const intent = it.intent;
+    const sides = sourceSides(it);
+    let v = null;
+    if (intent.against != null && intents[intent.against]) {
+      const P = intents[intent.against];
+      const pItems = sourceSides(P).flatMap((s) => s.items);
+      const pIds = new Set(pItems.map((e) => e.id));
+      const qAll = sides.flatMap((s) => s.items);
+      const qOwn = qAll.filter((e) => !pIds.has(e.id));
+      const qItems = qOwn.length ? qOwn : qAll;
+      const name = (x, fb) => x.intent.speakers?.[0]?.name || fb;
+      v = verdictOf([
+        { label: name(P, label(sourceSides(P)[0]?.label) || "the first part"), sourceId: null, items: pItems },
+        { label: name(it, sides[0]?.label || "the second part"), sourceId: null, items: qItems }
+      ], [...new Set([...intent.focus, ...P.intent.focus])], { against: true });
+      if (v) {
+        // The earlier part's passages are read here too: put them in this part's groups for numbering.
+        const known = new Set(sides.flatMap((s) => s.items.map((e) => e.id)));
+        const need = pItems.filter((e) => v.evidence.includes(e.id) && !known.has(e.id));
+        if (need.length) it.groups.push({ source: { id: "against", title: "against" }, items: need, bridge: true });
+      }
+    } else if (VERDICT_KINDS.test(intent.kind) || plan.why === "agreement or conflict" && (intent.sources || []).length >= 2) {
+      // A source this part shares with an earlier one ("What does the Second Amendment say, and does
+      // the Tao agree?"): what was read for it there is its side here too.
+      for (const id of intent.sources || []) {
+        const before = intents.slice(0, intents.indexOf(it)).flatMap((x) => sourceSides(x)).filter((s) => s.sourceId === id).flatMap((s) => s.items);
+        if (!before.length) continue;
+        let side = sides.find((s) => s.sourceId === id);
+        if (!side) { side = { label: before[0] && /^scripture:/.test(id) ? String(before[0].title || "").split(", ")[1] : label(before[0].citeTitle || before[0].title), sourceId: id, items: [] }; sides.push(side); }
+        const extra = before.filter((e) => !side.items.some((x) => x.id === e.id));
+        side.items = side.items.length ? [...side.items, ...extra] : extra;
+        if (extra.length) it.groups.push({ source: { id: `earlier:${id}`, title: "earlier" }, items: extra, bridge: true });
+      }
+      if (sides.length >= 2) {
+        v = verdictOf(sides.map((s) => ({ ...s, terms: intent.focusBy?.[s.sourceId] || null })), intent.focus);
+      } else if (sides.length === 1) {
+        const items = sides[0].items;
+        const old = items.find((e) => OLD_RULE.test(e.text));
+        if (old && items.some((e) => e.id !== old.id && NEW_RULE.test(e.text))) {
+          v = verdictOf([{ ...sides[0], items: [old] }, { ...sides[0], items: items.filter((e) => e.id !== old.id) }], intent.focus, { against: true });
+        }
+      }
+    }
+    const covered = new Set(v ? v.evidence : []);
+    const says = [];
+    if (!v || v.verdict === "unclear" || v.verdict === "gap") {
+      for (const s of sides) {
+        if (!s.items.length || s.items.some((e) => covered.has(e.id))) continue;
+        const st = sideStance(s.items, intent.focusBy?.[s.sourceId] || intent.focus);
+        const pick = [...st.values()].find((x) => x.sign)?.pick;
+        if (pick) says.push({ type: "says", evidence: [pick.id], how: pick.how, phrase: pick.phrase, term: pick.term, strength: 0.5 });
+      }
+    }
+    const WORDY = v ? /^(?:emphasis|agree|tension|contrast|self-tension|no-self-tension)$/ : /^emphasis$/;
+    it.findings = [...(v ? [v] : []), ...says, ...it.findings.filter((f) => !WORDY.test(f.type))];
+  }
+}
+
+export const REASON_VERSION = "nr2";
 
 // The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
@@ -55,8 +148,8 @@ function surface(s, items, question) {
 }
 
 /** Phase 1 (sync). lib: { verses: Map, plain: [source], scripture: { index, passages } | null }. */
-export function reasonCandidates(plan, lib, { queryVector = null } = {}) {
-  const gathered = gatherCandidates(plan, lib, { queryVector });
+export function reasonCandidates(plan, lib, { queryVector = null, intentVectors = null } = {}) {
+  const gathered = gatherCandidates(plan, lib, { queryVector, intentVectors });
   // Two ideas asked about together: also look for a third idea each one travels with (the concept
   // graph), so a link can be shown through it when no passage names both.
   gathered.bridgeSlots = [];
@@ -69,7 +162,7 @@ export function reasonCandidates(plan, lib, { queryVector = null } = {}) {
       for (const side of [[a, z], [z, b]]) {
         for (const target of targets) {
           if (plan.scope === "named" && !intent.sources.includes(target.catalog?.id)) continue;
-          const candidates = candidatesFor(target.source, side, { queryVector, scripture: lib?.scripture, k: 3 }).filter((c) => c.cov >= 1);
+          const candidates = candidatesFor(target.source, side, { queryVector: intentVectors?.[ii] || queryVector, scripture: lib?.scripture, k: 3 }).filter((c) => c.cov >= 1);
           if (candidates.length) gathered.bridgeSlots.push({ intent: ii, z, side, target, candidates });
         }
       }
@@ -135,16 +228,17 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       groups: groups.filter((g) => !g.bridge || g.items.length),
       findings: al.findings,
       wordOf: (s) => surface(s, items, plan.question) || al.wordOf(s),
-      focusWord: (intent.pair ? focusWords.slice(0, 2) : focusWords.slice(0, 3)).join(" and ") || "this"
+      focusWord: joinFocus(intent.pair ? focusWords.slice(0, 2) : focusWords.slice(0, 3), plan.question) || "this"
     };
   });
+  addVerdicts(plan, intents);
   // Bridge items live in their own group for numbering; requested-source gaps are per real source only.
   const forWriting = intents.map((it) => ({ ...it, groups: it.groups }));
   const written = synthesize(plan, forWriting, { missing: gathered.missing });
   const first = written.quotes.find((q) => q.readerId);
   const citations = written.quotes.map((q, i) => ({ n: i + 1, sourceId: q.sourceId, sourceName: q.citeTitle || q.title, title: q.title, ref: q.where, page: q.page, readerId: q.readerId, chunkId: q.chunkId, start: q.start, end: q.end, verified: q.verified, exact: Boolean(q.exact) }));
   return {
-    answered: written.quotes.length > 0,
+    answered: written.quotes.length > 0 || written.insufficient,
     voiced: true,
     kind: "reasoned",
     noOffer: true,
@@ -164,6 +258,8 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       analysis: written.analysis,
       findings: intents.map((it) => it.findings.map((f) => ({ type: f.type, evidence: f.evidence, strength: f.strength }))),
       confidence: written.confidence,
+      verdicts: intents.map((it) => it.findings.filter((f) => f.type === "verdict").map((f) => ({ verdict: f.verdict, how: f.how || null }))),
+      insufficient: written.insufficient,
       missing: (gathered.missing || []).map((m) => ({ id: m.catalog?.id || m.id || null, source: m.catalog?.title || m.title, reason: m.reason, ref: m.ref || null })),
       dropped: written.dropped
     },
@@ -198,4 +294,9 @@ export function evidenceVectors(scripture, passageVector) {
   };
 }
 
-export { planReasoning };
+/** A probe (probePlan) answers only when the one named source has nothing at all on the subject. */
+export function probeSaysNone(result) {
+  return Boolean(result && result.reasoning?.insufficient && !(result.passages || []).length);
+}
+
+export { planReasoning, probePlan };

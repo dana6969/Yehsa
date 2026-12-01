@@ -152,6 +152,8 @@ import { pendingLine } from "../../symbolic/library/book_request.js";
 import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answer.js";
 import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relation.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
+import { probePlan } from "../../symbolic/reason/plan.js";
+import { probeSaysNone } from "../../symbolic/reason/reason.js";
 import { isExactRef } from "../../symbolic/library/exact_ref.js";
 import { compareAnswer } from "../../symbolic/reasoning/compare_sources.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
@@ -1226,6 +1228,26 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     // answered from the book or document itself, never from a web search.
     const routed = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
     const route = skipReason && routed?.kind === "reason" ? null : routed;
+    // nr2: one named source asked about one subject ("what does the Bible say about dinosaurs?"): check
+    // that source first, and say "not enough evidence in your library" when it has nothing on it. When
+    // it has something, the ordinary answer runs as before.
+    const probe = !skipReason && (!route || (route.kind === "book" && route.book?.entry)) ? probePlan(effective, { entries: libraryEntriesNow() }) : null;
+    if (probe) {
+      reasonOnPhone(effective, probe).then((got) => {
+        if (!probeSaysNone(got?.result)) {
+          runAsk(raw, { speak, skipReason: true });
+          return;
+        }
+        stopProse();
+        setQuestion("");
+        setNotice(null);
+        pushMessage({ role: "you", text: typed });
+        setPhase("ready");
+        pushMessage({ role: "yehsa", ...reasonMessage(got.result) });
+        if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+      }).catch(() => runAsk(raw, { speak, skipReason: true }));
+      return;
+    }
     const wantsBook = route?.kind === "book" ? route.book : null;
     if (wantsBook) {
       stopProse();
@@ -1598,7 +1620,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           // A miss offers Look it up. With live look-ups on, it looks right away; the answer still waits for Keep or Toss.
           setPhase("miss");
           if (web.store.enabled) {
-            const id = pushMessage({ role: "yehsa", text: `Not in my notes yet. Searching the web now. Only the words "${webLearn.query(text, { homeState: homeStateNow() })}" leave this phone.`, question: text });
+            const id = pushMessage({ role: "yehsa", text: `Not enough evidence in your library to answer this offline. Live look-ups are on, so I'm searching the web now. Only the words "${webLearn.query(text, { homeState: homeStateNow() })}" leave this phone.`, question: text });
             lookUpLive(text, id);
           } else {
             const missId = pushMessage({ role: "yehsa", text: MISS_OFFER, lookupOffer: { question: text }, question: text });

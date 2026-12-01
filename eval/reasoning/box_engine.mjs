@@ -1,7 +1,7 @@
 // Box (x86, node) engine for the native reasoning layer: the same pure code the phone runs
 // (symbolic/reason/*), the same library files, the same bge-small model through onnxruntime-node.
 // Every timing is a real clock reading on this box. NOT phone numbers.
-import { planReasoning } from "../../symbolic/reason/reason.js";
+import { planReasoning, probePlan, probeSaysNone } from "../../symbolic/reason/reason.js";
 import { runReasoning } from "../../symbolic/reason/run.js";
 import { loadNodeLibrary, nodeSources, documentFromText } from "../../symbolic/reason/node_library.mjs";
 import { loadNodeEmbedder, modelAvailable } from "../../symbolic/meaning/embed_node.js";
@@ -33,7 +33,10 @@ export async function makeEngine({ docs = BOX_DOCS, meaning = modelAvailable() }
   async function answer(q) {
     const a = performance.now();
     const route = routeAsk(q, { entries, docs: docMetas });
-    const plan = route?.plan || (route ? null : planReasoning(q, { entries }));
+    // A one-source subject question the routes leave to the book or core path: the phone first checks
+    // the source has anything on it (probePlan), and says "not enough evidence" when it has nothing.
+    const probe = !route?.plan && (!route || route.kind === "book") ? probePlan(q, { entries }) : null;
+    const plan = route?.plan || probe || (route ? null : planReasoning(q, { entries }));
     if (!plan) return { route: route?.kind || "core", plan: null, result: null, ms: { plan: performance.now() - a } };
     const b = performance.now();
     const run = await runReasoning(plan, {
@@ -53,7 +56,8 @@ export async function makeEngine({ docs = BOX_DOCS, meaning = modelAvailable() }
       passageVector: (t) => cache.get(`p:${t}`) || null,
       book: async (id) => books.get(id) || null
     });
-    return { route: route?.kind || "reason", plan, result: run.result, embedded: run.embedded, meaning: run.meaning, ms: { plan: b - a, ...run.ms, total: b - a + run.ms.total, firstUseful: b - a + run.ms.firstUseful } };
+    if (probe && plan === probe && !probeSaysNone(run.result)) return { route: route?.kind || "core", plan: null, result: null, ms: { plan: b - a, ...run.ms, total: b - a + run.ms.total } };
+    return { route: probe && plan === probe ? "probe" : route?.kind || "reason", plan, result: run.result, embedded: run.embedded, meaning: run.meaning, ms: { plan: b - a, ...run.ms, total: b - a + run.ms.total, firstUseful: b - a + run.ms.firstUseful } };
   }
   return { answer, lib, entries, docMetas, books, meaning: Boolean(embedder), libraryMs, modelMs };
 }

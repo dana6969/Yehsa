@@ -2,6 +2,7 @@
 // test: plan -> candidates -> one batch of sentence vectors -> compose -> reader pages. The caller
 // supplies the I/O (library, embedder, vector cache, reader books, clock); nothing here loads a file
 // or touches the network. Every ms value is a reading of the caller's clock.
+import { contentStems } from "./claims.js";
 import { evidenceVectors, reasonCandidates, reasonCompose } from "./reason.js";
 import { locatePage } from "./locate.js";
 
@@ -21,8 +22,27 @@ export async function runReasoning(plan, io) {
   const t0 = now();
   let qv = null;
   if (io.queryVector && !(io.deadline && now() > io.deadline)) qv = await io.queryVector(plan.question).catch(() => null);
+  // Each part of a several-part question gets its own meaning vector, so one part's subject (and the
+  // sense of a shared word, "arms" as weapons or as limbs) does not steer the passages read for another.
+  let iv = null;
+  if (qv && io.queryVector && (plan.intents.length > 1 || plan.intents.some((i) => i.focusBy))) {
+    iv = [];
+    for (const it of plan.intents) {
+      if (io.deadline && now() > io.deadline) { iv.push(null); continue; }
+      // A part that only points back ("does the Bible agree with it?") is read with what it points to:
+      // its quoted line, or the part before.
+      const own = new Set(contentStems(it.text));
+      const ii = plan.intents.indexOf(it);
+      const prev = plan.intents[ii - 1];
+      const text = it.focus.some((f) => own.has(f)) ? it.text
+        : it.lines?.length ? it.lines.join(" ")
+          : prev ? `${prev.lines?.length ? prev.lines.join(" ") : prev.text} ${it.text}` : it.text;
+      // eslint-disable-next-line no-await-in-loop
+      iv.push(text === plan.question ? qv : await io.queryVector(text).catch(() => null));
+    }
+  }
   const t1 = now();
-  const gathered = reasonCandidates(plan, io.lib, { queryVector: qv });
+  const gathered = reasonCandidates(plan, io.lib, { queryVector: qv, intentVectors: iv });
   const t2 = now();
   const need = gathered.needVectors;
   let embedded = 0;

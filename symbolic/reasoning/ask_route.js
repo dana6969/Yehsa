@@ -6,7 +6,8 @@
 //   3. a named saved document ("using The Encyclopedia of World History you just read: ...")
 //   4. a broad many-part analysis question (synthesis across everything on the phone)
 //   5. R9: a short two-sided history question ("Muslims and Romans"): how the two relate
-//   R17: a reasoning question (symbolic/reason/plan.js): two or more named sources with a
+//   nr2: the reasoning plan is read before every other route; section lookup only for a pure single
+//   Constitution part. R17: a reasoning question (symbolic/reason/plan.js): two or more named sources with a
 //   comparison, agreement or contradiction asked of a source, how two ideas relate, or several
 //   questions in one about the library. Multi-source reasoning runs where "compare" did; the
 //   single-source and whole-library kinds run after the R8/R9 routes so those keep their paths.
@@ -36,22 +37,29 @@ export function docAliases(title) {
 }
 
 export function routeAsk(text, { entries = [], recentFound = null, docs = [] } = {}) {
-  // R10: "what's my second amendment", "article 1 section 8 of the constitution", "the preamble":
-  // the exact part of the Constitution (a downloaded copy first, else the one bundled on the phone).
-  const section = parseSectionRef(text);
-  if (section?.constitution && sectionLookup(text, section)) return { kind: "section", section };
-  // Two or more named sources ("compare the Tao Te Ching and the Gita on X") before a
-  // single-book request, so "what do A and B say about X" is not treated as one title to download.
   const isDoc = (e) => e?.kind === "document" || /^doc:/.test(String(e?.id || ""));
   const listed = entries.map((e) => (isDoc(e) ? { ...e, aliases: [...new Set([...(e.aliases || []), ...docAliases(e.title)])] } : e));
   const listedIds = new Set(listed.map((e) => e.id));
   const withDocs = [...listed, ...docs.map((d) => ({ id: d.docId ? `doc:${d.docId}` : `doc:${d.id}`, docId: d.docId || d.id, title: d.title, aliases: docAliases(d.title), kind: "document" })).filter((e) => !listedIds.has(e.id))];
+  // nr2: a reasoning question is recognised first: several named sources (or a book named by a quoted
+  // line, or one the library does not hold), several parts, agree / contradict / compare / relate, one
+  // part weighed against another. planReasoning returns null for a pure single lookup, so "what's my
+  // second amendment", "Tao Te Ching chapter 8" and "summary of kubark" keep their own paths below.
   const plan = planReasoning(text, { entries: withDocs });
+  // R10: "what's my second amendment", "article 1 section 8 of the constitution", "the preamble":
+  // the exact part of the Constitution (a downloaded copy first, else the one bundled on the phone),
+  // only when the question is that lookup and nothing more.
+  const section = parseSectionRef(text);
+  if (!plan && section?.constitution && sectionLookup(text, section)) return { kind: "section", section };
+  // Two or more named sources ("compare the Tao Te Ching and the Gita on X") before a
+  // single-book request, so "what do A and B say about X" is not treated as one title to download.
   const compare = compareQuestion(text, { entries: withDocs });
   // R17: a comparison keeps its route; the plan rides along so the app can reason over it and fall
   // back to the R8 side-by-side quotes when reasoning finds nothing.
   if (compare) return plan ? { kind: "compare", compare, plan } : { kind: "compare", compare };
-  if (plan && plan.sources.length >= 2) return { kind: "reason", plan };
+  // Several questions about one saved document stay with that document's own path (named-doc, below).
+  const oneSourceParts = plan && plan.why === "several questions in one" && plan.sources.length === 1 && /^doc:/.test(String(plan.sources[0].id)) && !plan.absent?.length;
+  if (plan && !oneSourceParts && (plan.why !== "across the library" || plan.sources.length || plan.absent?.length)) return { kind: "reason", plan };
   const book = planBookRequest(text, { entries, recentFound });
   if (book) return { kind: "book", book };
   const named = docReference(text, docs);

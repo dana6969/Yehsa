@@ -8,12 +8,14 @@
 // Every evidence item keeps its source, place, chunk id and character offsets, and is checked to
 // still sit at those offsets in the library text. Pure: no storage, no network.
 import { cachedIndex, search } from "../reasoning/bm25.js";
-import { exactAnswer } from "../library/exact_ref.js";
+import { exactAnswer, resolveExactRef } from "../library/exact_ref.js";
+import { findSection } from "../docs/section_ref.js";
+import { stem as bmStem } from "../reasoning/bm25.js";
 import { scoreAll, topK } from "../meaning/int8_index.js";
 import { contentStems, readClaim } from "./claims.js";
 import { docFreq, neighbours, synonyms } from "./graph.js";
 import { bibleBookSource } from "./sources.js";
-import { display, norm, unitSpans, verifySpan } from "./sentences.js";
+import { display, norm, sentenceSpans, unitSpans, verifySpan } from "./sentences.js";
 
 export const EVIDENCE = Object.freeze({
   perSource: 3,      // evidence sentences kept per (intent, source)
@@ -25,25 +27,87 @@ export const EVIDENCE = Object.freeze({
   strongCos: 0.78    // a sentence this close in meaning counts even with only related words
 });
 
+const lineNorm = (t) => String(t || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const normCache = new WeakMap();
+function normChunks(source) {
+  let m = normCache.get(source);
+  if (!m) {
+    m = source.chunks.map((c) => ` ${lineNorm(c.text)} `);
+    normCache.set(source, m);
+  }
+  return m;
+}
+
+/** The book a quoted line comes from, found by reading the text: { source, chunk } or null. */
+export function findLine(line, lib) {
+  const want = lineNorm(line);
+  if (want.split(" ").length < 3) return null;
+  const all = [...(lib?.verses?.values?.() || []), ...(lib?.plain || [])];
+  for (const source of all) {
+    const texts = normChunks(source);
+    for (let i = 0; i < texts.length; i += 1) if (texts[i].includes(` ${want} `) || texts[i].includes(want)) return { source, chunk: source.chunks[i] };
+  }
+  // Not word for word: the passage holding most of the line's words, in order of rarity (a misremembered line).
+  const words = [...new Set(want.split(" ").filter((w) => w.length >= 3))];
+  if (words.length < 3) return null;
+  let best = null;
+  for (const source of all) {
+    const texts = normChunks(source);
+    for (let i = 0; i < texts.length; i += 1) {
+      let got = 0;
+      for (const w of words) if (texts[i].includes(` ${w} `)) got += 1;
+      if (got / words.length >= 0.8 && (!best || got > best.got)) best = { source, chunk: source.chunks[i], got };
+    }
+  }
+  return best;
+}
+
+/** Whether a name is used in a source's text often enough to be someone or something in it. */
+function nameIn(source, name) {
+  const words = String(name || "").toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !/^(?:the|and|of)$/.test(w));
+  if (!words.length || !source?.chunks?.length) return 0;
+  const index = cachedIndex(`reason:${source.id}`, source.version || String(source.chunks.length), () => source.chunks);
+  return Math.min(...words.map((w) => index.df.get(bmStem(w)) || 0));
+}
+
 /** Which sources the plan reads, and which named ones are not on this phone. lib: { verses: Map, plain: [source] }. */
 export function resolveTargets(plan, lib) {
+  if (plan._targets && plan._targets.lib === lib) return { targets: plan._targets.targets, missing: plan._targets.missing.slice() };
   const targets = [];
   const missing = [];
   const verses = lib?.verses || new Map();
   const plain = lib?.plain || [];
+  // Works and people the library does not hold. A name only guessed from its shape ("what does X say")
+  // counts as missing only when no book on the phone uses it.
+  for (const a of plan.absent || []) {
+    if (a.kind === "unknown") {
+      const all = [...verses.values(), ...plain];
+      const home = all.map((s) => ({ s, n: nameIn(s, a.name) })).sort((x, y) => y.n - x.n)[0];
+      if (home && home.n >= 2) continue;
+    }
+    missing.push({ catalog: { id: `absent:${a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, title: a.name }, reason: "not-in-library", name: a.name });
+  }
   if (plan.scope === "library") {
     for (const s of verses.values()) targets.push({ source: s, catalog: null, ref: null });
     for (const s of plain) targets.push({ source: s, catalog: null, ref: null });
-    return { targets, missing };
+    plan._targets = { lib, targets, missing };
+    return { targets, missing: missing.slice() };
   }
   for (const c of plan.sources) {
+    if (c.kind === "quote") {
+      const got = findLine(c.line, lib);
+      if (got) targets.push({ source: got.source, catalog: c, ref: null, lineChunk: got.chunk });
+      else missing.push({ catalog: c, reason: "line-not-found", line: c.line });
+      continue;
+    }
     let s = verses.get(c.id) || null;
     if (!s && String(c.id).startsWith("scripture:")) s = bibleBookSource(verses.get("book:kjv"), c);
     if (!s) s = plain.find((p) => p.id === c.id || (c.docId && (p.docId === c.docId || p.id === `doc:${c.docId}`))) || null;
-    if (s) targets.push({ source: s, catalog: c, ref: plan.refs?.[c.id] || null });
+    if (s) targets.push({ source: s, catalog: c, ref: null });
     else missing.push({ catalog: c, reason: "not-on-phone" });
   }
-  return { targets, missing };
+  plan._targets = { lib, targets, missing };
+  return { targets, missing: missing.slice() };
 }
 
 /** A word without its common endings ("killing" -> "kill", "suffering" -> "suffer", "humility" -> "humil"). */
@@ -136,20 +200,101 @@ function item(source, chunk, span, extra) {
   };
 }
 
-/** The exact place named for a source, read from its structure. { evidence } or { missing }. */
-function exactEvidence(target) {
-  const { source, catalog, ref } = target;
-  if (source.kind !== "verses") return { missing: { catalog: catalog || source, reason: "no-exact-structure", ref } };
-  const alias = (catalog?.aliases || [])[0] || source.bookTitle || source.title;
+function rankWithin(chunks, focus, { verse = true, k = 3 } = {}) {
+  const groups = focus.length ? expandFocus(focus).groups : [];
+  const out = [];
+  for (const chunk of chunks) {
+    for (const span of unitSpans(chunk, { verse })) {
+      const stems = contentStems(span.raw);
+      out.push({ chunk, span, cov: groups.length ? coverage(stems, groups) : 0 });
+    }
+  }
+  const order = new Map(chunks.map((c, i) => [c, i]));
+  const hits = out.filter((x) => x.cov > 0).sort((a, b) => b.cov - a.cov || order.get(a.chunk) - order.get(b.chunk));
+  const picked = (hits.length ? hits : out).slice(0, k);
+  return picked.sort((a, b) => order.get(a.chunk) - order.get(b.chunk) || a.span.start - b.span.start);
+}
+
+const ROMAN_N = (n) => {
+  const table = [[100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let out = "";
+  let x = n;
+  for (const [v, r] of table) while (x >= v) { out += r; x -= v; }
+  return out;
+};
+
+/** The chunks of one chapter of a verse source ("Romans 13", "Tao Te Ching chapter 8"). */
+function chapterChunks(source, ref, kjvTitle) {
   const pool = source.allChunks || source.chunks;
-  const passages = pool.map((c) => ({ title: source.title, ref: c.ref, text: c.text, _chunk: c }));
-  const got = exactAnswer(`${alias} ${ref}`, passages);
-  const hit = got?.hits?.[0];
-  if (!hit) return { missing: { catalog: catalog || source, reason: got?.exact?.missing ? "no-such-place" : "no-exact-structure", ref, note: got?.text || null } };
-  const chunk = pool.find((c) => c.ref === (hit.symbol || hit.ref) && norm(c.text) === norm(hit.text)) || pool.find((c) => norm(c.text) === norm(hit.text)) || pool.find((c) => c.ref === (hit.symbol || hit.ref));
-  if (!chunk) return { missing: { catalog: catalog || source, reason: "no-such-place", ref } };
-  const span = { start: 0, end: chunk.text.length, raw: chunk.text };
-  return { evidence: [item(source, chunk, span, { exact: true, cov: 1, cos: null, score: 2, claim: readClaim(chunk.text) })] };
+  if (ref.book === "kjv") {
+    const head = `${kjvTitle} ${ref.chapter}:`;
+    return pool.filter((c) => String(c.ref || "").startsWith(head));
+  }
+  if (ref.book === "tao") return pool.filter((c) => String(c.ref || "").startsWith(`Ch. ${ref.chapter}.`));
+  const head = `Chapter ${ROMAN_N(ref.chapter)},`;
+  return pool.filter((c) => String(c.ref || "").startsWith(head));
+}
+
+/** One exact place for a source, read from its structure: { evidence } or { missing }. */
+export function exactRefEvidence(target, ref, focus, lib) {
+  const { source, catalog } = target;
+  const label = ref.section ? ref.section.label : null;
+  if (ref.section) {
+    const found = source.pages ? findSection(source.pages, ref.section) : null;
+    if (!found) return { missing: { catalog: catalog || source, reason: "no-such-place", ref: label } };
+    const body = norm(found.text).toLowerCase();
+    const chunks = source.chunks.filter((c) => Math.abs((c.page || 0) - found.page) <= 1);
+    const spans = [];
+    for (const chunk of chunks) for (const span of sentenceSpans(chunk.text, { min: 15, max: 900 })) if (body.includes(norm(span.raw).toLowerCase())) spans.push({ chunk, span });
+    if (!spans.length) return { missing: { catalog: catalog || source, reason: "no-such-place", ref: label } };
+    const groups = focus.length ? expandFocus(focus).groups : [];
+    const scored = spans.map((x, i) => ({ ...x, i, cov: groups.length ? coverage(contentStems(x.span.raw), groups) : 0 }));
+    const keep = (scored.some((x) => x.cov > 0) ? scored.filter((x) => x.cov > 0).sort((a, b) => b.cov - a.cov) : scored).slice(0, 3).sort((a, b) => a.i - b.i);
+    return { evidence: keep.map((x) => item(source, x.chunk, x.span, { exact: true, cov: Math.max(1, x.cov), cos: null, score: 2, place: label, claim: readClaim(x.span.raw) })).map((e) => ({ ...e, where: `${label}, ${e.where}` })) };
+  }
+  if (source.kind !== "verses") return { missing: { catalog: catalog || source, reason: "no-exact-structure", ref: refLabel(ref) } };
+  const passages = lib?.scripture?.passages || lib?.passages || null;
+  const pool = source.allChunks || source.chunks;
+  const asPassages = passages && passages.length ? passages : pool.map((c) => ({ title: source.title, ref: c.ref, text: c.text }));
+  const got = resolveExactRef(ref, asPassages);
+  if (!got.found) return { missing: { catalog: catalog || source, reason: got.noVerses ? "no-exact-structure" : "no-such-place", ref: refLabel(ref), note: got.note || null } };
+  const byRef = new Map();
+  for (const c of pool) {
+    const base = String(c.ref || "").replace(/ part \d+$/, "");
+    if (!byRef.has(base)) byRef.set(base, []);
+    byRef.get(base).push(c);
+    if (base !== c.ref && !byRef.has(c.ref)) byRef.set(c.ref, [c]);
+  }
+  let chunks = [];
+  if (got.whole && ref.n == null) {
+    // A whole chapter with a subject: the verses of that chapter on the subject, in order.
+    const kjvTitle = ref.book === "kjv" ? String(got.quotes[0]?.ref || "").replace(/\s+\d+:\d+(?:\s+part\s+\d+)?$/, "") : null;
+    const all = chapterChunks(source, ref, kjvTitle);
+    const picked = rankWithin(all, focus, { verse: true, k: 3 });
+    return { evidence: picked.map((x) => item(source, x.chunk, x.span, { exact: true, cov: Math.max(0.5, x.cov), cos: null, score: 2, claim: readClaim(x.span.raw) })) };
+  }
+  for (const q of got.quotes) {
+    const list = byRef.get(q.ref) || pool.filter((c) => norm(c.text) === norm(q.text));
+    for (const c of list) if (!chunks.includes(c)) chunks.push(c);
+  }
+  // A long range: its first and last verse (so the whole place asked for is shown) and the verses
+  // between most on the subject.
+  if (chunks.length > 4) {
+    const mid = chunks.slice(1, -1);
+    const ranked = focus.length ? rankWithin(mid, focus, { verse: true, k: 2 }).map((x) => x.chunk) : mid.slice(0, 2);
+    const keep = new Set([chunks[0], ...ranked, chunks[chunks.length - 1]]);
+    chunks = chunks.filter((c) => keep.has(c));
+  }
+  if (!chunks.length) return { missing: { catalog: catalog || source, reason: "no-such-place", ref: refLabel(ref) } };
+  return { evidence: chunks.map((c) => item(source, c, { start: 0, end: c.text.length, raw: c.text }, { exact: true, cov: 1, cos: null, score: 2, claim: readClaim(c.text) })) };
+}
+
+export function refLabel(ref) {
+  if (!ref) return "";
+  if (ref.section) return ref.section.label;
+  if (ref.n == null) return `chapter ${ref.chapter}`;
+  if (ref.chapter == null) return `verse ${ref.n}`;
+  return `${ref.chapter}:${ref.n}${ref.to ? `-${ref.to}` : ""}`;
 }
 
 const familyMemo = new Map();
@@ -164,7 +309,29 @@ function familyIn(index, key, w) {
 }
 
 /** Candidates for one (intent, source): word index plus, for scripture rows, the meaning index. */
-export function candidatesFor(source, focus, { queryVector = null, scripture = null, k = EVIDENCE.candidates } = {}) {
+const labelCache = new WeakMap();
+/** Who is speaking in each passage of a dialogue ("Arjuna.", "Krishna." at the start of a speech), carried forward. */
+export function speakerLabels(source) {
+  let m = labelCache.get(source);
+  if (m) return m;
+  m = new Map();
+  if (source?.kind === "verses" && source.chunks.length < 5000) {
+    const counts = new Map();
+    const at = source.chunks.map((c) => /^\s*([A-Z][a-z]{2,15})\s*[.:]\s/.exec(c.text)?.[1] || null);
+    for (const w of at) if (w) counts.set(w, (counts.get(w) || 0) + 1);
+    let cur = null;
+    source.chunks.forEach((c, i) => {
+      if (at[i] && counts.get(at[i]) >= 5) cur = at[i];
+      if (cur) m.set(c.id, cur);
+    });
+  }
+  labelCache.set(source, m);
+  return m;
+}
+
+const APPARATUS = /\b(?:cf\.|ibid\.?|op\. cit|footnote|translator'?s note|editor'?s note|transcriber|e-?text|ebook|project gutenberg|release date|produced by|prepared by)\b|§|\bp\.\s*\d|\bvol\.\s*[ivx\d]/i;
+
+export function candidatesFor(source, focus, { queryVector = null, scripture = null, k = EVIDENCE.candidates, speakers = null } = {}) {
   if (!focus.length || !source?.chunks?.length) return [];
   const { groups, weights, related } = expandFocus(focus);
   const index = cachedIndex(`reason:${source.id}`, source.version || String(source.chunks.length), () => source.chunks);
@@ -201,9 +368,21 @@ export function candidatesFor(source, focus, { queryVector = null, scripture = n
       }
     }
   }
-  const list = [...found.values()].map((c) => ({ ...c, pre: c.cov + 0.15 * Math.min(1, c.rel) + Math.min(1, c.bm25 / 15) * 0.4 + (c.cos != null ? c.cos : 0) }));
+  // Speaker: passages where the person asked about speaks or is named come first; another speaker's go down.
+  const labels = speakers?.length ? speakerLabels(source) : null;
+  const said = (c) => {
+    if (!labels) return 0;
+    const lab = labels.get(c.chunk.id);
+    const names = speakers.map((x) => x.name.toLowerCase());
+    if (names.some((n) => c.span.raw.toLowerCase().includes(n))) return 0.35;
+    if (lab && names.includes(lab.toLowerCase())) return 0.35;
+    if (lab && labels.size) return -0.15;
+    return 0;
+  };
+  for (const [key, c] of found) if (APPARATUS.test(c.span.raw)) found.delete(key);
+  const list = [...found.values()].map((c) => ({ ...c, spk: said(c), pre: c.cov + 0.15 * Math.min(1, c.rel) + Math.min(1, c.bm25 / 15) * 0.4 + (c.cos != null ? c.cos : 0) + said(c) }));
   list.sort((a, b) => b.pre - a.pre || a.span.raw.length - b.span.raw.length);
-  return list.slice(0, k).map((c) => item(source, c.chunk, c.span, { cov: c.cov, rel: c.rel, bm25: c.bm25, cos: c.cos, exact: false }));
+  return list.slice(0, k).map((c) => item(source, c.chunk, c.span, { cov: c.cov, rel: c.rel, bm25: c.bm25, cos: c.cos, exact: false, spk: c.spk || 0, speaker: labels?.get(c.chunk.id) || null }));
 }
 
 /** Final score with meaning when available; null when the sentence is not on topic. */
@@ -230,37 +409,79 @@ export function scoreCandidate(c, passageVector, queryVector) {
 
 /**
  * Phase 1: candidates for every (intent, target). Returns { slots, missing, needVectors: [text] }.
- * slots: [{ intent, target, candidates }].
+ * slots: [{ intent, target, candidates }]. intentVectors[i]: the meaning vector of that clause (or null).
  */
-export function gatherCandidates(plan, lib, { queryVector = null } = {}) {
+export function gatherCandidates(plan, lib, { queryVector = null, intentVectors = null } = {}) {
   const { targets, missing } = resolveTargets(plan, lib);
   const slots = [];
-  const exactDone = new Set();
+  const exactDone = new Map();
+  const seenMissing = new Set(missing.map((m) => `${m.catalog?.id}|${m.ref || ""}`));
+  const addMissing = (m) => {
+    const k = `${m.catalog?.id}|${m.ref || ""}`;
+    if (!seenMissing.has(k)) { seenMissing.add(k); missing.push(m); }
+  };
   plan.intents.forEach((intent, ii) => {
+    const qv = intentVectors?.[ii] || queryVector;
     for (const target of targets) {
-      if (plan.scope === "named" && !intent.sources.includes(target.catalog?.id)) continue;
-      if (target.ref) {
-        if (exactDone.has(target.source.id)) continue;
-        exactDone.add(target.source.id);
-        const got = exactEvidence(target);
-        if (got.missing) missing.push(got.missing);
-        else slots.push({ intent: ii, target, candidates: got.evidence, exact: true });
+      const cid = target.catalog?.id;
+      if (plan.scope === "named" && !intent.sources.includes(cid)) continue;
+      const focus = (intent.focusBy && cid && intent.focusBy[cid]) || intent.focus;
+      const myRefs = (intent.refs || []).filter((r) => r.sourceId === cid);
+      if (myRefs.length) {
+        const ev = [];
+        for (const r of myRefs) {
+          const key = `${cid}|${JSON.stringify(r.ref)}`;
+          let got = exactDone.get(key);
+          if (!got) { got = exactRefEvidence(target, r.ref, focus, lib); exactDone.set(key, got); }
+          if (got.missing) addMissing(got.missing);
+          else for (const e of got.evidence) if (!ev.some((x) => x.id === e.id)) ev.push(e);
+        }
+        if (ev.length) slots.push({ intent: ii, target, candidates: ev, exact: true });
+        else slots.push({ intent: ii, target, candidates: [], exact: true });
         continue;
       }
-      const deep = (intent.kind === "conflict" || intent.kind === "agree") && plan.sources.length <= 1;
-      const candidates = candidatesFor(target.source, intent.focus, { queryVector, scripture: lib?.scripture, k: deep ? 14 : EVIDENCE.candidates });
+      // The book a quoted line was found in: that very passage first.
+      if (target.lineChunk && target.catalog?.kind === "quote") {
+        const chunk = target.lineChunk;
+        const want = String(target.catalog.line).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const spans = unitSpans(chunk, { verse: target.source.kind === "verses" });
+        const span = spans.find((x) => x.raw.toLowerCase().replace(/[^a-z0-9]+/g, " ").includes(want.split(" ").slice(0, 4).join(" "))) || spans[0] || { start: 0, end: chunk.text.length, raw: chunk.text };
+        const lineItem = item(target.source, chunk, span, { exact: true, cov: 1, cos: null, score: 2, claim: readClaim(span.raw), line: true });
+        const more = candidatesFor(target.source, focus, { queryVector: qv, scripture: lib?.scripture, k: 4, speakers: intent.speakers }).filter((c) => c.id !== lineItem.id);
+        slots.push({ intent: ii, target, candidates: [lineItem], exact: true });
+        if (more.length && intent.lines?.length === 0) slots.push({ intent: ii, target, candidates: more, exact: false, side: "both" });
+        continue;
+      }
+      const deep = ((intent.kind === "conflict" || intent.kind === "agree") && plan.sources.length <= 1) || intent.against != null;
+      const candidates = candidatesFor(target.source, focus, { queryVector: qv, scripture: lib?.scripture, k: deep ? 14 : EVIDENCE.candidates, speakers: intent.speakers });
       slots.push({ intent: ii, target, candidates, exact: false, side: "both", deep });
       // Two ideas: each one on its own too, so a link through a third idea can be found in what is read.
       if (intent.pair) {
-        for (const [side, focus] of [["a", intent.pair[0]], ["b", intent.pair[1]]]) {
-          const own = candidatesFor(target.source, focus, { queryVector, scripture: lib?.scripture, k: 5 });
+        for (const [side, f] of [["a", intent.pair[0]], ["b", intent.pair[1]]]) {
+          const own = candidatesFor(target.source, f, { queryVector: qv, scripture: lib?.scripture, k: 5 });
           slots.push({ intent: ii, target, candidates: own, exact: false, side });
         }
       }
     }
   });
   const needVectors = [...new Set(slots.flatMap((s) => s.candidates.filter((c) => c.cos == null && !c.exact).map((c) => c.text)))];
-  return { slots, missing, needVectors };
+  return { slots, missing, needVectors, intentVectors };
+}
+
+const OLD_RULE = /\b(?:ye have heard|it hath been said|it was said|said by them of old|of old time|in times past|formerly)\b/i;
+const NEW_RULE = /^\s*(?:but|and)\s+(?:i say unto you|i tell you|now)\b|^\s*(?:nevertheless|however|but now|but verily)\b/i;
+const indexCache = new WeakMap();
+function neighbourOf(source, c) {
+  let m = indexCache.get(source);
+  if (!m) { m = new Map(source.chunks.map((x, i) => [x.id, i])); indexCache.set(source, m); }
+  const i = m.get(c.chunkId);
+  if (i == null) return null;
+  let other = null;
+  if (OLD_RULE.test(c.text) && source.chunks[i + 1] && NEW_RULE.test(source.chunks[i + 1].text)) other = source.chunks[i + 1];
+  else if (NEW_RULE.test(c.text) && source.chunks[i - 1] && OLD_RULE.test(source.chunks[i - 1].text)) other = source.chunks[i - 1];
+  if (!other) return null;
+  const span = { start: 0, end: other.text.length, raw: other.text };
+  return item(source, other, span, { cov: c.cov, cos: c.cos, score: c.score * 0.95, exact: false, context: true, claim: readClaim(other.text) });
 }
 
 /** Phase 2: the evidence kept per slot after meaning scores, best first, each verified. */
@@ -276,7 +497,8 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       if (!c.verified) continue;
       const pair = plan?.intents?.[slot.intent]?.pair;
       if (pair && c.cov < 1) continue; // two ideas: "both" sentences name both, each side names its own
-      const s = scoreCandidate(c, passageVector, queryVector);
+      const s = scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector);
+      if (s && c.spk) s.score += c.spk * 0.5;
       if (!s) continue;
       scored.push({ ...c, ...s, claim: readClaim(c.raw) });
     }
@@ -297,6 +519,15 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       if (chosen.some((x) => norm(x.text) === norm(c.text))) continue;
       chosen.push(c);
       if (chosen.length >= (slot.deep ? EVIDENCE.perSourceConflict : slot.side && slot.side !== "both" ? 2 : EVIDENCE.perSource)) break;
+    }
+    // A rule and its reversal sit in neighbouring verses ("Ye have heard that it hath been said ..." /
+    // "But I say unto you ..."): when one is chosen, the other comes with it, so both can be read.
+    const intent = plan?.intents?.[slot.intent];
+    if (slot.target.source.kind === "verses" && intent && (intent.against != null || /^(?:conflict|agree|compare)$/.test(intent.kind) || plan.intents.some((x) => x.against === slot.intent))) {
+      for (const c of [...chosen]) {
+        const near = neighbourOf(slot.target.source, c);
+        if (near && !chosen.some((x) => x.chunkId === near.chunkId)) chosen.push(near);
+      }
     }
     kept.push({ ...slot, evidence: chosen });
   }
