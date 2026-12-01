@@ -22,7 +22,7 @@ const TEMPLATE_VOCAB = new Set(("you asked from the sources quoted as written ye
   + "lists synonyms place has an for intent part parts question questions also does do say words word use uses using whose where second first third fourth "
   + "and/or or but at most two three four five six seven fewer those that's it's isn't don't can't did didn't loosely topic their own all requested sources"
   + " library whole across domains domain field manual notes philosophy scripture history law reference document"
-  + " be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
+  + " clearly neither nor emphasise be being without treat something get better between shown here has states outright idea ideas own on its separately each either neither").split(/\s+/));
 
 function words(text) {
   return String(text || "").toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9'/]+/).filter(Boolean).map((w) => w.replace(/^'+|'+$/g, ""));
@@ -252,6 +252,22 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
     }
   }
 
+  // Agreement asked of two or more sources and neither found: say that plainly.
+  for (const [ii, it] of intents.entries()) {
+    if (it.intent.kind !== "conflict" && it.intent.kind !== "agree") continue;
+    const g = it.groups.filter((x) => x.items.length && !x.bridge);
+    if (g.length < 2) continue;
+    if (analysis.some((a) => /^(?:agree|tension|contrast|cause-agree)$/.test(a.type))) continue;
+    const ids = g.slice(0, 2).map((x) => x.items[0].id);
+    if (!ids.every((id) => numbers.has(id)) && quotes.length + ids.filter((id) => !numbers.has(id)).length > LIMITS.quotes) continue;
+    ids.forEach(number);
+    const [a, b] = ids;
+    const sentence = `In what I read, ${shortTitle(all.get(a).citeTitle || all.get(a).title)} [${numbers.get(a)}] and ${shortTitle(all.get(b).citeTitle || all.get(b).title)} [${numbers.get(b)}] neither clearly agree nor clearly disagree on ${it.focusWord}.`;
+    if (!ungrounded(sentence, [plan.question, ...ids.map((id) => `${all.get(id).text} ${all.get(id).title} ${all.get(id).citeTitle}`)].join(" ")).length) {
+      analysis.push({ intent: ii, type: "no-verdict", text: sentence, evidence: ids.map((id) => numbers.get(id)), strength: 0.3 });
+    }
+  }
+
   // How sure.
   const requested = plan.scope === "named" ? plan.sources.length : null;
   const foundSources = new Set(quotes.map((q) => q.sourceId));
@@ -280,7 +296,7 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
   else if (strong >= 1 && !anyMissing && !weakQuotes) level = "High";
   else if (!analysis.length) level = "Low";
   if (!analysis.length && quotes.length) notes.push("The quotes are on the subject, but I found nothing in them to compare or connect.");
-  if (analysis.some((a) => a.type === "agree" && !/get the better of|being without/.test(a.text))) notes.push("Shared wording shows similar language, not that the authors meant the same thing.");
+  if (analysis.some((a) => a.type === "agree" && !/get the better of|being without|speak against/.test(a.text))) notes.push("Shared wording shows similar language, not that the authors meant the same thing.");
   if (weakQuotes) notes.push(`${weakQuotes === 1 ? "One quote is" : `${weakQuotes} quotes are`} only loosely on the topic.`);
   if (requested && foundSources.size && foundSources.size === requested && !anyMissing) notes.unshift("Every source you named was quoted.");
   const confidence = { level, notes, requested, found: foundSources.size };
