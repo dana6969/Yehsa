@@ -13,28 +13,134 @@ export const TABS = [
   { id: "people", label: "People", icon: "people" }
 ];
 
-// Screens that open on top of the tabs from the header gear.
-export const MORE_ITEMS = [
-  { id: "display", label: "Display", hint: "Field, Sunlight, Night · Red or Amber" },
-  { id: "privacy", label: "Privacy", hint: "Nothing leaves the phone unless you approve" },
-  { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch" },
-  { id: "actions", label: "What I may do", hint: "Permission toggles" },
-  { id: "did", label: "What Yehsa did", hint: "Action log and undo" },
-  { id: "family", label: "Family card", hint: "ICE contacts and medicines, also in Kit" },
-  { id: "location", label: "Location and consent", hint: "Off until you turn it on" },
-  { id: "models", label: "Models", hint: "Optional. Off by default" },
-  { id: "learned", label: "Learned notes", hint: "Kept on this phone" },
-  { id: "library", label: "Library", hint: "Books and texts on this phone" },
-  { id: "downloads", label: "Downloaded books", hint: "Sizes on this phone; remove to free space" },
-  { id: "keys", label: "Chat keys", hint: "Your key fingerprint and resets" },
-  { id: "satsos", label: "Satellite SOS", hint: "How your phone's own satellite SOS works" },
-  { id: "hotspot", label: "Hotspot and mesh", hint: "Sharing a connection, and what the mesh does offline" },
-  { id: "trust", label: "No-account pledge", hint: "What Yehsa never collects" },
-  { id: "about", label: "About", hint: "Trust pledge and 411-question test" }
+// Settings (the header gear): seven expandable categories. Every item says where it goes:
+//   { kind: "screen", screen }               a screen on the stack (rendered by YehsaApp.js)
+//   { kind: "tab", target, tile?, request? } a tab, optionally a Field tool (tile) or a tab sheet
+//   { kind: "sos" }                          the emergency overlay
+// Nothing here is a placeholder: test_settings_nav.mjs checks every item reaches a real screen.
+export const SETTINGS_CATEGORIES = [
+  {
+    id: "appearance",
+    label: "Appearance",
+    icon: "color-palette-outline",
+    hint: "Field, Sunlight, Night · Red or Amber · text size",
+    items: [
+      { id: "display", label: "Display and accessibility", hint: "Field, Sunlight, Night · Red or Amber night color · larger text", words: "display night sunlight field mode red amber color colour text size larger accessibility contrast dark theme", go: { kind: "screen", screen: "display" } }
+    ]
+  },
+  {
+    id: "privacy-security",
+    label: "Privacy & Security",
+    icon: "shield-checkmark-outline",
+    hint: "Privacy, permissions, location, chat keys, pledge",
+    items: [
+      { id: "privacy", label: "Privacy", hint: "Nothing leaves the phone unless you approve", words: "privacy data share upload", go: { kind: "screen", screen: "privacy" } },
+      { id: "actions", label: "What I may do", hint: "Permission toggles", words: "actions settings permissions allow approve", go: { kind: "screen", screen: "actions" } },
+      { id: "location", label: "Location and consent", hint: "Off until you turn it on", words: "location position consent gps lock share coordinates", go: { kind: "screen", screen: "location" } },
+      { id: "keys", label: "Chat keys and security", hint: "Your key fingerprint and resets", words: "keys chat keys fingerprint security safety number encryption reset", go: { kind: "screen", screen: "keys" } },
+      { id: "trust", label: "No-account pledge", hint: "What Yehsa never collects", words: "pledge account privacy data collect trust", go: { kind: "screen", screen: "trust" } }
+    ]
+  },
+  {
+    id: "intelligence",
+    label: "Intelligence & Learning",
+    icon: "bulb-outline",
+    hint: "Helpers, optional models, learned notes, indexing",
+    items: [
+      { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
+      { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
+      { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
+      { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · in Field", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "field", tile: "library" } }
+    ]
+  },
+  {
+    id: "connectivity",
+    label: "Connectivity & Communication",
+    icon: "radio-outline",
+    hint: "Hotspot and mesh, radio, trusted devices",
+    items: [
+      { id: "hotspot", label: "Hotspot and mesh", hint: "Sharing a connection, and what the mesh does offline", words: "hotspot wifi tether share network mesh", go: { kind: "screen", screen: "hotspot" } },
+      { id: "radio", label: "Radio, scan and connection status", hint: "Bluetooth asks only when you tap Scan · link state", words: "radio bluetooth ble permissions scan connection status diagnostics link peers", go: { kind: "tab", target: "people", request: "scan" } },
+      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair, QR scan, trusted contacts · in People", words: "trusted devices pairing pair qr contacts people chat safety number", go: { kind: "tab", target: "people" } }
+    ]
+  },
+  {
+    id: "emergency",
+    label: "Emergency & Safety",
+    icon: "medkit-outline",
+    hint: "Family card, contacts and medicines, satellite SOS",
+    items: [
+      { id: "family", label: "Family card", hint: "ICE contacts and medicines, also in Kit and SOS", words: "family card emergency contacts ice medications medicines medical allergies", go: { kind: "screen", screen: "family" } },
+      { id: "satsos", label: "Satellite SOS", hint: "How your phone's own satellite SOS works, and which phones have it", words: "satellite sos iphone pixel messages no signal compatibility device", go: { kind: "screen", screen: "satsos" } },
+      { id: "sos", label: "Emergency screen", hint: "The same screen as the SOS button", words: "sos emergency help 911 112 cpr bleeding", go: { kind: "sos" } }
+    ]
+  },
+  {
+    id: "storage",
+    label: "Storage & Data",
+    icon: "server-outline",
+    hint: "Space by category, downloads, maps, backup, index",
+    items: [
+      { id: "storage", label: "Storage use", hint: "Space by category, and index progress", words: "storage space usage size free disk index progress", go: { kind: "screen", screen: "storage" } },
+      { id: "downloads", label: "Downloaded books", hint: "Sizes on this phone; remove to free space", words: "downloaded downloads books documents remove delete undownload storage space free", go: { kind: "screen", screen: "downloads" } },
+      { id: "mappacks", label: "Map packs and areas", hint: "Offline map storage · on the Map", words: "map packs areas tiles elevation offline maps storage", go: { kind: "tab", target: "map", request: "layers" } },
+      { id: "imports", label: "Import books and Kiwix files", hint: "EPUB, TXT, and ZIM from this phone", words: "import epub txt zim kiwix file add book", go: { kind: "screen", screen: "imports" } },
+      { id: "backup", label: "Back up learned notes", hint: "Export or import your notes as a file", words: "backup back up export import restore file notes", go: { kind: "screen", screen: "learned" } }
+    ]
+  },
+  {
+    id: "about",
+    label: "About & Transparency",
+    icon: "information-circle-outline",
+    hint: "What Yehsa did, trust pledge, tests, version",
+    items: [
+      { id: "did", label: "What Yehsa did", hint: "Action log and undo", words: "log undo history did actions", go: { kind: "screen", screen: "did" } },
+      { id: "about", label: "Trust pledge and test results", hint: "The pledge and the 411-question test", words: "about trust pledge test results eval score", go: { kind: "screen", screen: "about" } },
+      { id: "build", label: "Version and build", hint: "App version, build number, and runtime", words: "version build number about update runtime developer", go: { kind: "screen", screen: "build" } }
+    ]
+  }
 ];
 
+// Every Settings item, flat, with its category id. MORE_ITEMS is the same list (its older name).
+export const SETTINGS_ITEMS = SETTINGS_CATEGORIES.flatMap((cat) => cat.items.map((item) => ({ ...item, category: cat.id, categoryLabel: cat.label })));
+export const MORE_ITEMS = SETTINGS_ITEMS;
+
+const SEARCH_STOP = new Set(["the", "and", "my", "to", "of", "for", "an", "in", "on", "settings", "setting", "open", "show", "me"]);
+function settingsWords(text) {
+  return String(text || "").toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9 -]+/g, " ").split(/[\s-]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+}
+
+/**
+ * Settings search across every category and item. Each query word has to match a word of the item's
+ * label, hint, search words or category name (as a prefix, or without a plural s).
+ * Returns the categories that have a match, each with only its matching items.
+ */
+export function searchSettings(query, categories = SETTINGS_CATEGORIES) {
+  const words = settingsWords(query);
+  if (!words.length) return categories;
+  const out = [];
+  for (const cat of categories) {
+    const items = cat.items.filter((item) => {
+      const hay = settingsWords(`${item.label} ${item.hint || ""} ${item.words || ""} ${cat.label} ${item.id}`);
+      return words.every((w) => hay.some((h) => h.startsWith(w) || h === w.replace(/s$/, "")));
+    });
+    if (items.length) out.push({ ...cat, items });
+  }
+  return out;
+}
+
+/** What one Settings item does, as shell actions (same shape as destinationActions). */
+export function settingsActions(item) {
+  const go = item?.go;
+  if (!go) return [];
+  if (go.kind === "sos") return [{ type: "openSos" }];
+  if (go.kind === "screen") return [{ type: "push", screen: go.screen }];
+  if (go.kind === "tab") return [{ type: "tab", tab: go.target }];
+  return [];
+}
+
 export const SCREEN_TITLES = {
-  more: "More",
+  more: "Settings",
   display: "Display",
   privacy: "Privacy",
   helpers: "Helpers",
@@ -44,13 +150,15 @@ export const SCREEN_TITLES = {
   location: "Location",
   models: "Models",
   learned: "Learned notes",
-  library: "Library",
   downloads: "Downloaded books",
+  imports: "Import books",
+  storage: "Storage use",
   keys: "Chat keys",
   satsos: "Satellite SOS",
   hotspot: "Hotspot and mesh",
   trust: "Trust",
-  about: "About"
+  about: "About",
+  build: "Version and build"
 };
 
 export const STACK_SCREENS = Object.keys(SCREEN_TITLES);
@@ -157,6 +265,8 @@ export const DESTINATIONS = [
   { id: "people", label: "People", kind: "tab", words: "people contacts chat friends message party" },
   { id: "scan", label: "Scan and radio", kind: "tab", target: "people", words: "scan radio mesh bluetooth peers pair" },
   { id: "sos", label: "Emergency", kind: "sos", words: "sos emergency help 911 112 cpr bleeding satellite" },
+  { id: "library", label: "Library", kind: "tab", target: "field", tile: "library", words: "library books read reader scripture bible manuals documents texts find index" },
+  { id: "settings", label: "Settings", kind: "screen", screen: "more", words: "settings more preferences options" },
   { id: "display", label: "Display", kind: "screen", words: "display night sunlight red amber text size contrast dark mode" },
   { id: "privacy", label: "Privacy", kind: "screen", words: "privacy data share upload" },
   { id: "helpers", label: "Helpers", kind: "screen", words: "helpers voice microphone radio off switch" },
@@ -165,7 +275,9 @@ export const DESTINATIONS = [
   { id: "did", label: "What Yehsa did", kind: "screen", words: "log undo history did" },
   { id: "models", label: "Models", kind: "screen", words: "models model ai provider key" },
   { id: "learned", label: "Learned notes", kind: "screen", words: "learned notes memory" },
-  { id: "library", label: "Library", kind: "screen", words: "library books scripture bible texts" },
+  { id: "imports", label: "Import books", kind: "screen", words: "import epub txt zim kiwix" },
+  { id: "storage", label: "Storage use", kind: "screen", words: "storage space usage size free" },
+  { id: "build", label: "Version and build", kind: "screen", words: "version build number" },
   { id: "downloads", label: "Downloaded books", kind: "screen", words: "downloaded downloads books documents remove delete undownload storage space free" },
   { id: "keys", label: "Chat keys", kind: "screen", words: "keys chat keys fingerprint security" },
   { id: "family", label: "Family card", kind: "screen", words: "family card contacts medical" },
@@ -197,7 +309,7 @@ export function filterDestinations(query, limit = 6) {
 export function destinationActions(destination) {
   if (!destination) return [];
   if (destination.kind === "sos") return [{ type: "openSos" }];
-  if (destination.kind === "screen") return [{ type: "push", screen: destination.id }];
+  if (destination.kind === "screen") return [{ type: "push", screen: destination.screen || destination.id }];
   return [{ type: "tab", tab: destination.target || destination.id }];
 }
 

@@ -1,0 +1,98 @@
+// Settings > Storage & Data > Storage use, and Settings > About & Transparency > Version and build.
+// Both read what is really on this phone (or in this build). Nothing is estimated or uploaded.
+import React, { useEffect, useState } from "react";
+import { Platform, ScrollView, Text, View } from "react-native";
+import * as Application from "expo-application";
+import appConfig from "../../app.json";
+import { formatBytes } from "../../symbolic/map_packs.js";
+import { exportLearned } from "../../symbolic/learned_notes.js";
+import { indexSummary } from "../../symbolic/library/index_status.js";
+import { buildInfoLines, storageRows } from "../../symbolic/settings_info.js";
+import { currentImportIndex } from "../../symbolic/imported_registry.js";
+import { loadDownloadedBooks } from "./downloaded_books.js";
+import { libraryEntries } from "./library_source.js";
+import { useDocuments } from "./documents.js";
+import { onIndexProgress } from "./imported_books.js";
+import { indexContext } from "./LibraryScreen.js";
+import { freeBytes, loadAreas } from "./area_store";
+import { Action, Quiet, ScreenHeader, colors, tokens, themedStyles } from "./ui.js";
+
+export function StorageScreen({ onBack, backLabel, mapPacks, learned, onOpenScreen, onOpenMapPacks, onOpenLibrary }) {
+  const docs = useDocuments();
+  const [downloaded, setDownloaded] = useState(null);
+  const [areas, setAreas] = useState([]);
+  const [free, setFree] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [progress, setProgress] = useState({ done: 0, total: 0, running: false });
+  useEffect(() => {
+    let live = true;
+    loadDownloadedBooks().then((d) => live && setDownloaded(d)).catch(() => live && setDownloaded({ downloaded: [] }));
+    loadAreas().then((a) => live && setAreas(a)).catch(() => {});
+    freeBytes().then((n) => live && setFree(n)).catch(() => {});
+    libraryEntries().then((e) => live && setEntries(e)).catch(() => {});
+    const off = onIndexProgress(setProgress);
+    return () => { live = false; off(); };
+  }, []);
+  let learnedBytes = 0;
+  try { learnedBytes = exportLearned(learned).length; } catch { learnedBytes = 0; }
+  const rows = storageRows({ downloaded, mapPacks, areas, learnedBytes });
+  const total = rows.reduce((s, r) => s + r.bytes, 0);
+  const summary = indexSummary(entries, indexContext(docs, { progress, ready: progress.running ? false : currentImportIndex() != null || progress.total === 0 }));
+  const open = (row) => (row.open === "mappacks" ? onOpenMapPacks?.() : onOpenScreen?.(row.open));
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <ScreenHeader title="Storage use" lead="What your downloads and notes take on this phone. The app's own books and manuals are part of the install." onBack={onBack} backLabel={backLabel} />
+      {!downloaded ? <Quiet live>Measuring what is on this phone…</Quiet> : (
+        <>
+          <Text style={styles.total}>{`Your data: ${formatBytes(total)}`}</Text>
+          {Number.isFinite(free) ? <Quiet>{`Free on this phone: ${formatBytes(free)}`}</Quiet> : null}
+          {rows.map((row) => (
+            <View key={row.id} style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>{row.label}</Text>
+                <Text style={styles.meta}>{`${formatBytes(row.bytes)} · ${row.detail}`}</Text>
+              </View>
+              <Action label="Manage" tone="quiet" onPress={() => open(row)} accessibilityHint={`Opens where ${row.label.toLowerCase()} are managed.`} />
+            </View>
+          ))}
+        </>
+      )}
+      <Text style={styles.sub}>Index</Text>
+      <Quiet>{`Word index ready for ${summary.wordReady} of ${summary.total} Library books${summary.wordBuilding ? `, ${summary.wordBuilding} building` : ""}.`}</Quiet>
+      <Quiet>{`Meaning index ready for ${summary.meaningReady} of ${summary.total}${summary.meaningBuilding ? `, ${summary.meaningBuilding} building` : ""}. Books without one still answer by words.`}</Quiet>
+      {progress.running ? <Quiet live>{`Imported books: indexing ${progress.done} of ${progress.total} passages.`}</Quiet> : null}
+      <Action label="Index status and re-index in Library" tone="quiet" onPress={onOpenLibrary} />
+      <Text style={styles.sub}>Backup</Text>
+      <Quiet>Learned notes export to a file you keep, and import back on this phone. Books and documents can be downloaded or imported again.</Quiet>
+      <Action label="Export or import learned notes" tone="quiet" onPress={() => onOpenScreen?.("learned")} />
+    </ScrollView>
+  );
+}
+
+function buildLines() {
+  return buildInfoLines({ config: appConfig, app: Application, platform: Platform, hermes: typeof HermesInternal === "object" });
+}
+
+export function BuildScreen({ onBack, backLabel }) {
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <ScreenHeader title="Version and build" lead="What is installed on this phone." onBack={onBack} backLabel={backLabel} />
+      {buildLines().map((line) => (
+        <View key={line.label} style={styles.row} accessibilityLabel={`${line.label}: ${line.value}`}>
+          <Text style={[styles.label, { flex: 1 }]}>{line.label}</Text>
+          <Text style={[styles.meta, styles.value]} selectable>{line.value}</Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = themedStyles((c) => ({
+  scroll: { paddingTop: 22, paddingHorizontal: tokens.space.xl, paddingBottom: 120, gap: 8 },
+  total: { color: c.ink, fontSize: 18, fontWeight: "700" },
+  sub: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginTop: 16, textTransform: "uppercase" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line },
+  label: { color: c.ink, fontSize: 16, fontWeight: "600" },
+  meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
+  value: { flexShrink: 1, textAlign: "right", maxWidth: "60%" }
+}));

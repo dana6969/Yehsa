@@ -215,7 +215,7 @@ export const tokens = {
   largeTextScale: 1.2
 };
 
-// Display settings from More, Display. Applied by the shared parts below.
+// Display settings from Settings, Appearance. Applied by the shared parts below.
 export const DisplayContext = createContext({ mode: "field", night: "red", largeText: false });
 
 export function useDisplay() {
@@ -307,7 +307,7 @@ export function ScreenHeader({ title, lead, onBack, backLabel, compact, controls
         {showControls ? (
           <View style={styles.headerTools}>
             {shell.openSearch ? <HeaderIcon icon="search" label="Ask or go" onPress={shell.openSearch} /> : null}
-            {shell.openMore ? <HeaderIcon icon="settings-outline" label="More" onPress={shell.openMore} /> : null}
+            {shell.openMore ? <HeaderIcon icon="settings-outline" label="Settings" onPress={shell.openMore} /> : null}
           </View>
         ) : null}
       </View>

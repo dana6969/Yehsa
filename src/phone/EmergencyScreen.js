@@ -22,7 +22,7 @@ const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
 // key) returns there. No surveys, no model prompts, no pop-ups. Calling,
 // sharing, and sending each need a hold and a countdown. Red is reserved for
 // this screen and the SOS bumper.
-export default function EmergencyScreen({ position, onClose, onFirstAid, onSendMeshSos }) {
+export default function EmergencyScreen({ position, onClose, onFirstAid, onSendMeshSos, onFamily, onSatSos }) {
   const display = useDisplay();
   const coords = coordinateText(position);
   const [note, setNote] = useState("");
@@ -57,7 +57,7 @@ export default function EmergencyScreen({ position, onClose, onFirstAid, onSendM
 
   async function shareLocation() {
     if (!coords.held) {
-      setNote("No position is held, so there is nothing to share. Turn on Location in More first.");
+      setNote("No position is held, so there is nothing to share. Turn on Location in Settings, Privacy & Security first.");
       return;
     }
     try {
@@ -125,12 +125,14 @@ export default function EmergencyScreen({ position, onClose, onFirstAid, onSendM
           <HoldButton label="Hold to send mesh SOS" countdownLabel="Sending SOS" target="mesh-sos" onFire={sendSos} />
         </View>
         <Action label="First-aid notes" tone="quiet" onPress={onFirstAid} accessibilityHint="Opens Ask with first-aid notes from this phone." />
+        {onFamily ? <Action label="Family card" tone="quiet" onPress={onFamily} accessibilityHint="ICE contacts and medicines kept on this phone." /> : null}
         {note ? <Quiet live>{note}</Quiet> : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Satellite SOS guide" onPress={() => setSatellite((value) => !value)} style={[styles.satHead, webPointer]}>
           <Text style={styles.cardTitle}>Satellite SOS guide</Text>
           <Ionicons name={satellite ? "chevron-up" : "chevron-down"} size={18} color={colors.ink} />
         </Pressable>
         {satellite ? SATELLITE_GUIDE.map((line) => <Quiet key={line}>{line}</Quiet>) : null}
+        {satellite && onSatSos ? <Action label="Full guide and which phones have it" tone="quiet" onPress={onSatSos} /> : null}
         <Action label="Close" tone="quiet" onPress={onClose} />
       </ScrollView>
     </View>
@@ -200,7 +202,7 @@ const styles = themedStyles((colors) => ({
     elevation: 50
   },
   scroll: {
-    paddingTop: 34,
+    paddingTop: 16,
     paddingHorizontal: 22,
     paddingBottom: 40,
     gap: 4

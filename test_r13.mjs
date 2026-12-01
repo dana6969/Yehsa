@@ -162,13 +162,14 @@ test("caches tied to a removed book are dropped: passage vectors and the reader'
   for (const kind of ["document", "library", "imported", "doc-reasoned"]) assert.equal(savesAsLearned(kind), false);
 });
 
-test("the setting is reached from More and from More > Library, and wired to every cleanup", () => {
+test("the setting is reached from Settings > Storage & Data and from Field > Library, and wired to every cleanup", () => {
   const nav = src("src/phone/nav_model.js");
   assert.match(nav, /\{ id: "downloads", label: "Downloaded books"/);
   assert.match(nav, /downloads: "Downloaded books"/);
   const app = src("src/phone/YehsaApp.js");
   assert.match(app, /stackOpen\("downloads"\)[\s\S]{0,200}<DownloadedBooksPane/);
-  assert.match(app, /label="Downloaded books: sizes and remove"[^\n]*openScreen\("downloads"\)/);
+  assert.match(src("src/phone/LibraryScreen.js"), /label="Sizes and remove all"[^\n]*onOpenScreen\?\.\("downloads"\)/);
+  assert.match(src("src/phone/LibraryScreen.js"), /removeOneBook\(entry\.id\)/, "Library delete uses the same cleanup");
   const pane = src("src/phone/DownloadedBooksPane.js");
   assert.match(pane, /Alert\.alert/);
   assert.match(pane, /Remove all downloaded books/);

@@ -81,13 +81,13 @@ export default function KitScreen({ onBack, onOpenFamily, initialList = "" }) {
           </Pressable>
         );
       })}
-      <Action label="Family card" tone="quiet" onPress={onOpenFamily} accessibilityHint="ICE contacts and medicines, also in More." />
+      <Action label="Family card" tone="quiet" onPress={onOpenFamily} accessibilityHint="ICE contacts and medicines, also in Settings and on the SOS screen." />
       <Quiet>Before you go checks the list you pick here.</Quiet>
     </ScrollView>
   );
 }
 
-export function FamilyCardScreen({ onBack, backLabel = "More" }) {
+export function FamilyCardScreen({ onBack, backLabel = "Settings" }) {
   const hunt = useHunt();
   const card = hunt.family;
   const [editing, setEditing] = useState(familyIsEmpty(card));

@@ -1,4 +1,4 @@
-// R13: the phone side of More > Downloaded books. Lists what you downloaded or imported with its
+// R13: the phone side of Settings > Downloaded books (and Library delete). Lists what you downloaded or imported with its
 // size on disk, and removes a book from the files and from every index and cache:
 //   documents: the sealed body (pages, section/heading index, meaning vectors) and the catalog entry
 //   imported books: their passages in imported.json and the background token index (re-registered)

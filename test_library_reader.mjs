@@ -162,7 +162,10 @@ test("the app wires it: book requests before document search, the reader mounted
   assert.match(app, /<ReaderScreen \/>/);
   assert.match(app, /Open in reader at page \$\{item\.reader\.page\}/);
   assert.match(app, /onSaved=\{item\.pendingDoc/);
-  assert.match(app, /label="Open the reader" onPress=\{openLibrary\}/);
+  // The Library moved into Field (one Library); the reader's "Library" opens it through the shell.
+  assert.match(fs.readFileSync("src/phone/FieldPane.js", "utf8"), /open === "library"\) return <LibraryScreen/);
+  assert.match(fs.readFileSync("src/phone/ReaderScreen.js", "utf8"), /label="Library" tone="quiet" onPress=\{openLibrary\}/);
+  assert.match(app, /onLibraryRequest\(openFieldLibrary\)/);
   assert.match(fs.readFileSync("metro.config.js", "utf8"), /"ybk"/);
   const assets = fs.readFileSync("src/phone/book_assets.native.js", "utf8");
   for (const b of BUNDLED_BOOKS) assert.match(assets, new RegExp(`assets/books/${b.file}\\.ybk`));
