@@ -53,11 +53,13 @@ export function documentIntent(text) {
 // the phone. Only a break followed by a personal word starts such a clause, so "Me and My Shadow",
 // "20,000 Leagues" and "Vol. 2" stay part of the title.
 const PERSONAL_TAIL = /(?:[.!?;,:]|\s-)\s+(?=(?:and\s+|also\s+|btw\s+|by the way\s+)?(?:i|i'm|im|i've|i'd|i'll|me|my|mine|we|we're|our|ours|us|call|email|text|reach|contact)\b)/i;
+// A run-on disclosure with no punctuation ("... my ssn is 123-45-6789") is cut too.
+const DISCLOSURE_TAIL = /\s+(?=(?:and\s+)?my\s+(?:ssn|social security(?: number)?|phone(?: number)?|cell(?: number)?|mobile(?: number)?|number|home address|address|email(?: address)?|e-mail|card(?: number)?|credit card(?: number)?|account(?: number)?|zip(?: code)?|date of birth|dob|location)\s*(?:is|was|:)\s)/i;
 const POLITE_TAIL = /\s+(?:for me|please|right now|now|thanks|thank you|to (?:my|the|this) phone|onto (?:my|the|this) phone)$/i;
 
 export function commandIntent(bound) {
   const typed = String(bound.bare || bound.arg || "");
-  const cut = PERSONAL_TAIL.exec(typed);
+  const cut = [PERSONAL_TAIL.exec(typed), DISCLOSURE_TAIL.exec(typed)].filter(Boolean).sort((a, b) => a.index - b.index)[0];
   const head = (cut ? typed.slice(0, cut.index) : typed).replace(/[?!.,;:]+$/, "").replace(POLITE_TAIL, "").trim();
   const rest = head.replace(/^["“'‘]+|["”'’]+$/g, "").trim();
   if (rest.length < 2) return null;

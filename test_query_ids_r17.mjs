@@ -72,6 +72,9 @@ test("sensitive data is still scrubbed, with cue words deciding lookalikes", () 
   assert.ok(!scrubbedQuery("report no. 123-45-6789").includes("6789"));
   // The other identifiers in the same request stay.
   assert.equal(scrubbedQuery("FM 3-05.70 call me at 555-201-3344"), "FM 3-05.70 call me at");
+  // A run-on disclosure is cut from a document command, cue words included; the docket stays whole.
+  assert.equal(documentQuery(documentIntent("download case 1:20-cv-03010 my ssn is 123-45-6789")), "case 1:20-cv-03010 pdf");
+  assert.equal(documentQuery(documentIntent("download the Tonkin Gulf Resolution my phone number is 207 555 0143")), "Tonkin Gulf Resolution pdf");
 });
 
 test("what Ask shows is byte-identical to the request that is built", async () => {
