@@ -50,7 +50,8 @@ export const SCREEN_TITLES = {
   satsos: "Satellite SOS",
   hotspot: "Hotspot and mesh",
   trust: "Trust",
-  about: "About"
+  about: "About",
+  bench: "AI speed test"
 };
 
 export const STACK_SCREENS = Object.keys(SCREEN_TITLES);

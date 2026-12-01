@@ -1,0 +1,38 @@
+// Yehsa's integrated answer, shown inside the same answer bubble: the passages from other books on
+// this phone that speak to the question, each quoted as written with its book and page, and an
+// Open button when the reader has that book. Yehsa adds no words of its own here.
+import React from "react";
+import { Pressable, Text, View } from "react-native";
+import { themedStyles } from "../ui.js";
+
+export default function LibraryPassages({ passages, lead = true, onOpen }) {
+  if (!passages?.length) return null;
+  return (
+    <View style={styles.wrap} accessibilityLabel="Also in your library">
+      <Text style={styles.kicker}>{lead ? "Also in your library" : "Not in my field notes. Your library has this, quoted as written"}</Text>
+      {passages.map((p, i) => (
+        <View key={`${p.title}-${p.where}-${i}`} style={styles.item}>
+          <Text style={styles.quote}>{`"${p.text}"`}</Text>
+          <View style={styles.row}>
+            <Text style={styles.cite}>{`${p.title}, ${p.where}`}</Text>
+            {p.readerId && p.page && onOpen ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Open ${p.title} at page ${p.page}`} hitSlop={8} onPress={() => onOpen(p.readerId, p.page)}>
+                <Text style={styles.open}>Open</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = themedStyles((c) => ({
+  wrap: { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.line, gap: 8 },
+  kicker: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 0.4 },
+  item: { gap: 2 },
+  quote: { color: c.ink, fontSize: 15, lineHeight: 21, fontStyle: "italic" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  cite: { color: c.muted, fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  open: { color: c.brassText, fontSize: 13, fontWeight: "700" }
+}));

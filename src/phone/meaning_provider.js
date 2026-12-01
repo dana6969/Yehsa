@@ -10,3 +10,11 @@ export async function prepareMeaning() {
 export async function embedNotes() {
   return null;
 }
+
+export async function loadedScripture() {
+  return null;
+}
+
+export function meaningState() {
+  return { embedder: false, scripture: false };
+}
