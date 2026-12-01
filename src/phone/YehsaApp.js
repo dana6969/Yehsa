@@ -247,6 +247,8 @@ export default function YehsaApp() {
   const [layersRequest, setLayersRequest] = useState(0);
   const [fieldRequest, setFieldRequest] = useState(null);
   const [scanRequest, setScanRequest] = useState(0);
+  // Settings > Connectivity: open People on its contact list (Online and Nearby switches) or on Pair.
+  const [peopleViewRequest, setPeopleViewRequest] = useState(null);
   const [mapPacks, setMapPacks] = usePersistedPackStore();
   const [actions, setActions] = useState(null);
   const [models, setModels] = useState(emptyModelSettings);
@@ -377,6 +379,8 @@ export default function YehsaApp() {
     if (target.tile) setFieldRequest({ id: Date.now(), tile: target.tile });
     if (target.request === "layers") setLayersRequest(Date.now());
     if (target.request === "scan") setScanRequest(Date.now());
+    if (target.request === "messages") setPeopleViewRequest({ id: Date.now(), view: "list" });
+    if (target.request === "pair") setPeopleViewRequest({ id: Date.now(), view: "pair" });
   }
 
   function openFieldLibrary() {
@@ -507,6 +511,7 @@ export default function YehsaApp() {
             onChatView={setPeopleChat}
             scanRequest={scanRequest}
             partyRequest={partyRequest}
+            viewRequest={peopleViewRequest}
           />
         </View>
         {stackOpen("more") ? (
@@ -2949,7 +2954,7 @@ function MeshPane({ mesh, setMesh, owner, position, onBack }) {
   );
 }
 
-function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, partyRequest }) {
+function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, partyRequest, viewRequest }) {
   const [scan, setScan] = useState(false);
   const [party, setParty] = useState(false);
   useBackLayer(party, () => setParty(false));
@@ -2962,6 +2967,11 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
     if (scanRequest) setScan(true);
   }, [scanRequest]);
   useEffect(() => {
+    if (!viewRequest) return;
+    setScan(false);
+    setParty(false);
+  }, [viewRequest?.id]);
+  useEffect(() => {
     onChatView?.(!scan && chatView === "chat");
   }, [scan, chatView]);
   return (
@@ -2972,6 +2982,7 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
           fix={position?.consent === true && position.status === "locked" ? position.fix : null}
           header={<ScreenHeader compact title="People" lead="Private chat with phones you trust." />}
           onView={setChatView}
+          viewRequest={viewRequest}
           toolbar={(
             <>
               <Action label="Scan and radio" tone="quiet" onPress={() => setScan(true)} accessibilityHint="Look for Yehsa phones nearby. The radio stays off until you scan." />

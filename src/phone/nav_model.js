@@ -57,11 +57,13 @@ export const SETTINGS_CATEGORIES = [
     id: "connectivity",
     label: "Connectivity & Communication",
     icon: "radio-outline",
-    hint: "Hotspot and mesh, radio, trusted devices",
+    hint: "Hotspot and mesh, radio, trusted devices, Online and Nearby",
     items: [
       { id: "hotspot", label: "Hotspot and mesh", hint: "Sharing a connection, and what the mesh does offline", words: "hotspot wifi tether share network mesh", go: { kind: "screen", screen: "hotspot" } },
       { id: "radio", label: "Radio, scan and connection status", hint: "Bluetooth asks only when you tap Scan · link state", words: "radio bluetooth ble permissions scan connection status diagnostics link peers", go: { kind: "tab", target: "people", request: "scan" } },
-      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair, QR scan, trusted contacts · in People", words: "trusted devices pairing pair qr contacts people chat safety number", go: { kind: "tab", target: "people" } }
+      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair, QR scan, trusted contacts · in People", words: "trusted devices pairing pair qr contacts people chat safety number code", go: { kind: "tab", target: "people", request: "pair" } },
+      { id: "messages", label: "Online and Nearby messages", hint: "Online relays and Nearby Bluetooth, each off until you turn it on · in People", words: "online nearby bluetooth offline phone to phone relay relays internet messages messaging delivery status practice contact", go: { kind: "tab", target: "people", request: "messages" } },
+      { id: "disappearing", label: "Disappearing messages", hint: "A timer per chat: open a contact, tap Disappearing · in People", words: "disappearing disappear timer expire expiring delete self destruct ephemeral messages", go: { kind: "tab", target: "people", request: "messages" } }
     ]
   },
   {
@@ -262,7 +264,7 @@ export const DESTINATIONS = [
   { id: "calculator", label: "Calculator", kind: "tab", target: "field", tile: "calculator", words: "calculator math units convert" },
   { id: "before", label: "Before you go", kind: "tab", target: "field", tile: "before", words: "before trip plan checklist" },
   { id: "first-aid", label: "First-aid pictures", kind: "tab", target: "field", tile: "first-aid", words: "first aid splint burn" },
-  { id: "people", label: "People", kind: "tab", words: "people contacts chat friends message party" },
+  { id: "people", label: "People", kind: "tab", words: "people contacts chat friends message party online nearby bluetooth disappearing practice pairing pair" },
   { id: "scan", label: "Scan and radio", kind: "tab", target: "people", words: "scan radio mesh bluetooth peers pair" },
   { id: "sos", label: "Emergency", kind: "sos", words: "sos emergency help 911 112 cpr bleeding satellite" },
   { id: "library", label: "Library", kind: "tab", target: "field", tile: "library", words: "library books read reader scripture bible manuals documents texts find index" },

@@ -35,6 +35,8 @@ function fromMeaning(m) {
   if (!m) return null;
   if (m.state === "building") return state("building", `Meaning index: building ${m.done || 0} of ${m.total || 0}`);
   if (m.state === "ready") return state("ready", m.capped ? `Meaning index: ready (first ${m.total} of ${m.wordTotal} sections)` : "Meaning index: ready");
+  if (m.state === "unreadable") return state("none", m.reason ? `Meaning index: ${m.reason}` : "Meaning index: the meaning-index file could not be read (left untouched)");
+  if (m.state === "idle") return state("none", "Meaning index: nothing to index yet");
   if (m.state === "unavailable") return state("none", m.reason ? `Meaning index: none. ${m.reason}` : "Meaning index: not available on this phone (answers use words)");
   if (m.done > 0 && m.total > 0) return state("waiting", `Meaning index: paused at ${m.done} of ${m.total}; it resumes`);
   return state("waiting", "Meaning index: waiting to build (answers use words meanwhile)");
@@ -79,7 +81,7 @@ export function libraryIndexStatus(entry, { docs = null, imported = null, docSta
       : imported?.ready === false
         ? state("none", "Word index: not built yet")
         : state("ready", "Word index: ready");
-    return { word, meaning: state("none", "Meaning index: none. Imported books use the word index only.") };
+    return { word, meaning: state("waiting", "Meaning index: waiting to build (answers use words meanwhile)") };
   }
   return { word: state("none", "Word index: unknown"), meaning: state("none", "Meaning index: unknown") };
 }

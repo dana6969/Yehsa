@@ -1,5 +1,5 @@
 // Who has the reader open: Ask ("open the Kybalion", "Open in reader at page 12"), the Library
-// screen, and Me, Learned, Documents all open the same full-screen reader.
+// screen, and Field > Library all open the same full-screen reader.
 import { useEffect, useState } from "react";
 
 let state = null; // { bookId, page, find }

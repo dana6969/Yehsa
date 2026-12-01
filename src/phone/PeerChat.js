@@ -102,7 +102,7 @@ async function importPartyOnce(channel) {
   }
 }
 
-export default function PeerChat({ includeLocation = false, fix = null, header = null, onView, toolbar = null }) {
+export default function PeerChat({ includeLocation = false, fix = null, header = null, onView, toolbar = null, viewRequest = null }) {
   const online = useOnline();
   const channel = online.channel;
   const contacts = Object.values(online.state?.contacts || {}).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -205,6 +205,11 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
     if (id !== null) setOpenId(id);
     setView(next);
   }
+
+  // Settings > Connectivity opens People on the contact list (Online, Nearby) or on Pair.
+  useEffect(() => {
+    if (viewRequest?.view === "list" || viewRequest?.view === "pair") go(viewRequest.view);
+  }, [viewRequest?.id]);
 
   async function toggleNearby(value) {
     const done = await setNearbyEnabled(value);

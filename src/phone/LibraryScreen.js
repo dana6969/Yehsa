@@ -47,15 +47,18 @@ function useImportedIndex() {
 }
 
 /**
- * Index status context for libraryIndexStatus: the indexing workstream's APIs when this build has
- * them (documents.indexStatus, importedIndexStatus), else the catalog and progress fallback.
+ * Index status context for libraryIndexStatus: the indexing service's own status APIs
+ * (documents.indexStatus(id), importedIndexStatus()), word and meaning reported separately.
+ * The catalog/progress fallback in libraryIndexStatus only applies if a status call throws.
  */
 export function indexContext(docs, imported) {
+  let importedStatus = null;
+  try { importedStatus = importedBooks.importedIndexStatus(); } catch { importedStatus = null; }
   return {
     docs,
     imported,
-    docStatus: typeof documents.indexStatus === "function" ? (id) => documents.indexStatus(id) : null,
-    importedStatus: typeof importedBooks.importedIndexStatus === "function" ? importedBooks.importedIndexStatus() : null
+    docStatus: (id) => { try { return documents.indexStatus(id); } catch { return null; } },
+    importedStatus
   };
 }
 

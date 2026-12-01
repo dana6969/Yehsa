@@ -340,7 +340,7 @@ export function createDocService(io) {
      */
     async download(candidate, { onStep = null, now = Date.now() } = {}) {
       await load();
-      if (foreign) return { ok: false, reason: "Documents saved on another phone can't be opened here. Start fresh under Me, Learned." };
+      if (foreign) return { ok: false, reason: "Documents saved on another phone can't be opened here. Start fresh in Field, Library." };
       const existing = docForUrl(catalog, candidate.url);
       if (existing && bodies.has(existing.id)) return { ok: true, meta: existing, already: true };
       onStep?.({ phase: "download" });
