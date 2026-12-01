@@ -145,7 +145,7 @@ import PeerChat from "./PeerChat.js";
 import PeerSecurity from "./PeerSecurity.js";
 import EmergencyScreen from "./EmergencyScreen.js";
 import ReaderScreen from "./ReaderScreen.js";
-import { openLibrary, openReader } from "./reader_store.js";
+import { onLibraryRequest, openReader } from "./reader_store.js";
 import { libraryEntriesNow, loadBook } from "./library_source.js";
 import { pendingLine } from "../../symbolic/library/book_request.js";
 import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answer.js";
@@ -154,10 +154,12 @@ import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
 import { allSources, docSource, savedDocs } from "./reasoning_sources.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
-import { MORE_ITEMS, TABS, destinationActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
+import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
 import FieldPane from "./FieldPane.js";
 import MorePane from "./MorePane.js";
 import { BooksPane, DownloadArea, HotspotGuide, SatSosGuide, TrustScreen } from "./screens_index.js";
+import { BuildScreen, StorageScreen } from "./SettingsScreens.js";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CommandSheet from "./CommandSheet.js";
 import DownloadedBooksPane from "./DownloadedBooksPane.js";
 import Onboarding, { ONBOARDED_KEY } from "./Onboarding.js";
@@ -181,6 +183,9 @@ const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function YehsaApp() {
   const [nav, setNav] = useState(initialNav);
+  // Edge-to-edge Android: the status bar and the system navigation bar overlay the app. Every
+  // screen, overlay and the tab bar sit inside these insets, so nothing draws under them.
+  const insets = useSafeAreaInsets();
   const rootRef = useRef(null);
   const [display, setDisplay] = useState(defaultDisplay);
   const [onboarding, setOnboarding] = useState(false);
@@ -363,6 +368,23 @@ export default function YehsaApp() {
     if (destination.tile) setFieldRequest({ id: Date.now(), tile: destination.tile });
   }
 
+  // Settings rows: a screen, a tab (with a Field tool or a tab sheet), or SOS.
+  function openSettingsItem(item) {
+    for (const action of settingsActions(item)) go(action);
+    const target = item?.go || {};
+    if (target.tile) setFieldRequest({ id: Date.now(), tile: target.tile });
+    if (target.request === "layers") setLayersRequest(Date.now());
+    if (target.request === "scan") setScanRequest(Date.now());
+  }
+
+  function openFieldLibrary() {
+    setTab("field");
+    setFieldRequest({ id: Date.now(), tile: "library" });
+  }
+
+  // The reader's "Library" closes the book and opens Field > Library (one Library, not two lists).
+  useEffect(() => onLibraryRequest(openFieldLibrary), []);
+
   function askFromAnywhere(text) {
     go({ type: "closeCommand" });
     setTab("ask");
@@ -403,7 +425,7 @@ export default function YehsaApp() {
     <BackLayers.Provider value={layers}>
     <DisplayContext.Provider value={display}>
     <ShellContext.Provider value={shell}>
-    <View style={styles.root} ref={rootRef} collapsable={false}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false}>
       <StatusBar style={themeKey === "sunlight" ? "dark" : "light"} />
       {/* R12: everything sits right on the system keyboard through react-native-keyboard-controller
           (KeyboardFrame is its avoiding view); every text box is inside this frame. */}
@@ -487,7 +509,7 @@ export default function YehsaApp() {
         </View>
         {stackOpen("more") ? (
           <View {...pane("more")}>
-            <MorePane onOpen={openScreen} onBack={popScreen} backLabel={back} items={MORE_ITEMS} />
+            <MorePane onOpen={openSettingsItem} onBack={popScreen} backLabel={back} categories={SETTINGS_CATEGORIES} />
           </View>
         ) : null}
         {stackOpen("location") ? (
@@ -573,16 +595,27 @@ export default function YehsaApp() {
             </ScrollView>
           </View>
         ) : null}
-        {stackOpen("library") ? (
-          <View {...pane("library")}>
-            <BooksPane title="Library" lead="What Yehsa reads from on this phone." onBack={popScreen} backLabel={back}>
-              <Prose>{`${books.passages.length} field passages from ${(books.sources || []).length || "several"} packaged sources.`}</Prose>
-              <Quiet>{`Dictionary: ${phoneCorpusMeta.headwords} headwords and ${phoneCorpusMeta.medicalNames} medical names.`}</Quiet>
-              <Quiet>Spiritual texts open only when you ask a spiritual question in Ask. They are kept separate from field notes.</Quiet>
-              <Prose>Read the books and manuals on this phone, with chapters, find, and your place kept. Works offline.</Prose>
-              <Action label="Open the reader" onPress={openLibrary} accessibilityHint="Opens the library: the Army manuals, the books in the app, books you imported, and documents you downloaded." />
-              <Action label="Downloaded books: sizes and remove" tone="quiet" onPress={() => openScreen("downloads")} accessibilityHint="Lists what you downloaded or imported with its size, and removes a book to free space." />
-            </BooksPane>
+        {stackOpen("imports") ? (
+          <View {...pane("imports")}>
+            <BooksPane title="Import books" lead="Add EPUB or TXT books, or open a Kiwix ZIM file, from this phone. They show up in Field, Library." onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
+        {stackOpen("storage") ? (
+          <View {...pane("storage")}>
+            <StorageScreen
+              onBack={popScreen}
+              backLabel={back}
+              mapPacks={mapPacks}
+              learned={learned}
+              onOpenScreen={openScreen}
+              onOpenMapPacks={() => { setTab("map"); setLayersRequest(Date.now()); }}
+              onOpenLibrary={openFieldLibrary}
+            />
+          </View>
+        ) : null}
+        {stackOpen("build") ? (
+          <View {...pane("build")}>
+            <BuildScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         {stackOpen("downloads") ? (
@@ -608,7 +641,7 @@ export default function YehsaApp() {
         {stackOpen("about") ? (
           <View {...pane("about")}>
             <ScrollView contentContainerStyle={styles.scroll}>
-              <ScreenHeader title="About" lead="What stays on this phone." onBack={popScreen} backLabel={back} />
+              <ScreenHeader title="About" lead="The trust pledge, the test results, and what stays on this phone." onBack={popScreen} backLabel={back} />
               <View style={styles.trust} accessibilityLabel="Trust">
                 <Text style={styles.trustKicker}>TRUST</Text>
                 <Text style={styles.trustBadge}>{TRUST_EVAL.badge}</Text>
@@ -616,6 +649,7 @@ export default function YehsaApp() {
                 {TRUST_LINES.map((line) => <Text key={line} style={styles.trustLine}>{`•  ${line}`}</Text>)}
                 <Quiet>{TRUST_EVAL.summary}</Quiet>
               </View>
+              <Quiet>{`${books.passages.length} field passages from ${(books.sources || []).length || "several"} packaged sources, plus the books and manuals in Field, Library.`}</Quiet>
               <Quiet>Yehsa answers from the notes on this phone. A model, a map pack, and GPS each stay off until you ask. A picture is not a safe identification. Nothing is shared unless you use a separate share action. Packaged dictionary: {phoneCorpusMeta.headwords} headwords and {phoneCorpusMeta.medicalNames} medical names. {phoneCorpusMeta.honest} This install is bound to this device. Exterior access is denied.</Quiet>
               <DeveloperRow />
             </ScrollView>
@@ -667,6 +701,7 @@ export default function YehsaApp() {
             onBack={popScreen}
             backLabel={back}
             onOpenDid={() => openScreen("did")}
+            onOpenLibrary={openFieldLibrary}
             store={learned}
             deviceId={owner?.installId || null}
             onChange={storeLearned}
@@ -727,6 +762,8 @@ export default function YehsaApp() {
           position={position}
           onClose={() => go({ type: "closeSos" })}
           onSendMeshSos={sendMeshSos}
+          onFamily={() => { go({ type: "closeSos" }); openScreen("family"); }}
+          onSatSos={() => { go({ type: "closeSos" }); openScreen("satsos"); }}
           onFirstAid={() => {
             go({ type: "closeSos" });
             setTab("ask");
@@ -837,7 +874,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     });
     rememberGate(proposed.gate);
     if (proposed.card) {
-      pushMessage({ role: "yehsa", text: "Want to save that spot as a waypoint? Tap Approve. Location needs to be on in More.", card: proposed.card });
+      pushMessage({ role: "yehsa", text: "Want to save that spot as a waypoint? Tap Approve. Location needs to be on in Settings, Privacy & Security.", card: proposed.card });
     }
     return undefined;
   }, [mapTap]);
@@ -935,7 +972,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       if (position?.consent !== true) {
         return { ok: false, text: "Consent is still off. Approve does not turn that on.", undo: null };
       }
-      return { ok: false, text: "There is no new satellite reading on this card. Use Try satellite lock in More, Location.", undo: null };
+      return { ok: false, text: "There is no new satellite reading on this card. Use Try satellite lock in Settings, Location and consent.", undo: null };
     }
     if (card.type === "mesh-scan") {
       scanWithPlatform().then((report) => {
@@ -3073,7 +3110,7 @@ const styles = themedStyles((colors) => ({
     display: "none"
   },
   scroll: {
-    paddingTop: Platform.OS === "ios" ? 52 : 22,
+    paddingTop: 22,
     paddingHorizontal: 22,
     paddingBottom: 40
   },
@@ -3270,7 +3307,8 @@ const styles = themedStyles((colors) => ({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.lineStrong,
     backgroundColor: colors.bg,
-    paddingBottom: Platform.OS === "ios" ? 18 : 6
+    // The system navigation bar inset is already on the root (useSafeAreaInsets).
+    paddingBottom: 6
   },
   // Capped safety-red plate with an ink outline. The word SOS is required:
   // under protanopia the red shifts toward gold, so color is not enough.
