@@ -1,0 +1,935 @@
+[
+ {
+  "typed": "Download 104-10414-10124",
+  "sent": "104-10414-10124 pdf",
+  "sources": [
+   {
+    "source": "jfk",
+    "name": "the National Archives JFK releases",
+    "term": "104-10414-10124",
+    "urls": [
+     "https://www.archives.gov/files/research/jfk/releases/2025/0318/104-10414-10124.pdf",
+     "https://www.archives.gov/files/research/jfk/releases/2023/104-10414-10124.pdf",
+     "https://www.archives.gov/files/research/jfk/releases/2022/104-10414-10124.pdf",
+     "https://www.archives.gov/files/research/jfk/releases/2021/104-10414-10124.pdf",
+     "https://www.archives.gov/files/research/jfk/releases/2018/104-10414-10124.pdf",
+     "https://www.archives.gov/files/research/jfk/releases/2017/104-10414-10124.pdf"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"104-10414-10124\" to the National Archives JFK releases; \"104-10414-10124 pdf\" to a web search.",
+  "ms": 736,
+  "tried": [
+   {
+    "source": "the National Archives JFK releases",
+    "term": "104-10414-10124",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "JFK Assassination Records, 104-10414-10124 (2025 release)",
+    "url": "https://www.archives.gov/files/research/jfk/releases/2025/0318/104-10414-10124.pdf",
+    "line": "PDF · archives.gov · from the National Archives JFK releases · 7.2 MB · updated Jan 30, 2026",
+    "source": "jfk",
+    "downloadable": true
+   },
+   {
+    "title": "104-10414-10124 - upload.wikimedia.org",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/d/db/104-10414-10124_%28JFK%2C_April_26%2C_2018_release%29.pdf",
+    "line": "PDF · upload.wikimedia.org · 7.0 MB · updated May 2, 2018",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "[link removed] (JFK, April 26, 2018 release)",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/104-10414-10124_(JFK%2C_April_26%2C_2018_release).pdf",
+    "line": "PDF · commons.wikimedia.org · 7.0 MB · updated May 2, 2018",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "MEXICO CITY STATION HISTORY (104-10414-10124) - Guvnir",
+    "url": "https://www.guvnir.com/documents/23858f8ee78d93e6e60704a4223dcdb3/",
+    "line": "Web page · guvnir.com",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "History Matters Archive - 11/16/78 [104-10414-10124] MEXICO CITY ...",
+    "url": "https://www.history-matters.com/archive/jfk/cia/russholmes/104-10414/104-10414-10124/html/104-10414-10124_0048a.htm",
+    "line": "Web page · history-matters.com · 1 KB",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "Download the Mexico City Station file",
+  "sent": "Mexico City Station file pdf",
+  "sources": [
+   {
+    "source": "nara",
+    "name": "the National Archives catalog",
+    "term": "Mexico City Station",
+    "urls": [
+     "https://catalog.archives.gov/proxy/records/search?q=%22Mexico%20City%20Station%22&availableOnline=true"
+    ]
+   },
+   {
+    "source": "ia",
+    "name": "the Internet Archive",
+    "term": "Mexico City Station",
+    "urls": [
+     "https://archive.org/advancedsearch.php?q=%22Mexico%20City%20Station%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"Mexico City Station\" to the National Archives catalog and the Internet Archive; \"Mexico City Station file pdf\" to a web search.",
+  "ms": 2161,
+  "tried": [
+   {
+    "source": "the National Archives catalog",
+    "term": "Mexico City Station",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "the Internet Archive",
+    "term": "Mexico City Station",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Central Intelligence Agency, Michelle's Summary, Oswald, Mexico City",
+    "url": "https://catalog.archives.gov/id/669707044",
+    "line": "Record page, opens in browser · catalog.archives.gov · from the National Archives catalog · 42 scanned pages in the catalog viewer",
+    "source": "nara",
+    "downloadable": false
+   },
+   {
+    "title": "Lee Harvey Oswald, The CIA and Mexico City, Parts 1 and 2",
+    "url": "https://catalog.archives.gov/id/703568312",
+    "line": "Record page, opens in browser · catalog.archives.gov · from the National Archives catalog · 822 scanned pages in the catalog viewer",
+    "source": "nara",
+    "downloadable": false
+   },
+   {
+    "title": "Lee Harvey Oswald, the CIA and Mexico City - House Select Committee on Assassinations",
+    "url": "https://catalog.archives.gov/id/669701545",
+    "line": "Record page, opens in browser · catalog.archives.gov · from the National Archives catalog · 456 scanned pages in the catalog viewer",
+    "source": "nara",
+    "downloadable": false
+   },
+   {
+    "title": "CIA Reading Room 06623542: SURVEY OF CIA'S RECORDS FROM HOUSE SELECT COMMITTEE ON ASSASSINATIONS INVESTIGATION",
+    "url": "https://archive.org/download/cia-readingroom-document-06623542/06623542.pdf",
+    "line": "PDF · archive.org · from the Internet Archive · 942 KB · updated Mar 11, 2026",
+    "source": "ia",
+    "downloadable": true
+   },
+   {
+    "title": "CIA Reading Room 00286914: HSCA TASK FORCE MEETING - 4 MAY 1978",
+    "url": "https://archive.org/download/cia-readingroom-document-00286914/00286914.pdf",
+    "line": "PDF · archive.org · from the Internet Archive · 221 KB · updated Mar 11, 2026",
+    "source": "ia",
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download CIA-RDP89B01330R000400610010-6",
+  "sent": "CIA-RDP89B01330R000400610010-6 pdf",
+  "sources": [
+   {
+    "source": "cia",
+    "name": "the CIA reading room",
+    "term": "CIA-RDP89B01330R000400610010-6",
+    "urls": [
+     "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf"
+    ]
+   },
+   {
+    "source": "ia",
+    "name": "the Internet Archive",
+    "term": "CIA-RDP89B01330R000400610010-6",
+    "urls": [
+     "https://archive.org/advancedsearch.php?q=%22CIA-RDP89B01330R000400610010-6%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"CIA-RDP89B01330R000400610010-6\" to the CIA reading room and the Internet Archive; \"CIA-RDP89B01330R000400610010-6 pdf\" to a web search.",
+  "ms": 2531,
+  "tried": [
+   {
+    "source": "the CIA reading room",
+    "term": "CIA-RDP89B01330R000400610010-6",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "the Internet Archive",
+    "term": "CIA-RDP89B01330R000400610010-6",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "CIA reading room CIA-RDP89B01330R000400610010-6",
+    "url": "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf",
+    "line": "PDF · cia.gov · from the CIA reading room",
+    "source": "cia",
+    "downloadable": true
+   },
+   {
+    "title": "CIA Reading Room cia-rdp89b01330r000400610010-6: EXECUTIVE ORDER 12333 UNITED STATES INTELLIGENCE ACTIVITIES",
+    "url": "https://archive.org/download/cia-readingroom-document-cia-rdp89b01330r000400610010-6/cia-rdp89b01330r000400610010-6_text.pdf",
+    "line": "PDF · archive.org · from the Internet Archive · 2.3 MB · updated May 10, 2026",
+    "source": "ia",
+    "downloadable": true
+   },
+   {
+    "title": "TOP SECRET SECRET CONFIDENTIAL - National Archives",
+    "url": "https://www.archives.gov/files/research/jfk/releases/2025/0318/104-10506-10028.pdf",
+    "line": "PDF · archives.gov · 8.0 MB · updated Mar 18, 2025",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Scientific Abstracts | CIA FOIA (foia.cia.gov)",
+    "url": "https://www.cia.gov/readingroom/collection/scientific-abstracts",
+    "line": "Record page · cia.gov · 11 KB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "FOIA | CIA FOIA (foia.cia.gov)",
+    "url": "https://www.cia.gov/readingroom/document-type/foia",
+    "line": "Record page · cia.gov · 11 KB",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download ISBN 978-0-14-044913-6",
+  "sent": "ISBN 978-0-14-044913-6 pdf",
+  "sources": [
+   {
+    "source": "openlibrary",
+    "name": "Open Library",
+    "term": "9780140449136",
+    "urls": [
+     "https://openlibrary.org/search.json?isbn=9780140449136&fields=key,title,author_name,ia,ebook_access,first_publish_year&limit=3"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"9780140449136\" to Open Library; \"ISBN 978-0-14-044913-6 pdf\" to a web search.",
+  "ms": 3404,
+  "tried": [
+   {
+    "source": "Open Library",
+    "term": "9780140449136",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Crime and Punishment",
+    "url": "https://archive.org/details/crimeandpunishme02554gut",
+    "line": "Web page, opens in browser · archive.org · from Open Library",
+    "source": "openlibrary",
+    "downloadable": false
+   },
+   {
+    "title": "Преступление и наказание by Fiódor Dostoievski",
+    "url": "https://openlibrary.org/works/OL166894W",
+    "line": "Record page, opens in browser · openlibrary.org · from Open Library",
+    "source": "openlibrary",
+    "downloadable": false
+   },
+   {
+    "title": "Crime and Punishment von Fyodor Dostoyevsky | ISBN 978-0-14-044913-6 ...",
+    "url": "https://www.lehmanns.de/shop/literatur/4733017-9780140449136-crime-and-punishment",
+    "line": "Web page · lehmanns.de",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Crime and Punishment von Fjodor M. Dostojewskij | ISBN 978-0-14-044913 ...",
+    "url": "https://www.my-bookstore.net/crime-and-punishment-9780140449136",
+    "line": "Web page · my-bookstore.net · 185 KB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "ISBN Search",
+    "url": "https://isbnsearch.org/",
+    "line": "Web page · isbnsearch.org",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "get 10.1038/nphys1170",
+  "sent": "10.1038/nphys1170 pdf",
+  "sources": [
+   {
+    "source": "crossref",
+    "name": "Crossref",
+    "term": "10.1038/nphys1170",
+    "urls": [
+     "https://api.crossref.org/works/10.1038/nphys1170"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"10.1038/nphys1170\" to Crossref; \"10.1038/nphys1170 pdf\" to a web search.",
+  "ms": 967,
+  "tried": [
+   {
+    "source": "Crossref",
+    "term": "10.1038/nphys1170",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Measured measurement",
+    "url": "https://doi.org/10.1038/nphys1170",
+    "line": "Record page · doi.org · from Crossref · 3 KB",
+    "source": "crossref",
+    "downloadable": true
+   },
+   {
+    "title": "Strong and tunable nonlinear optomechanical coupling in a low-loss system",
+    "url": "https://harrislab.yale.edu/files/publications/2010/NaturePhys_10_1038_NPHYS1707.pdf",
+    "line": "PDF · harrislab.yale.edu · 908 KB · updated Jun 1, 2023",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Quantum principal component analysis - Nature",
+    "url": "https://www.nature.com/articles/nphys3029.pdf",
+    "line": "Web page · nature.com · 3 KB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Measured measurement - Nature Physics",
+    "url": "https://www.nature.com/articles/nphys1170",
+    "line": "Web page · nature.com · 3 KB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Resolve a DOI Name",
+    "url": "https://doi.org/%C2%A0",
+    "line": "Web page · doi.org",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download arXiv:1706.03762",
+  "sent": "arXiv:1706.03762 pdf",
+  "sources": [
+   {
+    "source": "arxiv",
+    "name": "arXiv",
+    "term": "1706.03762",
+    "urls": [
+     "https://export.arxiv.org/api/query?id_list=1706.03762"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"1706.03762\" to arXiv; \"arXiv:1706.03762 pdf\" to a web search.",
+  "ms": 810,
+  "tried": [
+   {
+    "source": "arXiv",
+    "term": "1706.03762",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": false,
+    "reason": "No results."
+   },
+   {
+    "source": "Bing search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Attention Is All You Need",
+    "url": "https://arxiv.org/pdf/1706.03762",
+    "line": "PDF · arxiv.org · from arXiv · 2.1 MB · updated Apr 12, 2024",
+    "source": "arxiv",
+    "downloadable": true
+   },
+   {
+    "title": "Attention Is All You Need",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "line": "Record page · arxiv.org · from arXiv · 42 KB · updated Aug 24, 2026",
+    "source": "arxiv",
+    "downloadable": true
+   },
+   {
+    "title": "[1706.03762] Attention Is All You Need",
+    "url": "https://oaktrust.library.tamu.edu/server/api/core/bitstreams/1738bd6b-8586-4965-98c4-26edf3525fbc/content",
+    "line": "Web page · oaktrust.library.tamu.edu",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Talk to Attention Is All You Need - talk2arxiv.org",
+    "url": "https://www.talk2arxiv.org/pdf/1706.03762.pdf",
+    "line": "Web page · talk2arxiv.org · updated Nov 30, 2026",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Attention Is All You Need - 2017 (1706.03762).pdf - GitHub",
+    "url": "https://github.com/tpn/pdfs/blob/master/Attention%20Is%20All%20You%20Need%20-%202017%20(1706.03762).pdf",
+    "line": "Web page · github.com",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download case 1:20-cv-03010",
+  "sent": "case 1:20-cv-03010 pdf",
+  "sources": [
+   {
+    "source": "courtlistener",
+    "name": "CourtListener",
+    "term": "1:20-cv-03010",
+    "urls": [
+     "https://www.courtlistener.com/?q=%221%3A20-cv-03010%22&type=r"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"1:20-cv-03010\" to CourtListener; \"case 1:20-cv-03010 pdf\" to a web search.",
+  "ms": 931,
+  "tried": [
+   {
+    "source": "CourtListener",
+    "term": "1:20-cv-03010",
+    "ok": false,
+    "blocked": true,
+    "reason": "The site answered 405. Nothing was kept."
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": false,
+    "reason": "No results."
+   },
+   {
+    "source": "Bing search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Case 1:20-cv-03010-APM Document 934 Filed 05/15/24 Page 1 of 15 1732 ...",
+    "url": "https://archive.org/download/gov.uscourts.dcd.223205/gov.uscourts.dcd.223205.934.0.pdf",
+    "line": "PDF · archive.org · 112 KB · updated Aug 15, 2024",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download ATP 3-50.21",
+  "sent": "ATP 3-50.21 pdf",
+  "sources": [
+   {
+    "source": "armypubs",
+    "name": "the Army Publishing Directorate",
+    "term": "",
+    "urls": [
+     "https://armypubs.army.mil/ProductMaps/PubForm/ATP.aspx"
+    ]
+   },
+   {
+    "source": "ia",
+    "name": "the Internet Archive",
+    "term": "ATP 3-50.21",
+    "urls": [
+     "https://archive.org/advancedsearch.php?q=%22ATP%203-50.21%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: nothing you typed to the Army Publishing Directorate (its publication list is read); \"ATP 3-50.21\" to the Internet Archive; \"ATP 3-50.21 pdf\" to a web search.",
+  "ms": 9435,
+  "tried": [
+   {
+    "source": "the Army Publishing Directorate",
+    "term": "",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "the Internet Archive",
+    "term": "ATP 3-50.21",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "ATP 3-50.21 SURVIVAL",
+    "url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/ARN12086_ATP%203-50x21%20FINAL%20WEB%202.pdf",
+    "line": "PDF · armypubs.army.mil · from the Army Publishing Directorate · 23 MB · updated Jul 7, 2020",
+    "source": "armypubs",
+    "downloadable": true
+   },
+   {
+    "title": "Survival (ATP 3-50.21)",
+    "url": "https://archive.org/download/survival-atp-3-50-21/Survival%20(ATP%203-50-21).pdf",
+    "line": "PDF · archive.org · from the Internet Archive · 23 MB · updated Sep 30, 2025",
+    "source": "ia",
+    "downloadable": true
+   },
+   {
+    "title": "ATP 3 50.21 Survival Sep 2018",
+    "url": "https://archive.org/download/atp-3-50.21-survival-sep-2018/ATP%203-50.21%20Survival%20Sep%202018.pdf",
+    "line": "PDF · archive.org · from the Internet Archive · 23 MB · updated Nov 27, 2026",
+    "source": "ia",
+    "downloadable": true
+   },
+   {
+    "title": "Survival Medicine - Chapter 2 of ATP 3-50.21 (September 2018)",
+    "url": "https://archive.org/download/survival-medicine-chapter-2-of-atp-3-50.21-september-2018/Survival%20Medicine%20-%20Chapter%202%20of%20ATP%203-50.21%20(September%202018)_text.pdf",
+    "line": "PDF · archive.org · from the Internet Archive · 3.1 MB · updated Mar 25, 2026",
+    "source": "ia",
+    "downloadable": true
+   },
+   {
+    "title": "ATP 3-50.21 SURVIVAL",
+    "url": "https://armypubs.army.mil/ProductMaps/PubForm/Details.aspx?PUB_ID=1005316",
+    "line": "Record page, opens in browser · armypubs.army.mil · from the Army Publishing Directorate",
+    "source": "armypubs",
+    "downloadable": false
+   }
+  ]
+ },
+ {
+  "typed": "download U.S. Patent No. 4,405,829",
+  "sent": "U.S. Patent No. 4,405,829 pdf",
+  "sources": [
+   {
+    "source": "patents",
+    "name": "Google Patents",
+    "term": "US4405829",
+    "urls": [
+     "https://patents.google.com/patent/US4405829/en"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"US4405829\" to Google Patents; \"U.S. Patent No. 4,405,829 pdf\" to a web search.",
+  "ms": 2270,
+  "tried": [
+   {
+    "source": "Google Patents",
+    "term": "US4405829",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "US4405829 Cryptographic communications system and method",
+    "url": "https://patentimages.storage.googleapis.com/49/43/9c/b155bf231090f6/US4405829.pdf",
+    "line": "PDF · patentimages.storage.googleapis.com · from Google Patents · 2.1 MB · updated Oct 24, 2017",
+    "source": "patents",
+    "downloadable": true
+   },
+   {
+    "title": "US4405829 Cryptographic communications system and method",
+    "url": "https://patents.google.com/patent/US4405829/en",
+    "line": "Record page · patents.google.com · from Google Patents",
+    "source": "patents",
+    "downloadable": true
+   },
+   {
+    "title": "U.S. Patent Number 4,405,829 : Ptab Cases :: Law360",
+    "url": "https://www.law360.com/patents/4405829/ptab_cases",
+    "line": "Web page · law360.com",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "4405829 - image-ppubs.uspto.gov",
+    "url": "https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/4405829",
+    "line": "PDF · image-ppubs.uspto.gov · 1.5 MB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Cryptographic communications system and method",
+    "url": "https://people.csail.mit.edu/rivest/pubs/RSA83b.pdf",
+    "line": "PDF · people.csail.mit.edu · 564 KB · updated Sep 10, 2025",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download 5 U.S.C. § 552",
+  "sent": "5 U.S.C. § 552 pdf",
+  "sources": [
+   {
+    "source": "govinfo",
+    "name": "govinfo (GPO)",
+    "term": "5 U.S.C. 552",
+    "urls": [
+     "https://www.govinfo.gov/link/uscode/5/552?link-type=pdf"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"5 U.S.C. 552\" to govinfo (GPO); \"5 U.S.C. § 552 pdf\" to a web search.",
+  "ms": 813,
+  "tried": [
+   {
+    "source": "govinfo (GPO)",
+    "term": "5 U.S.C. 552",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "5 U.S.C. § 552, United States Code (govinfo)",
+    "url": "https://www.govinfo.gov/content/pkg/USCODE-2025-title5/pdf/USCODE-2025-title5-partI-chap5-subchapII-sec552.pdf",
+    "line": "PDF · govinfo.gov · from govinfo (GPO) · 241 KB · updated Nov 24, 2026",
+    "source": "govinfo",
+    "downloadable": true
+   },
+   {
+    "title": "MSHA - FOIA, 5 U.S.C., Section 552 as Amended by P.L. No. 110-175, 121 ...",
+    "url": "https://arlweb.msha.gov/readroom/FOIA/FOIAAct.pdf",
+    "line": "PDF · arlweb.msha.gov · 751 KB · updated Jun 17, 2020",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "The Freedom of Information Act, 5 U.S.C. § 552",
+    "url": "https://www.justice.gov/oip/freedom-information-act-5-usc-552",
+    "line": "Record page · justice.gov · 27 KB · updated Nov 30, 2026",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "The Freedom of Information Act, 5 U.S.C. §552",
+    "url": "https://www.cia.gov/readingroom/freedom-information-act-5-usc-%C2%A7552",
+    "line": "Record page · cia.gov · 9 KB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "§552 TITLE 5—GOVERNMENT ORGANIZATION AND EMPLOYEES Page 34 - GovInfo",
+    "url": "https://www.govinfo.gov/content/pkg/USCODE-2021-title5/pdf/USCODE-2021-title5-partI-chap5-subchapII-sec552.pdf",
+    "line": "PDF · govinfo.gov · 236 KB · updated Sep 3, 2026",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download 36 CFR 1250.2",
+  "sent": "36 CFR 1250.2 pdf",
+  "sources": [
+   {
+    "source": "govinfo",
+    "name": "govinfo (GPO)",
+    "term": "36 CFR 1250.2",
+    "urls": [
+     "https://www.govinfo.gov/link/cfr/36/1250?sectionnum=2&year=mostrecent&link-type=pdf"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"36 CFR 1250.2\" to govinfo (GPO); \"36 CFR 1250.2 pdf\" to a web search.",
+  "ms": 626,
+  "tried": [
+   {
+    "source": "govinfo (GPO)",
+    "term": "36 CFR 1250.2",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "36 CFR 1250.2, Code of Federal Regulations (govinfo), Volume 3",
+    "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title36-vol3/pdf/CFR-2025-title36-vol3-sec1250-2.pdf",
+    "line": "PDF · govinfo.gov · from govinfo (GPO) · 192 KB · Volume 3 of a multi-volume set · updated Nov 16, 2026",
+    "source": "govinfo",
+    "downloadable": true
+   },
+   {
+    "title": "36 CFR § 1250.2 - Presumption of Openness and Proactive Disclosures.",
+    "url": "https://www.law.cornell.edu/cfr/text/36/1250.2",
+    "line": "Web page · law.cornell.edu · updated Nov 23, 2026",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "eCFR :: 16 CFR 1250.2 -- Requirements for toy safety.",
+    "url": "https://www.ecfr.gov/current/title-16/chapter-II/subchapter-B/part-1250/section-1250.2",
+    "line": "Record page · ecfr.gov",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "36 CFR 1250.2 -- Presumption of Openness and Proactive Disclosures.",
+    "url": "https://www.ecfr.gov/current/title-36/chapter-XII/subchapter-C/part-1250/subpart-A/section-1250.2",
+    "line": "Record page · ecfr.gov",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "eCFR :: 36 CFR Part 1250 -- NARA Records Subject to FOIA",
+    "url": "https://www.ecfr.gov/current/title-36/chapter-XII/subchapter-C/part-1250",
+    "line": "Record page · ecfr.gov",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download Executive Order 12333",
+  "sent": "Executive Order 12333 pdf",
+  "sources": [
+   {
+    "source": "nara",
+    "name": "the National Archives catalog",
+    "term": "Executive Order 12333",
+    "urls": [
+     "https://catalog.archives.gov/proxy/records/search?q=%22Executive%20Order%2012333%22&availableOnline=true"
+    ]
+   },
+   {
+    "source": "ia",
+    "name": "the Internet Archive",
+    "term": "Executive Order 12333",
+    "urls": [
+     "https://archive.org/advancedsearch.php?q=%22Executive%20Order%2012333%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"Executive Order 12333\" to the National Archives catalog and the Internet Archive; \"Executive Order 12333 pdf\" to a web search.",
+  "ms": 2384,
+  "tried": [
+   {
+    "source": "the National Archives catalog",
+    "term": "Executive Order 12333",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "the Internet Archive",
+    "term": "Executive Order 12333",
+    "ok": true,
+    "blocked": false,
+    "reason": null
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Executive Order 12333",
+    "url": "https://www.nsa.gov/Signals-Intelligence/EO-12333/",
+    "line": "Record page · nsa.gov · 1 KB",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Executive Order 12333 United States Intelligence Activities (As amended ...",
+    "url": "https://archive.dni.gov/files/NCSC/documents/Regulations/EO_12333.pdf",
+    "line": "PDF · archive.dni.gov · 131 KB · updated Jan 13, 2026",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Executive Order 12333 United States Intelligence Activities",
+    "url": "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf",
+    "line": "PDF · cia.gov",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "The President United States Intelligence Activities Executive Order 12333",
+    "url": "https://www.cia.gov/readingroom/docs/CIA-RDP85B00552R001000070038-4.pdf",
+    "line": "PDF · cia.gov",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "NSDD 159 Covert Action Policy Approval and Coordination Procedures",
+    "url": "https://catalog.archives.gov/medialz/presidential-libraries/reagan/rr-nsc/6850672/NSDD159.pdf",
+    "line": "PDF · catalog.archives.gov · from the National Archives catalog · 11 MB · updated Aug 3, 2026",
+    "source": "nara",
+    "downloadable": true
+   }
+  ]
+ },
+ {
+  "typed": "download the Weather Underground FBI file",
+  "sent": "Weather Underground FBI file pdf",
+  "sources": [
+   {
+    "source": "nara",
+    "name": "the National Archives catalog",
+    "term": "Weather Underground FBI",
+    "urls": [
+     "https://catalog.archives.gov/proxy/records/search?q=%22Weather%20Underground%20FBI%22&availableOnline=true"
+    ]
+   },
+   {
+    "source": "ia",
+    "name": "the Internet Archive",
+    "term": "Weather Underground FBI",
+    "urls": [
+     "https://archive.org/advancedsearch.php?q=%22Weather%20Underground%20FBI%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json"
+    ]
+   }
+  ],
+  "notice": "Searching original records first, then the web. Only these words leave this phone: \"Weather Underground FBI\" to the National Archives catalog and the Internet Archive; \"Weather Underground FBI file pdf\" to a web search.",
+  "ms": 1484,
+  "tried": [
+   {
+    "source": "the National Archives catalog",
+    "term": "Weather Underground FBI",
+    "ok": false,
+    "blocked": false,
+    "reason": "No records."
+   },
+   {
+    "source": "the Internet Archive",
+    "term": "Weather Underground FBI",
+    "ok": false,
+    "blocked": false,
+    "reason": "No records."
+   },
+   {
+    "source": "DuckDuckGo search",
+    "ok": true,
+    "reason": null
+   }
+  ],
+  "candidates": [
+   {
+    "title": "Weather Underground Bombings — FBI",
+    "url": "https://www.fbi.gov/history/cases-and-criminals/weather-underground-bombings",
+    "line": "Record page · fbi.gov",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "Weather Underground FBI Report 1976 Archived Website",
+    "url": "https://findingaids.library.nyu.edu/tamwag/web_arc_003/contents/aspace_ref2068/",
+    "line": "Web page · findingaids.library.nyu.edu · 110 KB · updated Nov 14, 2024",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "[link removed] Underground (Weathermen) 1a.pdf - Wikimedia Commons",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Weather_Underground_(Weathermen)_1a.pdf",
+    "line": "PDF · commons.wikimedia.org · 7.0 MB · updated Jan 31, 2022",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "FBI — Federal Bureau of Investigation",
+    "url": "https://vault.fbi.gov/Weather%20Underground%20%28Weathermen%29/Weather%20Underground%20%28Weathermen%29%20Part%2001/view",
+    "line": "Record page · vault.fbi.gov",
+    "source": null,
+    "downloadable": true
+   },
+   {
+    "title": "FBI — Federal Bureau of Investigation",
+    "url": "https://vault.fbi.gov/Weather%20Underground%20%28Weathermen%29/Weather%20Underground%20%28Weathermen%29%20Part%2003/view",
+    "line": "Record page · vault.fbi.gov",
+    "source": null,
+    "downloadable": true
+   }
+  ]
+ }
+]

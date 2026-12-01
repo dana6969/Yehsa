@@ -148,3 +148,41 @@ textual conflicts:
   check-digit tests, and the shown == sent byte test.
 * `test_doc_rank_r17.mjs`: ranking on 7 real DuckDuckGo result sets and 3 real pages fetched
   2026-12-01 (`eval/fixtures/r17/`).
+
+## 8. R17b: original-record sources before general web search
+
+General web search for "Mexico City Station file pdf" returns metro maps. `symbolic/docs/doc_sources.js`
+adds a source plan: when `doc_ids` finds an identifier, or the title reads as an archival record
+(`looksArchival`: station, cable, memo, file, report, committee, CIA, FBI, declassified, ...), the free,
+keyless record sources for that kind are asked at the same time as the web search, and their rows are
+ranked first. No key, account or cookie; all through `fetch_guard` (new `records` host group).
+
+| Detected | Source asked first | What is sent |
+| --- | --- | --- |
+| NARA/JFK RIF `nnn-nnnnn-nnnnn` | archives.gov JFK release folders (2025/0318, 2023, 2022, 2021, 2018, 2017), HEAD only | the RIF |
+| `CIA-RDP...` | cia.gov `/readingroom/docs/<ID>.pdf` (HEAD) + Internet Archive mirror search | the number |
+| ISBN-10/13 | Open Library `search.json?isbn=` | the ISBN digits |
+| DOI | Crossref `api.crossref.org/works/<doi>` | the DOI |
+| arXiv id | `export.arxiv.org/api/query?id_list=` | the id |
+| case number | CourtListener public search page | the case number |
+| FM/ATP/TC/AR/ADP | armypubs.army.mil series list page, then the publication's Details page | nothing typed (fixed list) |
+| other publication numbers (TM, MIL-STD, ...) | Internet Archive advancedsearch | the number |
+| US patent | patents.google.com `/patent/US<n>/en` (its `citation_pdf_url`) | `US<n>` |
+| U.S.C. / CFR cite | govinfo link service (`/link/uscode/<t>/<s>`, `/link/cfr/<t>/<part>?sectionnum=`) | title and section |
+| EO / directive / public law / archival title | NARA catalog (`catalog.archives.gov/proxy/records/search`, the catalog site's own keyless backend) + Internet Archive advancedsearch | the scrubbed title or number |
+
+- **Shown == sent.** `sourcePlan()` is the only list. Ask's notice lists every source and its words
+  (`"Mexico City Station" to the National Archives catalog and the Internet Archive; "Mexico City Station file pdf" to a web search.`)
+  and `findDocuments` asks exactly those addresses (tests capture every request URL).
+- **Ranking.** Identifier sources rank above everything; title-phrase sources rank by title words
+  matched; a web result on the agency's own .gov/.mil site with every title word ranks with them; at most
+  3 rows per source are shown so one catalog cannot fill the list.
+- **Refusals.** A source that answers the app with a bot check (403/405/429/503 or a "Human
+  Verification"/"Access Denied" page) is asked once, never retried, and shown as a link to open in the
+  browser; the web results still stand. Catalog record pages (NARA, Open Library, Army Details) are
+  "Record page, opens in browser" and are never saved or HEAD-checked.
+- Consent (nothing downloads before a tap), the 50 MB cap, privacy scrubbing and offline behaviour are
+  unchanged; offline, no source is asked.
+
+Fixtures: `eval/fixtures/r17/sources/` (every live request and response of 13 commands, 2026-12-01
+15:48Z, replayed by `test_doc_sources_r17.mjs`).

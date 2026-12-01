@@ -10,6 +10,7 @@ import { identifierSpans, isbnValid, issnValid, luhnValid, scrubbedQuery } from 
 import { outboundQuery } from "./symbolic/web/sources.js";
 import { webQuery } from "./symbolic/web/web_search.js";
 import { documentIntent, documentQuery, docSearchNotice, findDocuments } from "./symbolic/docs/doc_find.js";
+import { planUrls, sourcePlan } from "./symbolic/docs/doc_sources.js";
 
 const REAL = JSON.parse(fs.readFileSync("eval/fixtures/r17/identifiers.json", "utf8")).identifiers;
 
@@ -77,11 +78,15 @@ test("sensitive data is still scrubbed, with cue words deciding lookalikes", () 
   assert.equal(documentQuery(documentIntent("download the Tonkin Gulf Resolution my phone number is 207 555 0143")), "Tonkin Gulf Resolution pdf");
 });
 
-test("what Ask shows is byte-identical to the request that is built", async () => {
-  const typed = ["Download 104-10059-10235", "Download Havana Station", "find the Maine hunting regulations PDF", "Download U.S. Patent No. 4,405,829", "Download 5 U.S.C. § 552(b)(1)", "Download Lewis and Clark journals"];
+test("what Ask shows is byte-identical to every request that is built", async () => {
+  const typed = ["Download 104-10059-10235", "Download Havana Station", "find the Maine hunting regulations PDF", "Download U.S. Patent No. 4,405,829", "Download 5 U.S.C. § 552(b)(1)", "Download Lewis and Clark journals", "Download ATP 3-50.21", "download ISBN 0-8044-2957-X"];
   for (const t of typed) {
     const intent = documentIntent(t);
-    const shown = /Only the words "(.*)" leave this phone\./.exec(docSearchNotice(intent))[1];
+    const notice = docSearchNotice(intent);
+    const web = /"([^"]*)" (?:to a web search|leave this phone)\./.exec(notice)[1];
+    const steps = sourcePlan(intent);
+    const planned = new Set(planUrls(steps));
+    for (const s of steps) if (s.term) assert.ok(notice.includes(`"${s.term}" to `), `${t}: ${s.term} not shown`);
     const urls = [];
     const fetchImpl = async (url) => {
       urls.push(String(url));
@@ -90,9 +95,21 @@ test("what Ask shows is byte-identical to the request that is built", async () =
     const found = await findDocuments({ fetchImpl, intent });
     assert.ok(urls.length >= 1, t);
     for (const u of urls) {
-      const q = new URL(u).searchParams.get("q");
-      assert.equal(q, shown, `${t}: sent ${q} shown ${shown}`);
+      const host = new URL(u).hostname;
+      if (host === "html.duckduckgo.com" || host === "www.bing.com") {
+        assert.equal(new URL(u).searchParams.get("q"), web, `${t}: sent ${u} shown ${web}`);
+        continue;
+      }
+      // Every other request is one the plan named, carrying only its shown term.
+      assert.ok(planned.has(u), `${t}: unplanned request ${u}`);
+      const step = steps.find((s) => s.urls.includes(u));
+      const plain = decodeURIComponent(u.replace(/\+/g, " "));
+      for (const part of step.parts) assert.ok(plain.includes(part) && step.term.includes(part), `${t}: ${u} lacks ${part}`);
+      // Nothing typed beyond the shown term: every digit run in the address is part of the term or fixed.
+      const typedDigits = (t.match(/\d+/g) || []).filter((d) => plain.includes(d));
+      for (const d of typedDigits) assert.ok(step.term.replace(/[^\d]/g, " ").split(/\s+/).some((x) => x.includes(d)) || step.term.replace(/\D/g, "").includes(d), `${t}: ${d} sent but not shown`);
     }
-    assert.equal(found.sent || documentQuery(intent), shown, t);
+    for (const u of planned) assert.ok(urls.includes(u), `${t}: planned ${u} was not asked`);
+    assert.equal(found.sent || documentQuery(intent), web, t);
   }
 });

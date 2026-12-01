@@ -138,6 +138,7 @@ const CONTROLS = [
   ["will it rain tomorrow", "weather"],
   ["convert 5 miles to km", "assistant:calculate"],
   ["calculate 12 times 7", "assistant:calculate"],
+  ["calculate 12 * 7", "assistant:calculate"],
   ["save a waypoint called camp at 44.1, -70.2", "assistant:waypoint"],
   ["speak the last answer", "assistant:speak"],
   ["open the bible", "book-route:book"],
@@ -186,4 +187,22 @@ test("the phone's Ask runs the pre-router before every subject engine", () => {
     assert.ok(at(gate) > pre, gate);
   }
   assert.ok(at("docSearchNotice(wantsDoc)") > pre);
+});
+
+test("the calculator reads one written operation, and never a record number", async () => {
+  const { calculate } = await import("./symbolic/calculator.js");
+  const value = (q) => calculate(q)?.value ?? Number((/(-?\d+(?:\.\d+)?)\.?$/.exec(calculate(q)?.text || "") || [])[1]);
+  assert.equal(value("calculate 12 * 7"), 84);
+  assert.equal(value("12*7"), 84);
+  assert.equal(value("3 + 4"), 7);
+  assert.equal(value("calculate 3 + 4"), 7);
+  assert.equal(value("what is 100 / 8"), 12.5);
+  assert.equal(value("2^10"), 1024);
+  assert.equal(value("calculate 10-4"), 6);
+  assert.equal(calculate("calculate 5 / 0").text, "Division by zero is undefined.");
+  // A code, a phrase or an identifier is not a sum.
+  for (const q of ["10-4", "24/7", "3-4 days", "104-10414-10124", "FM 3-05.70", "1:20-cv-03010"]) assert.equal(calculate(q), null, q);
+  // Older worded answers are unchanged.
+  assert.equal(calculate("what is 7 - 10").text, "7 and 10 come to -3.");
+  assert.equal(calculate("2+3*4").value, 14);
 });
