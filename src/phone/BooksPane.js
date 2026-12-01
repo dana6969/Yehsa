@@ -8,7 +8,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { onImportedChange, currentImported } from "../../symbolic/imported_registry.js";
 import { openZim } from "../../symbolic/zim_reader.js";
 import { formatBytes } from "../../symbolic/map_packs.js";
-import { bootImportedBooks, importBookBytes, importParsed, onIndexProgress, removeBook } from "./imported_books.js";
+import { bootImportedBooks, importBookBytes, importParsed, importedIndexStatus, onIndexProgress, removeBook } from "./imported_books.js";
+import { formatImportedBooksIndexStatus } from "../../symbolic/docs/index_status.js";
 import { pickFile, readerForUri } from "./book_files";
 import { Action, Field, Quiet, ScreenHeader, colors, themedStyles } from "./ui.js";
 import { radius, space, type } from "./tokens.js";
@@ -122,7 +123,7 @@ export default function BooksPane({ onClose, onBack, backLabel, title, lead, chi
       {children ? <Quiet>Import EPUB or TXT books to ask about offline. They are marked as yours and rank below Yehsa's checked notes.</Quiet> : null}
       <Action label={busy ? "Working…" : "Import a book (EPUB or TXT)"} disabled={busy} onPress={importBook} />
       <Quiet live>{note}</Quiet>
-      {progress.running ? <Quiet live>Indexing in the background: {progress.done} of {progress.total} passages.</Quiet> : null}
+      {progress.running ? <Quiet live>{formatImportedBooksIndexStatus(importedIndexStatus())}</Quiet> : null}
       {books.length ? <Text style={styles.sub}>Imported</Text> : <Quiet>No books imported yet.</Quiet>}
       {books.map((book) => (
         <View key={book.id} style={styles.book}>

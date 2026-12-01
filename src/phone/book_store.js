@@ -3,12 +3,19 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const KEY = "yehsa.imported.books.v1";
 
-export async function readImportedRaw() {
+export async function readImportedFile() {
   try {
-    return await AsyncStorage.getItem(KEY);
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw == null || raw === "") return { status: "empty", raw: null };
+    return { status: "ok", raw };
   } catch {
-    return null;
+    return { status: "error", raw: null, reason: "The imported-books file could not be read. It was left untouched." };
   }
+}
+
+export async function readImportedRaw() {
+  const got = await readImportedFile();
+  return got.status === "ok" ? got.raw : null;
 }
 
 export async function writeImportedRaw(text) {

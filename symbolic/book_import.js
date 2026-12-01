@@ -201,7 +201,9 @@ export function splitNotes(book) {
         title: heading ? `${book.title}: ${heading}` : book.title,
         context: text,
         source: `Imported book: ${book.title}`,
-        trust: IMPORT_TRUST
+        trust: IMPORT_TRUST,
+        heading: heading || null,
+        passage: index + 1
       });
     }
     buffer = [];
@@ -282,6 +284,33 @@ export function openImported(raw) {
   } catch {
     return emptyImported();
   }
+}
+
+/**
+ * Open an imported-books file without treating a damaged file as an empty library.
+ * status: "empty" | "ok" | "unreadable". Never overwrites the file.
+ * On "unreadable", store is null so a later save can refuse to replace the file.
+ */
+export function inspectImported(raw) {
+  if (raw == null || raw === "") return { status: "empty", store: emptyImported() };
+  let data;
+  try {
+    data = typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return {
+      status: "unreadable",
+      reason: "The imported-books file could not be read. It was left untouched.",
+      store: null
+    };
+  }
+  if (!data || typeof data !== "object" || !Array.isArray(data.books) || !Array.isArray(data.notes)) {
+    return {
+      status: "unreadable",
+      reason: "The imported-books file is not a valid library. It was left untouched.",
+      store: null
+    };
+  }
+  return { status: "ok", store: openImported(data) };
 }
 
 // --- Background token index -------------------------------------------------

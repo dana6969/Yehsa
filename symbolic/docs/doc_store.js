@@ -125,6 +125,33 @@ export function attachSectionVectors(body, vectors, model) {
   return { ...body, vectors: out, model };
 }
 
+function quantizeVector(v) {
+  if (!v || v.length !== VECTOR_DIMS) return null;
+  const q = new Int8Array(VECTOR_DIMS);
+  for (let k = 0; k < VECTOR_DIMS; k += 1) q[k] = Math.max(-127, Math.min(127, Math.round(v[k] * 127)));
+  return toB64(q);
+}
+
+/**
+ * Merge a batch of meaning vectors into a body without dropping vectors already stored.
+ * sectionIds[i] receives vectors[i]. Unknown or short vectors are skipped.
+ * This is additive: existing body.vectors keys are kept unless replaced.
+ */
+export function mergeSectionVectors(body, sectionIds, vectors, model) {
+  const out = { ...(body.vectors && typeof body.vectors === "object" ? body.vectors : {}) };
+  (sectionIds || []).forEach((id, i) => {
+    const encoded = quantizeVector(vectors?.[i]);
+    if (id && encoded) out[id] = encoded;
+  });
+  return { ...body, vectors: out, model };
+}
+
+/** How many sections already have a stored meaning vector. */
+export function meaningVectorCount(body) {
+  if (!body?.vectors || typeof body.vectors !== "object") return 0;
+  return Object.keys(body.vectors).length;
+}
+
 // ---------- search ----------
 
 const formsCache = new WeakMap();

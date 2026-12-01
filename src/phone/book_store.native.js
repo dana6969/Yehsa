@@ -5,14 +5,20 @@ import * as FileSystem from "expo-file-system";
 const DIR = `${FileSystem.documentDirectory}yehsa-books/`;
 const FILE = `${DIR}imported.json`;
 
-export async function readImportedRaw() {
+export async function readImportedFile() {
   try {
     const info = await FileSystem.getInfoAsync(FILE);
-    if (!info.exists) return null;
-    return await FileSystem.readAsStringAsync(FILE);
+    if (!info.exists) return { status: "empty", raw: null };
+    const raw = await FileSystem.readAsStringAsync(FILE);
+    return { status: "ok", raw };
   } catch {
-    return null;
+    return { status: "error", raw: null, reason: "The imported-books file could not be read. It was left untouched." };
   }
+}
+
+export async function readImportedRaw() {
+  const got = await readImportedFile();
+  return got.status === "ok" ? got.raw : null;
 }
 
 export async function writeImportedRaw(text) {

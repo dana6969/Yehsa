@@ -26,3 +26,9 @@ export { coverageFor, planArea, visibleBox } from "../../symbolic/area_download.
 bootImportedBooks();
 
 export { default as CameraIdScreen } from "./CameraIdScreen.js";
+
+export { importedIndexStatus, onIndexProgress, importedUnreadableReason } from "./imported_books.js";
+export {
+  documentIndexStatus, formatDocumentIndexStatus, importedBooksIndexStatus,
+  formatImportedBooksIndexStatus, MAX_VECTOR_SECTIONS
+} from "../../symbolic/docs/index_status.js";
