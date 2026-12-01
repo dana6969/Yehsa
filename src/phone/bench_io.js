@@ -14,6 +14,8 @@ import { loadScriptureIndex } from "./scripture_index";
 import { prepareMeaning } from "./meaning_provider";
 import { documents, questionVector } from "./documents.js";
 import { libraryPassages } from "./grounded_provider.js";
+import { loadBook } from "./library_source.js";
+import { plainBookAnswer, plainBookRoute } from "../../symbolic/library/plain_book.js";
 
 function kb(text, key) {
   const m = String(text || "").match(new RegExp(`${key}:\\s+(\\d+)\\s*kB`));
@@ -48,6 +50,12 @@ export async function storageReport() {
 
 /** The Ask tab's offline core for one question (no session memory, no learned notes, no web). */
 export async function coreAnswer(text) {
+  // Same order as the Ask tab: a topic in a plain bundled book is answered from that book (routeAsk).
+  const plain = plainBookRoute(text);
+  if (plain) {
+    const got = plainBookAnswer(plain, await loadBook(plain.entry.id).catch(() => null));
+    if (got) return got;
+  }
   const spiritual = routesToSpiritual(text, parseQuestion(expandParaphrase(text)));
   let spiritualIndex = spiritual ? await loadScriptureIndex() : null;
   const lexical = askField(text, books.passages, { spiritualIndex });

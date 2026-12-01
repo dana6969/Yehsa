@@ -49,9 +49,22 @@ function mayHold(lower, forms) {
   return false;
 }
 
+// R16: whether a query token is a filing identifier depends only on the token, so it is decided once
+// per token instead of once per passage (scripture ranking calls this ~36,000 times per question).
+const FILING_TOKEN = new Map();
+function isFilingToken(raw) {
+  let hit = FILING_TOKEN.get(raw);
+  if (hit === undefined) {
+    hit = isFilingAtom(raw) || extractFilingAtoms(raw).atoms.includes(raw);
+    if (FILING_TOKEN.size > 50000) FILING_TOKEN.clear();
+    FILING_TOKEN.set(raw, hit);
+  }
+  return hit;
+}
+
 export function textHasToken(text, token) {
   const raw = String(token || "").toLowerCase();
-  if (isFilingAtom(raw) || extractFilingAtoms(raw).atoms.includes(raw)) {
+  if (isFilingToken(raw)) {
     return filingTextHas(text, raw);
   }
   const forms = formsOf(raw);
