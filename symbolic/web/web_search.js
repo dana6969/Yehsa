@@ -12,6 +12,7 @@
 import { guardedFetch } from "./fetch_guard.js";
 import { cleanFetched } from "./sanitize.js";
 import { outboundQuery } from "./sources.js";
+import { capQuery } from "../docs/filing_query.js";
 import { STATE_WILDLIFE } from "./state_wildlife.js";
 import { buildSections } from "../docs/doc_sections.js";
 import { cleanDocText } from "../docs/doc_text.js";
@@ -70,7 +71,7 @@ export function webQuery(question, { area = null } = {}) {
       added = name;
     }
   }
-  return { query: text.slice(0, 120), nearMe, area: added };
+  return { query: capQuery(text, { base: 120, filing: 180 }), nearMe, area: added };
 }
 
 function decodeResultUrl(href) {
