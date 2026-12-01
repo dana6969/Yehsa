@@ -44,6 +44,10 @@ const { createDocService } = await mod("symbolic/docs/doc_service.js");
 const { documentIntent } = await mod("symbolic/docs/doc_find.js");
 const { parseSectionRef } = await mod("symbolic/docs/section_ref.js");
 const { getVector } = await mod("symbolic/meaning/vector_cache.js");
+// R17: the action-first pre-router (absent on older checkouts, which then run as before).
+const { preRoute, preRouteSkips } = await mod("symbolic/intent/action_first.js");
+const PRE = process.argv.includes("--no-preroute") ? null : preRoute;
+const skips = (b, e) => (preRouteSkips ? preRouteSkips(b, e) : false);
 const books = JSON.parse(fs.readFileSync(path.join(ROOT, "symbolic_memory/books_index.json"), "utf8"));
 const importMs = ms(t0, process.hrtime.bigint());
 
@@ -105,16 +109,20 @@ async function answerOne(text) {
 }
 
 async function one(typed) {
-  const social = socialTurn ? socialTurn(typed, thread) : null;
+  const bound = PRE ? PRE(typed) : null;
+  if (bound?.family === "cannot" || bound?.family === "import") return bound.family;
+  const social = socialTurn && !skips(bound, "social") ? socialTurn(typed, thread) : null;
   if (social && social.kind !== "ask") return "social";
   const effective = social?.kind === "ask" ? social.ask : typed;
-  if (routeIntent?.(effective)) return "route-intent";
-  if (routeAsk) {
+  if (!skips(bound, "route") && (bound?.route || routeIntent?.(effective))) return "route-intent";
+  if (routeAsk && !skips(bound, "book-routes")) {
     const entries = libraryList ? libraryList({ docs: documents.snapshot().catalog.docs, imported: [] }) : [];
     const route = routeAsk(effective, { entries, recentFound: null, docs: documents.snapshot().catalog.docs });
     if (route) return `route:${route.kind}`;
   }
+  if (bound?.family === "library") return "library-miss";
   if (documentIntent?.(effective)) return "doc-find";
+  if (bound?.family === "document") return "doc-clarify";
   const text = continueUtterance ? continueUtterance(effective, null) : effective;
   const intent = readAssistant(effective, { here: null, hereLabel: "", held: null, waypoints: [] });
   if (intent.kind !== "talk" && intent.type !== "ask-model") return "assistant";

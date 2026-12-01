@@ -121,6 +121,8 @@ import MapLayersSection from "./MapLayersSection.js";
 import { useMapExtras } from "./map_extras.js";
 import { useRoute } from "./route/useRoute.js";
 import { routeIntent, routeIntentReply } from "../../symbolic/routing/route_intent.js";
+import { preRoute, preRouteSkips } from "../../symbolic/intent/action_first.js";
+import { docSearchNotice, documentQuery } from "../../symbolic/docs/doc_find.js";
 import { SourcesFold, followUps } from "./parts/AskTidy.js";
 import { NavBanner, RouteCard, RouteResults, RouteSearchBar, StepsSheet } from "./route/RoutePanel.js";
 import { routeMapView } from "./route/route_view.js";
@@ -1133,7 +1135,21 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       setNotice("Type a message first.");
       return;
     }
-    if (/\b(nearest water|show water|where is water)\b/i.test(typed) || /\belevation here\b/i.test(typed)) {
+    // R17: an explicit command ("download X", "navigate to X", "calculate X") binds to its own handler
+    // before any subject engine reads the words (symbolic/intent/action_first.js, docs/intent-routing.md).
+    const bound = preRoute(typed);
+    if (bound?.family === "cannot" || bound?.family === "import") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: bound.family === "import"
+        ? `To bring in a file that is already on this phone, open Library and tap "Import a book or ZIM" (EPUB, TXT or a Kiwix ZIM file). To get a document from the web, say "download" and its title or number.`
+        : "I can't translate on this phone. Yehsa has no offline translator yet, and I won't send your words to an online one. Nothing was sent." });
+      return;
+    }
+    if (!preRouteSkips(bound, "map-query") && (/\b(nearest water|show water|where is water)\b/i.test(typed) || /\belevation here\b/i.test(typed))) {
       const kind = /\belevation\b/i.test(typed) ? "elevation" : "water";
       pushMessage({ role: "you", text: typed });
       const proposed = proposeAction(gateRef.current, {
@@ -1182,7 +1198,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       return;
     }
     // A hello, a thanks, or a yes to my last offer. Anything else goes to the notes.
-    const social = socialTurn(typed, threadMem.current);
+    const social = preRouteSkips(bound, "social") ? null : socialTurn(typed, threadMem.current);
     if (social && social.kind !== "ask") {
       stopProse();
       setQuestion("");
@@ -1196,7 +1212,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     const effective = social?.kind === "ask" ? social.ask : typed;
     // "Directions to X", "how far to X", "take me to X": open the Map with X searched and a route ready.
-    const wantsRoute = onRoute && !/\b(?:last|that|my) (?:point|waypoint|mark)\b/i.test(effective) ? routeIntent(effective) : null;
+    const wantsRoute = onRoute && !preRouteSkips(bound, "route") && !/\b(?:last|that|my) (?:point|waypoint|mark)\b/i.test(effective) ? (bound?.route || routeIntent(effective)) : null;
     if (wantsRoute) {
       stopProse();
       setQuestion("");
@@ -1209,7 +1225,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     // "Summary of kubark", "chapters of ATP 3-50.21", "chapter 2 of the Kybalion", "open the Bible":
     // answered from the book or document itself, never from a web search.
-    const route = routeAsk(effective, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
+    // R17: "navigate to the X file" / "go to chapter 3 of X" is read as "open X" by the book routes.
+    const effectiveForRoutes = bound?.family === "library" && bound.action === "route" ? `open ${bound.bare}` : effective;
+    const route = preRouteSkips(bound, "book-routes") ? null : routeAsk(effectiveForRoutes, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs() });
     const wantsBook = route?.kind === "book" ? route.book : null;
     if (wantsBook) {
       stopProse();
@@ -1235,7 +1253,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         pushMessage({ role: "yehsa", text: pendingLine(req, wantsBook.offer.query || req.target, wantsBook.offer), docFound: wantsBook.offer, pendingDoc: req });
         return;
       }
-      const searchMsg = pushMessage({ role: "yehsa", text: `"${req.target}" isn't on this phone yet. Searching for it. Only the words "${req.target}" (plus "pdf") leave this phone.` });
+      const searchMsg = pushMessage({ role: "yehsa", text: `"${req.target}" isn't on this phone yet. Searching for it. Only the words "${documentQuery(wantsBook.search)}" leave this phone.` });
       documents.find(wantsBook.search).then((found) => {
         if (found.ok) lastFound.current = { ...found, query: found.query || req.target };
         patchMessage(searchMsg, found.ok
@@ -1356,14 +1374,35 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       return;
     }
     // "Download FM 21-76", "find the Maine hunting regulations PDF": search for documents; nothing downloads until a tap.
+    // R17: an "open/read/navigate to" command for a document that is not on this phone: say so, send nothing.
+    if (bound?.family === "library") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: bound.object === "part"
+        ? `Which book or document? For example "open ${bound.bare} of the Kybalion". Nothing was sent.`
+        : `"${bound.bare}" isn't on this phone. Say "download ${bound.bare}" and I'll search for it. Nothing was sent.` });
+      return;
+    }
     const wantsDoc = documentIntent(effective);
+    if (bound?.family === "document" && !wantsDoc) {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: "Which document should I look for? Say its title or its number. Nothing was sent." });
+      return;
+    }
     if (wantsDoc) {
       stopProse();
       setQuestion("");
       setNotice(null);
       pushMessage({ role: "you", text: typed });
       setPhase("ready");
-      const docMsg = pushMessage({ role: "yehsa", text: `Searching for documents. Only the words "${wantsDoc.query}" (plus "pdf") leave this phone.` });
+      const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
         ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Tap Download on the one you want, and I'll read it and learn from it on this phone.`, docFound: found })
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
@@ -1382,7 +1421,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       here = origin;
       hereLabel = "the center of this blank canvas, not a city";
     }
-    const intent = readAssistant(effective, { here, hereLabel, held, waypoints });
+    const intent = preRouteSkips(bound, "assistant") ? { kind: "talk" } : readAssistant(effective, { here, hereLabel, held, waypoints });
     stopProse();
     setQuestion("");
     setNotice(null);
@@ -1417,7 +1456,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       if (askGen.current !== generation) return;
       const answerOne = async (text) => {
         // Weather questions go to the one weather service (live or saved copy, plus the barometer), not to the notes.
-        if (weatherIntent(text)) {
+        if (bound?.family === "weather" || (!preRouteSkips(bound, "weather") && weatherIntent(text))) {
           try {
             return await answerWeatherQuestion(text, { position });
           } catch {
