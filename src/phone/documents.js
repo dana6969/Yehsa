@@ -9,6 +9,11 @@ import { docFiles } from "./doc_files";
 import { embedNotes } from "./meaning_provider";
 import { createAdapter } from "./secure_adapter";
 
+export {
+  documentIndexStatus, formatDocumentIndexStatus, importedBooksIndexStatus,
+  formatImportedBooksIndexStatus, MAX_VECTOR_SECTIONS
+} from "../../symbolic/docs/index_status.js";
+
 const secrets = createAdapter("yehsa.docs");
 
 export const documents = createDocService({

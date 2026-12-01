@@ -80,25 +80,41 @@ export function buildSections(pages, { target = 900, max = 1600 } = {}) {
     let len = 0;
     let k = 0;
     let startHeading = heading;
+    let paraIndex = 0;
+    let startPara = 1;
     const flush = () => {
-      if (len >= 60) sections.push({ id: `p${i + 1}s${k}`, page: i + 1, heading: startHeading, text: buf.join("\n") });
+      if (len >= 60) {
+        sections.push({
+          id: `p${i + 1}s${k}`,
+          page: i + 1,
+          heading: startHeading,
+          text: buf.join("\n"),
+          fromPara: startPara,
+          toPara: paraIndex
+        });
+      }
       k += 1;
       buf = [];
       len = 0;
       startHeading = heading;
     };
     for (const para of paragraphs(page, furniture)) {
+      paraIndex += 1;
       if (para.startsWith("#")) {
         if (len >= 200) flush();
         const h = para.slice(1);
         // "Treatment" under "BITES AND STINGS" reads better as one label.
         heading = h.length <= 70 ? h : h.slice(0, 70);
-        if (len === 0) startHeading = heading;
+        if (len === 0) {
+          startHeading = heading;
+          startPara = paraIndex;
+        }
         buf.push(h);
         len += h.length;
         continue;
       }
       if (len + para.length > max && len >= target / 2) flush();
+      if (len === 0) startPara = paraIndex;
       buf.push(para);
       len += para.length;
       if (len >= target) flush();

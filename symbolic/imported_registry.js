@@ -4,6 +4,7 @@
 
 let store = null;
 let index = null;
+let meaning = null;
 const listeners = new Set();
 
 export function registerImported(nextStore, nextIndex = null) {
@@ -29,4 +30,12 @@ export function currentImportIndex() {
 export function onImportedChange(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+export function registerImportedMeaning(nextMeaning = null) {
+  meaning = nextMeaning || null;
+}
+
+export function currentImportedMeaning() {
+  return meaning;
 }

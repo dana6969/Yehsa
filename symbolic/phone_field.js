@@ -21,7 +21,7 @@ import { detectEmergency, meaningReply, meaningRoutesScripture } from "./meaning
 import { scriptureByMeaning } from "./meaning/scripture_meaning.js";
 import { treatmentGuard } from "./meaning/treatment_guard.js";
 import { formatImported, isCareQuestion, retrieveImported } from "./book_import.js";
-import { currentImportIndex, currentImported } from "./imported_registry.js";
+import { currentImportIndex, currentImported, currentImportedMeaning } from "./imported_registry.js";
 import { fieldGuideAnswer } from "./field_guide.js";
 import { stripFiller } from "./answer_polish.js";
 import { expandKnowledge, namedEntryKnowledge, namedNote } from "./entries.js";
@@ -321,7 +321,10 @@ export function askField(input, passages, options = {}) {
   // Your imported books: last, lowest trust, never ahead of a checked note or a safety rule.
   const importedStore = options.imported === undefined ? currentImported() : options.imported;
   const importedHit = !text && importedStore?.notes?.length
-    ? retrieveImported(expanded, importedStore, options.importedIndex ?? currentImportIndex())
+    ? retrieveImported(expanded, importedStore, options.importedIndex ?? currentImportIndex(), {
+      queryVector: options.queryVector || meaning?.queryVector?.(expanded) || meaning?.queryVector?.(raw) || null,
+      meaning: options.importedMeaning === undefined ? currentImportedMeaning() : options.importedMeaning
+    })
     : null;
   if (!text && importedHit) {
     return {

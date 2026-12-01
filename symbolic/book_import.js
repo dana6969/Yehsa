@@ -6,6 +6,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { searchPassages, queryTokens } from "./book_search.js";
 import { modelDangerWarning } from "./model_link.js";
+import { bestImportedByMeaning } from "./imported_meaning.js";
 
 export const IMPORT_TRUST = "imported";
 export const NOTE_TARGET_CHARS = 900;
@@ -201,7 +202,9 @@ export function splitNotes(book) {
         title: heading ? `${book.title}: ${heading}` : book.title,
         context: text,
         source: `Imported book: ${book.title}`,
-        trust: IMPORT_TRUST
+        trust: IMPORT_TRUST,
+        heading: heading || null,
+        passage: index + 1
       });
     }
     buffer = [];
@@ -284,6 +287,33 @@ export function openImported(raw) {
   }
 }
 
+/**
+ * Open an imported-books file without treating a damaged file as an empty library.
+ * status: "empty" | "ok" | "unreadable". Never overwrites the file.
+ * On "unreadable", store is null so a later save can refuse to replace the file.
+ */
+export function inspectImported(raw) {
+  if (raw == null || raw === "") return { status: "empty", store: emptyImported() };
+  let data;
+  try {
+    data = typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return {
+      status: "unreadable",
+      reason: "The imported-books file could not be read. It was left untouched.",
+      store: null
+    };
+  }
+  if (!data || typeof data !== "object" || !Array.isArray(data.books) || !Array.isArray(data.notes)) {
+    return {
+      status: "unreadable",
+      reason: "The imported-books file is not a valid library. It was left untouched.",
+      store: null
+    };
+  }
+  return { status: "ok", store: openImported(data) };
+}
+
 // --- Background token index -------------------------------------------------
 // Built in small slices with a yield between them, so the screen stays responsive.
 // The Ask path only reads the finished index; it never builds one.
@@ -333,16 +363,24 @@ export function isCareQuestion(question) {
 }
 
 // Lowest-trust retrieval. Caller only uses this after safety, approved notes and learned notes miss.
-export function retrieveImported(question, store, index) {
+// When a question vector and the imported meaning side file are present, a close meaning
+// match can fill in after the word index misses. A word hit still wins, so citations stay stable.
+export function retrieveImported(question, store, index, { queryVector = null, meaning = null } = {}) {
   if (!store?.notes?.length) return null;
+  const safe = (note) => note && !modelDangerWarning(note.context);
   const tokens = queryTokens(question);
-  if (!tokens.length) return null;
-  const pool = candidates(index, store, tokens).filter((note) => !modelDangerWarning(note.context));
-  const hits = searchPassages(pool, question, 3);
-  const need = tokens.length === 1 ? 30 : 45;
-  const best = hits.find((hit) => hit.score >= need);
-  if (!best) return null;
-  return best;
+  let lexical = null;
+  if (tokens.length) {
+    const pool = candidates(index, store, tokens).filter(safe);
+    const hits = searchPassages(pool, question, 3);
+    const need = tokens.length === 1 ? 30 : 45;
+    lexical = hits.find((hit) => hit.score >= need) || null;
+  }
+  if (lexical) return lexical;
+  const meaningHits = bestImportedByMeaning(queryVector, store, meaning).filter((hit) => safe(hit.note));
+  if (!meaningHits.length) return null;
+  const hit = meaningHits[0];
+  return { ...hit.note, score: Math.round(hit.sim * 100), meaning: true };
 }
 
 export function formatImported(hit, { care = false } = {}) {

@@ -7,7 +7,7 @@
 import React, { useState } from "react";
 import { Linking, Pressable, Text, TextInput, View } from "react-native";
 import { Action, Quiet, colors, themedStyles } from "./ui.js";
-import { documents, useDocuments } from "./documents.js";
+import { documents, formatDocumentIndexStatus, useDocuments } from "./documents.js";
 import { openReader } from "./reader_store.js";
 
 function stepText(step, title) {
@@ -115,6 +115,7 @@ export function DocumentsSection() {
       {docs.length === 0 ? <Quiet>None yet. In Ask, try "find the USDA canning guide".</Quiet> : null}
       {docs.map((doc) => {
         const job = snap.indexing?.[doc.id];
+        const indexLabel = formatDocumentIndexStatus(documents.indexStatus(doc.id));
         return (
           <View key={doc.id} style={styles.card}>
             {renaming === doc.id ? (
@@ -128,7 +129,7 @@ export function DocumentsSection() {
               `${doc.pageCount} ${doc.pageKind === "page" ? "pages" : "parts"}`,
               sizeWord(doc.bytes),
               doc.fetchedAt ? `downloaded ${new Date(doc.fetchedAt).toLocaleDateString()}` : null,
-              job ? (job.phase === "meaning" ? `indexing meaning ${job.done}/${job.total}` : "re-indexing") : doc.indexedModel ? "meaning index ready" : "words index"
+              job && job.phase === "sections" && !indexLabel ? "re-indexing" : indexLabel
             ].filter(Boolean).join(" · ")}</Text>
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(doc.url).catch(() => {})}>
               <Text style={styles.link} numberOfLines={1}>{doc.url}</Text>
