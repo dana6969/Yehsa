@@ -253,7 +253,7 @@ test("People, Hunt party and Online show the same safety number for the same two
   // safety.js), never a number against a practice key made on the same phone.
   const people = fs.readFileSync("src/phone/PeerChat.js", "utf8");
   assert.match(people, /contact\.safety \|\| \(me \? sharedSafetyNumber\(publicCard\(me\), contact\)/, "People");
-  assert.doesNotMatch(people, /publicCard\(practice\)/, "People");
+  assert.doesNotMatch(people, /[sS]afetyNumber\([^)]*practice/, "People");
   // A box key alone can no longer give a number (it would be a different one).
   assert.equal(await keys.safetyNumber(them.boxPublic), null);
   // Old members get the shared number; verified stays verified.

@@ -64,9 +64,14 @@ test("repro (old People screen): the numbers two phones showed could never match
   const asCode = parsePairingCode(shownOnB);
   assert.equal(asCode.ok, false);
   assert.equal(asCode.kind, "safety-number");
-  // The People screen no longer builds its number from a practice key.
+  // The People screen no longer builds any safety number from a practice key. (R15b brought the
+  // Practice contact back as a local-only thread; it may seal to the practice key but never shows
+  // or checks a safety number against it.)
   const screen = fs.readFileSync("src/phone/PeerChat.js", "utf8");
-  assert.doesNotMatch(screen, /publicCard\(practice\)|generateIdentity\(/);
+  assert.doesNotMatch(screen, /[sS]afetyNumber\([^)]*practice/);
+  const numbers = screen.match(/sharedSafetyNumber\(/g) || [];
+  assert.equal(numbers.length, 1, "one use, for a real contact");
+  assert.match(screen, /sharedSafetyNumber\(publicCard\(me\), contact\)/);
 });
 
 test("pairing code: public keys only, round trip, typo and cut-off caught, weak key refused, old JSON still reads", async () => {
