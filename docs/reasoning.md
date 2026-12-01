@@ -118,14 +118,14 @@ stored next to it.
 ## Results (box, Intel Xeon x86, node 24, bge-small int8 through onnxruntime-node)
 
 * Dev set: 38/38 pass, 0 wrong, 0 analysis sentences dropped by the grounding check; reasoned answers
-  p50 95 ms, p90 538 ms. A pass means: the right route, every named source quoted or reported missing,
+  p50 82 ms, p90 422 ms. A pass means: the right route, every named source quoted or reported missing,
   low confidence where the library has nothing, quotes verified verbatim, every [n] in range and every
   analysis word grounded in its cited quote. It does not grade whether a reading is wise; the outputs
   were read by hand and the wrong readings found that way were fixed in general code (see the PR).
-* Bench, cold pass: ordinary p50 46 ms, p90 1,695 ms (first call loads the core model), 3/6 under 100 ms;
-  complex p50 108 ms, p90 1,383 ms, 8/8 under 2 s. Warm pass (same questions, vectors cached): ordinary
-  p50 15 ms, p90 830 ms (the existing core takes ~0.8 s on "What does the Tao Te Ching say about
-  water?"), complex p50 36 ms, p90 310 ms. Phone numbers come from the in-app speed test.
+* Bench, cold pass: ordinary p50 37 ms, p90 1,657 ms (first call loads the core model), 3/6 under 100 ms;
+  complex p50 108 ms, p90 1,295 ms, 8/8 under 2 s. Warm pass (same questions, vectors cached): ordinary
+  p50 14 ms, p90 698 ms (the existing core takes ~0.7 s on "What does the Tao Te Ching say about
+  water?"), complex p50 23 ms, p90 222 ms. Phone numbers come from the in-app speed test.
 
 ## Limits (known)
 
