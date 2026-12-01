@@ -3,11 +3,21 @@
 // keys of its own. The safety number (symbolic/online/safety.js, v2) covers both public keys of both
 // people, and it is the same number People, Hunt party and Online show for the same pair.
 // Channel state (contacts, ratchet sessions, held messages) lives in its own sealed store, separate from the identity and from web notes.
+//
+// R15: two carriers for the same sealed events. Online (public relays) and Nearby (Bluetooth LE,
+// modules/yehsa-ble-peer). Both are off until the person turns them on in People.
 
+import { useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createChannel, emptyOnlineState } from "../../symbolic/online/channel.js";
 import { createRelayPool } from "../../symbolic/online/nostr.js";
+import { createReassembler, createRoutedPool } from "../../symbolic/online/nearby.js";
 import { explain, getOrCreateIdentity } from "./identity.js";
 import { onlineVault } from "./sealed_stores.js";
+import { nearbySupported, onNearbyFrame, sendNearbyFrames, startNearbyRadio, stopNearbyRadio } from "./ble_peer";
+
+const NEARBY_KEY = "yehsa.people.nearby.v1";
+const nearby = { on: false, running: false, reason: null, last: null };
 
 let started = null;
 
@@ -26,9 +36,21 @@ export function startOnline({ WebSocketImpl = globalThis.WebSocket, onChange, on
     }
     const state = opened.status === "ok" ? opened.value : emptyOnlineState();
     let channel;
-    const pool = createRelayPool({ relays: state.relays, WebSocketImpl, onEvent: (event) => channel?.onEvent(event), onStatus });
+    const relay = createRelayPool({ relays: state.relays, WebSocketImpl, onEvent: (event) => channel?.onEvent(event), onStatus });
+    const pool = createRoutedPool({
+      relay,
+      nearby: {
+        isOn: () => nearby.on && nearby.running,
+        send: async (frames, scanMs) => {
+          const result = await sendNearbyFrames(frames, scanMs);
+          nearby.last = result;
+          emit({ nearby: { ...nearby } });
+          return result;
+        }
+      }
+    });
     channel = createChannel({ me: got.identity, state, persist: (next) => onlineVault.save(next), pool, callbacks: { onChange } });
-    return { ok: true, channel, pool };
+    return { ok: true, channel, pool, relay };
   })();
   started = attempt.then((result) => {
     if (!result.ok) started = null;
@@ -41,6 +63,135 @@ export function startOnline({ WebSocketImpl = globalThis.WebSocket, onChange, on
 }
 
 export function stopOnline() {
-  started?.then((result) => result.ok && result.pool.close?.());
+  started?.then((result) => result.ok && result.relay.close?.());
   started = null;
+}
+
+// ---- One shared link for People, Hunt party and the party ticker. ----
+// Starting it opens the sealed store and the shared key. No socket and no radio open while
+// Online and Nearby are off.
+
+const listeners = new Set();
+let snapshot = { ready: false, problem: null, channel: null, state: null, link: { open: 0, total: 0, connected: false }, everConnected: false, nearby: { ...nearby, supported: nearbySupported() } };
+let starting = null;
+let heartbeat = null;
+let unlistenFrames = null;
+const reassembler = createReassembler();
+
+function emit(patch) {
+  snapshot = { ...snapshot, ...patch };
+  if (patch.nearby) snapshot.nearby = { ...patch.nearby, supported: nearbySupported() };
+  for (const fn of listeners) fn(snapshot);
+}
+
+export function onlineSnapshot() {
+  return snapshot;
+}
+
+function listenNearby() {
+  if (unlistenFrames) return;
+  unlistenFrames = onNearbyFrame((peer, text) => {
+    const event = reassembler.push(peer, text);
+    if (event && snapshot.channel) snapshot.channel.onEvent(event).catch(() => {});
+  });
+}
+
+/** Opens the shared link once. Reconnects and flushes held messages when Online or Nearby was left on. */
+export function ensureOnline() {
+  if (snapshot.ready) return Promise.resolve(snapshot);
+  if (starting) return starting;
+  starting = startOnline({
+    onChange: (state) => emit({ state: { ...state } }),
+    onStatus: (link) => {
+      const wasUp = snapshot.link.connected;
+      emit({ link, everConnected: snapshot.everConnected || link.connected });
+      if (link.connected && !wasUp && snapshot.channel) {
+        snapshot.channel.refreshSubscriptions();
+        snapshot.channel.flush().catch(() => {});
+      }
+    }
+  }).then(async (result) => {
+    starting = null;
+    if (!result.ok) {
+      emit({ ready: false, problem: result.problem });
+      return snapshot;
+    }
+    const { channel, relay, pool } = result;
+    emit({ ready: true, problem: null, channel, pool, relay, state: { ...channel.state() }, link: relay.status() });
+    if (channel.state().enabled) {
+      relay.connect();
+      channel.refreshSubscriptions();
+    }
+    if ((await AsyncStorage.getItem(NEARBY_KEY).catch(() => null)) === "1") await setNearbyEnabled(true);
+    channel.sweepExpired().catch(() => {});
+    if (!heartbeat) {
+      heartbeat = setInterval(() => {
+        const ch = snapshot.channel;
+        if (!ch) return;
+        // Disappearing messages are deleted on time even if nothing else happens.
+        ch.sweepExpired().catch(() => {});
+        // While connected, remember when we were last listening, so the next start catches up from there.
+        if (snapshot.link.connected) ch.noteOnline().catch(() => {});
+        // Nearby has no "connected" signal: retry held messages while it is on.
+        if (nearby.on && nearby.running && (ch.state().outbox || []).length) ch.flush().catch(() => {});
+      }, 30 * 1000);
+    }
+    return snapshot;
+  });
+  return starting;
+}
+
+/** Turn Online on or off. Off closes every relay socket at once. */
+export async function setOnlineEnabled(on) {
+  const snap = await ensureOnline();
+  if (!snap.channel) return { ok: false, reason: snap.problem?.title || "Online could not start." };
+  await snap.channel.setEnabled(on === true);
+  if (on === true) {
+    snap.relay?.connect?.();
+    snap.channel.refreshSubscriptions();
+  } else {
+    emit({ link: { ...snapshot.link, open: 0, connected: false } });
+  }
+  emit({ state: { ...snap.channel.state() } });
+  return { ok: true };
+}
+
+/** Turn Nearby (Bluetooth phone to phone) on or off. Off stops advertising and closes the service. */
+export async function setNearbyEnabled(on) {
+  if (on !== true) {
+    nearby.on = false;
+    nearby.running = false;
+    nearby.reason = null;
+    await stopNearbyRadio();
+    await AsyncStorage.setItem(NEARBY_KEY, "0").catch(() => {});
+    emit({ nearby: { ...nearby } });
+    return { ok: true };
+  }
+  listenNearby();
+  nearby.on = true;
+  const result = await startNearbyRadio();
+  nearby.running = result.ok === true;
+  nearby.reason = result.ok ? null : result.reason;
+  await AsyncStorage.setItem(NEARBY_KEY, "1").catch(() => {});
+  emit({ nearby: { ...nearby } });
+  if (nearby.running) snapshot.channel?.flush().catch(() => {});
+  return { ok: nearby.running, reason: nearby.reason };
+}
+
+export function useOnline() {
+  const [snap, setSnap] = useState(snapshot);
+  useEffect(() => {
+    listeners.add(setSnap);
+    ensureOnline().then(() => setSnap(snapshot));
+    return () => listeners.delete(setSnap);
+  }, []);
+  return snap;
+}
+
+/** After a new identity is approved: drop the link made with the old key and open a fresh one. */
+export function restartOnline() {
+  stopOnline();
+  snapshot = { ...snapshot, ready: false, problem: null, channel: null, state: null, link: { open: 0, total: 0, connected: false }, everConnected: false };
+  starting = null;
+  ensureOnline();
 }

@@ -2791,6 +2791,7 @@ function MeshPane({ mesh, setMesh, owner, position, onBack }) {
         onBack={onBack}
         backLabel="People"
       />
+      <Quiet>To message another Yehsa phone, pair in People, then turn on Nearby (Bluetooth, no internet) or Online on both phones. A Yehsa phone shows up in this scan only while its Nearby is on.</Quiet>
       <View style={styles.statusBlock}>
         <Text style={styles.sectionLabel}>{status.title}</Text>
         <StatusPill label={pill} tone={tone} />
@@ -2899,6 +2900,7 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
       <View style={[styles.pane, scan && styles.hidden]}>
         <PeerChat
           includeLocation={position?.consent === true && position.status === "locked"}
+          fix={position?.consent === true && position.status === "locked" ? position.fix : null}
           header={<ScreenHeader compact title="People" lead="Private chat with phones you trust." />}
           onView={setChatView}
           toolbar={(
