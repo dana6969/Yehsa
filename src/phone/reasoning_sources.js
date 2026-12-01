@@ -3,6 +3,7 @@
 // a broad synthesis question, never at launch and never on getMappedAction's path.
 import { BUNDLED_BOOKS, MANUALS } from "../../symbolic/library/library.js";
 import { sourceFromBook, sourceFromDoc, sourceFromNotes } from "../../symbolic/reasoning/sources.js";
+import { SPIRITUAL_IDS } from "../../symbolic/reasoning/compare_sources.js";
 import { documents } from "./documents.js";
 import { loadBook } from "./library_source.js";
 
@@ -35,5 +36,27 @@ export async function allSources(fieldPassages, { onStep = null } = {}) {
   }
   const notes = sourceFromNotes(fieldPassages);
   if (notes) out.push(notes);
+  return out;
+}
+
+/** Load document or book sources that a comparison cannot quote from the scripture index. */
+export async function loadCompareSources(wanted) {
+  const out = [];
+  for (const src of wanted || []) {
+    if (!src?.id) continue;
+    if (SPIRITUAL_IDS.has(src.id) || String(src.id).startsWith("scripture:")) continue;
+    if (src.kind === "document") {
+      const id = src.docId || String(src.id).replace(/^doc:/, "");
+      const meta = savedDocs().find((d) => d.id === id) || { id, title: src.title, pageKind: "page" };
+      // eslint-disable-next-line no-await-in-loop
+      const s = await docSource(meta).catch(() => null);
+      if (s && !s.empty) out.push({ ...s, compareId: src.id });
+      continue;
+    }
+    // eslint-disable-next-line no-await-in-loop
+    const book = await loadBook(src.id).catch(() => null);
+    const s = sourceFromBook(book);
+    if (s) out.push({ ...s, compareId: src.id });
+  }
   return out;
 }
