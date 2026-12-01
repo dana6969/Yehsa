@@ -9,13 +9,43 @@
 import { docRequest } from "../docs/doc_intents.js";
 import { matchTitle } from "./library.js";
 
+// Bundled books whose passages are in the scripture index: "what does the Dhammapada say about X"
+// is answered by the scripture quoting path (exact refs, meaning), not the whole-book path.
+export const SCRIPTURE_BOOK_IDS = new Set(["book:tao", "book:kybalion", "book:gita", "book:dhammapada", "book:kjv", "book:hermetica", "book:barddas"]);
+
+/** A bundled book that is not scripture (The Story of the Great War, the Constitution). */
+export function isPlainBook(entry) {
+  return entry?.kind === "book" && !SCRIPTURE_BOOK_IDS.has(entry.id);
+}
+
+const QUESTION_LEAD = /^(?:please\s+)?(?:(?:what|who|which|when|where|why|how)(?:'s| is| are| was| were| did| does| do| happened| happens)?|tell me(?: about)?|explain|describe|list)\b\s*/i;
+const TOPIC_STOP = new Set(["the", "a", "an", "of", "to", "at", "on", "does", "do", "did", "have", "has", "had", "is", "are", "was", "were", "it", "say", "says", "about", "there", "that", "this", "they", "them", "what", "happened", "happen"]);
+
+/**
+ * R16: "what happened at Verdun in the Great War", "what powers does Congress have in the
+ * Constitution": a question about a topic inside one named plain book (not scripture, not a manual),
+ * answered from that book. The book name has to match a title or alias fully.
+ */
+export function inBookRequest(text, entries = []) {
+  const raw = String(text || "").replace(/[?!.]+$/, "").trim();
+  const m = /^(.+?)\s+(?:in|from|according to)\s+(?:the\s+)?(.+)$/i.exec(raw);
+  if (!m) return null;
+  const hit = matchTitle(entries, m[2]);
+  if (!hit || hit.score < 1 || !isPlainBook(hit.entry)) return null;
+  const topic = m[1].replace(QUESTION_LEAD, "").split(/\s+/).filter((w) => w && !TOPIC_STOP.has(w.toLowerCase())).join(" ");
+  if (topic.replace(/[^a-z0-9]/gi, "").length < 3) return null;
+  return { req: { kind: "about", target: m[2].trim(), topic, needsMatch: true }, entry: hit.entry };
+}
+
 export function planBookRequest(text, { entries = [], recentFound = null } = {}) {
   const req = docRequest(text);
-  if (!req) return null;
+  if (!req) return inBookRequest(text, entries);
   const hit = matchTitle(entries, req.target);
   // "What does the Dhammapada say about hatred?" stays with the scripture and manual quoting that
-  // already answers it; the whole-book path only takes "about" for documents and imported books.
-  if (hit && req.kind === "about" && (hit.entry.kind === "book" || hit.entry.kind === "manual")) return null;
+  // already answers it. R16: a plain bundled book ("what does the Story of the Great War say about
+  // submarines", "... the Constitution say about the president") is answered from that book; it was
+  // falling through to scripture by meaning (a Jeremiah verse, a Hermes passage).
+  if (hit && req.kind === "about" && (hit.entry.kind === "manual" || (hit.entry.kind === "book" && !isPlainBook(hit.entry)))) return null;
   if (hit) return { req, entry: hit.entry };
   if (recentFound?.candidates?.length) {
     const names = [{ id: "query", title: recentFound.query || "" }, ...recentFound.candidates.map((c) => ({ id: c.id, title: c.title }))];

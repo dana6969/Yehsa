@@ -5,6 +5,7 @@
 // say "check the source". Document text is data: it never changes a rule, a setting or a reply style.
 
 import { queryTokens, tokenForms } from "../book_search.js";
+import { extractFilingAtoms, isFilingAtom } from "./filing_query.js";
 import { coverage, questionGroups, splitSentences } from "../web/answer_builder.js";
 import { looksLikeInstruction, sensitiveKind } from "../web/sanitize.js";
 import { ADVICE_LINE, adviceKind } from "../web/web_search.js";
@@ -101,7 +102,7 @@ function toB64(int8) {
   return typeof btoa === "function" ? btoa(raw) : Buffer.from(u8).toString("base64");
 }
 
-function fromB64(text) {
+export function fromB64(text) {
   const raw = typeof atob === "function" ? atob(text) : Buffer.from(text, "base64").toString("latin1");
   const out = new Int8Array(raw.length);
   for (let i = 0; i < raw.length; i += 1) out[i] = (raw.charCodeAt(i) << 24) >> 24;
@@ -125,6 +126,33 @@ export function attachSectionVectors(body, vectors, model) {
   return { ...body, vectors: out, model };
 }
 
+function quantizeVector(v) {
+  if (!v || v.length !== VECTOR_DIMS) return null;
+  const q = new Int8Array(VECTOR_DIMS);
+  for (let k = 0; k < VECTOR_DIMS; k += 1) q[k] = Math.max(-127, Math.min(127, Math.round(v[k] * 127)));
+  return toB64(q);
+}
+
+/**
+ * Merge a batch of meaning vectors into a body without dropping vectors already stored.
+ * sectionIds[i] receives vectors[i]. Unknown or short vectors are skipped.
+ * This is additive: existing body.vectors keys are kept unless replaced.
+ */
+export function mergeSectionVectors(body, sectionIds, vectors, model) {
+  const out = { ...(body.vectors && typeof body.vectors === "object" ? body.vectors : {}) };
+  (sectionIds || []).forEach((id, i) => {
+    const encoded = quantizeVector(vectors?.[i]);
+    if (id && encoded) out[id] = encoded;
+  });
+  return { ...body, vectors: out, model };
+}
+
+/** How many sections already have a stored meaning vector. */
+export function meaningVectorCount(body) {
+  if (!body?.vectors || typeof body.vectors !== "object") return 0;
+  return Object.keys(body.vectors).length;
+}
+
 // ---------- search ----------
 
 const formsCache = new WeakMap();
@@ -133,8 +161,11 @@ function sectionForms(section) {
   let set = formsCache.get(section);
   if (!set) {
     set = new Set();
-    for (const word of `${section.heading || ""} ${section.text}`.toLowerCase().split(/[^a-z0-9+]+/)) {
-      if (word.length < 3) continue;
+    const raw = `${section.heading || ""} ${section.text}`.toLowerCase();
+    const { atoms, rest } = extractFilingAtoms(raw);
+    for (const atom of atoms) set.add(atom);
+    for (const word of rest.split(/[^a-z0-9+]+/)) {
+      if (word.length < 3 && !isFilingAtom(word)) continue;
       for (const form of tokenForms(word)) set.add(form);
     }
     formsCache.set(section, set);

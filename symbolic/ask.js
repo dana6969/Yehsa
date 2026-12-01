@@ -1,4 +1,5 @@
-import { pathToFileURL } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
+import fs from "fs";
 import path from "path";
 import { parseQuestion } from "./question_parse.js";
 import { recallKnowledge } from "./knowledge_index.js";
@@ -22,6 +23,24 @@ import { fieldGuideAnswer } from "./field_guide.js";
 import { stripFiller } from "./answer_polish.js";
 import { expandKnowledge, namedEntryKnowledge, namedNote } from "./entries.js";
 import { intentAnswer } from "./understanding/pick.js";
+import { compareAnswer, compareQuestion } from "./reasoning/compare_sources.js";
+import { plainBookAnswer, plainBookRoute } from "./library/plain_book.js";
+import { BUNDLED_BOOKS, bookFromText } from "./library/library.js";
+
+const BOOKS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "books");
+const bookCache = new Map();
+function loadBundledBook(id) {
+  if (bookCache.has(id)) return bookCache.get(id);
+  const meta = BUNDLED_BOOKS.find((b) => b.id === id);
+  let book = null;
+  try {
+    if (meta) book = bookFromText({ ...meta, raw: fs.readFileSync(path.join(BOOKS_DIR, `${meta.file}.ybk`), "utf8") });
+  } catch {
+    book = null;
+  }
+  bookCache.set(id, book);
+  return book;
+}
 
 function premiseFromKnowledge(question, knowledge) {
   const texts = [knowledge?.text, ...(knowledge?.hits || []).map((hit) => hit?.text)];
@@ -97,6 +116,18 @@ export function ask(input, options = {}) {
   const calc = calculate(original);
   if (calc) {
     return finish(question, emotion, null, { text: calc.text, kind: "calculator", symbol: "calculate", hits: [] }, options);
+  }
+  const compare = compareQuestion(original);
+  if (compare) {
+    const got = compareAnswer(original, { passages: scripturePassages() }, compare);
+    if (got) return finish(question, emotion, null, got, options);
+  }
+  // R16: a topic in a plain bundled book ("what happened at Verdun in the Great War", "what does the
+  // Constitution say about the president") is answered from that book, never from scripture.
+  const plainBook = plainBookRoute(original);
+  if (plainBook) {
+    const got = plainBookAnswer(plainBook, loadBundledBook(plainBook.entry.id));
+    if (got) return finish(question, emotion, null, { ...got, adapt: false }, options);
   }
   if (routesToSpiritual(original, question)) {
     let spiritual = spiritualAnswer(original);
@@ -185,6 +216,8 @@ export async function askWithMeaning(input, options = {}) {
   const replies = [];
   const expanded = expandParaphrase(original);
   const parsed = parseQuestion(expanded);
+  // R16: a plain-book question is answered from the book; no meaning model is needed for it.
+  if (plainBookRoute(original)) return ask(original, options);
   const spiritual = routesToSpiritual(original, parsed);
   if (!spiritual && parsed.topic) {
     const lexical = recallKnowledge(expanded);

@@ -1,6 +1,7 @@
 // R7 (Dana, Nov 24: "I also want access to read these books"): the full-screen reader.
-// Library list, chapter list, full text with page turns, go to page, find in book, text size, and
-// your place in every book, kept on this phone. Works offline: every book is already on the phone.
+// Chapter list, full text with page turns, go to page, find in book, text size, and your place in
+// every book, kept on this phone. Works offline: every book is already on the phone. The list of
+// books is Field > Library (LibraryScreen.js); "Library" here closes the reader and opens it.
 // Text is shown as plain text only; nothing in a book is run or followed.
 
 import VoiceSearchButton from "./VoiceSearchButton.js";
@@ -9,9 +10,12 @@ import { FlatList, Pressable, ScrollView, Text, TextInput, View } from "react-na
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Action, Quiet, colors, themedStyles } from "./ui.js";
 import { useBackLayer } from "./back_layers.js";
-import { closeReader, openLibrary, openReader, useReaderState } from "./reader_store.js";
-import { libraryEntries, loadBook } from "./library_source.js";
+import { closeReader, openLibrary, useReaderState } from "./reader_store.js";
+import { documents } from "./documents.js";
+import { prioritizeImported } from "./imported_books.js";
+import { loadBook } from "./library_source.js";
 import { chapterAt, emptyReaderPrefs, findPages, loadReaderPrefs, saveReaderPrefs, withPlace, withSize, withoutPlace } from "../../symbolic/library/reader_prefs.js";
+import { filingNotFoundMessage, hasFilingIdentifier } from "../../symbolic/docs/filing_query.js";
 
 let prefsCache = null;
 
@@ -56,42 +60,6 @@ function Highlighted({ text, query, style }) {
   return <Text selectable style={style}>{parts}</Text>;
 }
 
-function LibraryList({ prefs, onOpen }) {
-  const [entries, setEntries] = useState(null);
-  useEffect(() => {
-    let live = true;
-    libraryEntries().then((e) => live && setEntries(e)).catch(() => live && setEntries([]));
-    return () => { live = false; };
-  }, []);
-  if (!entries) return <Quiet>Opening the library...</Quiet>;
-  const groups = [];
-  for (const e of entries) {
-    let g = groups.find((x) => x.name === e.group);
-    if (!g) groups.push((g = { name: e.group, items: [] }));
-    g.items.push(e);
-  }
-  return (
-    <ScrollView contentContainerStyle={styles.listPad}>
-      <Text style={styles.lead}>Everything here is on this phone and opens offline.</Text>
-      {groups.map((g) => (
-        <View key={g.name} style={styles.group}>
-          <Text style={styles.groupTitle}>{`${g.name} (${g.items.length})`}</Text>
-          {g.items.map((e) => {
-            const place = prefs.places[e.id];
-            return (
-              <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Read ${e.title}`} onPress={() => onOpen(e.id)} style={({ pressed }) => [styles.bookRow, pressed && styles.pressed]}>
-                <Text style={styles.bookTitle}>{e.title}</Text>
-                <Text style={styles.meta}>{[e.author, place ? `Continue at page ${place.page}` : null].filter(Boolean).join(" · ") || "Tap to read"}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-      {!groups.some((g) => g.name === "Downloaded documents") ? <Quiet>Documents you download in Ask ("find the USDA canning guide") show up here too.</Quiet> : null}
-    </ScrollView>
-  );
-}
-
 function Contents({ book, page, onPick }) {
   const at = chapterAt(book.chapters, page);
   return (
@@ -110,12 +78,12 @@ function Contents({ book, page, onPick }) {
   );
 }
 
-function BookView({ bookId, startPage, prefs, setPrefs, onLibrary }) {
+function BookView({ bookId, startPage, startFind, prefs, setPrefs, onLibrary }) {
   const [book, setBook] = useState(null);
   const [failed, setFailed] = useState(false);
   const [page, setPage] = useState(1);
-  const [panel, setPanel] = useState(null); // "contents" | "find" | "goto"
-  const [query, setQuery] = useState("");
+  const [panel, setPanel] = useState(startFind ? "find" : null); // "contents" | "find" | "goto"
+  const [query, setQuery] = useState(startFind || "");
   const [hits, setHits] = useState(null);
   const [gotoText, setGotoText] = useState("");
   const scroll = useRef(null);
@@ -130,10 +98,13 @@ function BookView({ bookId, startPage, prefs, setPrefs, onLibrary }) {
       const saved = prefsCache?.places?.[bookId]?.page;
       const want = startPage || saved || 1;
       setBook(b);
-      setPage(Math.max(1, Math.min(b.pages.length, want)));
+      // Library "Find inside books": the matches are already marked when the book opens.
+      const found = startFind ? findPages(b.pages, startFind, 1) : null;
+      if (found) setHits(found);
+      setPage(Math.max(1, Math.min(b.pages.length, startPage || (found?.length ? found[0] : want))));
     });
     return () => { live = false; };
-  }, [bookId, startPage]);
+  }, [bookId, startPage, startFind]);
 
   useEffect(() => {
     if (!book) return;
@@ -180,7 +151,7 @@ function BookView({ bookId, startPage, prefs, setPrefs, onLibrary }) {
               <Action label="Search" onPress={() => runFind()} disabled={query.trim().length < 2} />
               <VoiceSearchButton label="Find by voice" onText={(t) => { setQuery(t); setHits(null); }} onDone={(t) => { setQuery(t); runFind(t); }} />
               {hits?.length > 1 ? <Action label="Next match" tone="quiet" onPress={nextHit} /> : null}
-              {hits ? <Text style={styles.meta}>{hits.length ? `Found on ${hits.length} ${hits.length === 1 ? "page" : "pages"}` : "Not in this book"}</Text> : null}
+              {hits ? <Text style={styles.meta}>{hits.length ? `Found on ${hits.length} ${hits.length === 1 ? "page" : "pages"}` : (hasFilingIdentifier(query) && filingNotFoundMessage(query, { where: "book" })) || "Not in this book"}</Text> : null}
             </View>
           </View>
         ) : null}
@@ -214,46 +185,32 @@ function BookView({ bookId, startPage, prefs, setPrefs, onLibrary }) {
 export default function ReaderScreen() {
   const state = useReaderState();
   const [prefs, setPrefs] = usePrefs();
-  const fromLibrary = useRef(false);
+  // Indexing (#51): embed the open book first so its meaning index is ready soonest.
   useEffect(() => {
-    if (state?.library) fromLibrary.current = true;
-    if (!state) fromLibrary.current = false;
-  }, [state]);
-  const back = () => {
-    if (state?.bookId && fromLibrary.current) openLibrary();
-    else closeReader();
-  };
-  useBackLayer(state != null, back);
-  const key = useMemo(() => (state ? `${state.bookId || "lib"}-${state.at}` : "none"), [state]);
-  if (!state) return null;
+    const id = state?.bookId;
+    if (!id) return;
+    if (id.startsWith("doc:")) documents.prioritize(id.slice(4), { page: state.page });
+    else if (id.startsWith("imported:")) prioritizeImported({ bookId: id.slice(9) });
+  }, [state?.bookId, state?.page]);
+  useBackLayer(state != null, closeReader);
+  const key = useMemo(() => (state ? `${state.bookId}-${state.at}` : "none"), [state]);
+  if (!state?.bookId) return null;
   return (
     <View style={styles.root} key={key}>
       <View style={styles.top}>
-        <Action label={state.bookId && fromLibrary.current ? "Library" : "Close"} tone="quiet" onPress={back} />
-        {state.bookId && !fromLibrary.current ? <Action label="Library" tone="quiet" onPress={() => { fromLibrary.current = true; openLibrary(); }} /> : null}
-        {state.library ? <Text style={styles.heading}>Library</Text> : null}
-        {state.bookId && fromLibrary.current ? <Action label="Close" tone="quiet" onPress={closeReader} /> : null}
+        <Action label="Close" tone="quiet" onPress={closeReader} />
+        <Action label="Library" tone="quiet" onPress={openLibrary} accessibilityHint="Closes the book and opens Field, Library." />
       </View>
-      {state.library ? (
-        <LibraryList prefs={prefs} onOpen={(id) => openReader(id)} />
-      ) : (
-        <BookView bookId={state.bookId} startPage={state.page} prefs={prefs} setPrefs={setPrefs} onLibrary={() => { fromLibrary.current = true; openLibrary(); }} />
-      )}
+      <BookView bookId={state.bookId} startPage={state.page} startFind={state.find} prefs={prefs} setPrefs={setPrefs} onLibrary={openLibrary} />
     </View>
   );
 }
 
 const styles = themedStyles((c) => ({
-  root: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg, zIndex: 40, elevation: 40, paddingTop: 30 },
+  root: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg, zIndex: 40, elevation: 40, paddingTop: 8 },
   flex: { flex: 1 },
   top: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.line },
-  heading: { color: c.ink, fontSize: 20, fontWeight: "700", marginLeft: 6 },
-  lead: { color: c.muted, fontSize: 14, lineHeight: 20 },
   listPad: { padding: 16, gap: 12, paddingBottom: 40 },
-  group: { gap: 6 },
-  groupTitle: { color: c.brassText, fontSize: 14, fontWeight: "700", marginTop: 8 },
-  bookRow: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lineStrong, paddingHorizontal: 14, paddingVertical: 10, minHeight: 56, gap: 2 },
-  bookTitle: { color: c.ink, fontSize: 16, fontWeight: "600" },
   bookHead: { color: c.ink, fontSize: 16, fontWeight: "700" },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
   bar: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8, gap: 6, borderBottomWidth: 1, borderBottomColor: c.line },

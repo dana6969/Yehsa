@@ -152,6 +152,10 @@ test("the reader keeps your place and text size, and finds words across pages", 
   const pages = ["alpha", "beta Gamma", "gamma ray", "delta"];
   assert.deepEqual(findPages(pages, "gamma", 3), [3, 2]);
   assert.deepEqual(findPages(pages, "g"), []);
+  const filingPages = ["Intro.", "Docket: Smith v. Jones, No. 2:23-cv-01234, ECF No. 45.", "End."];
+  assert.deepEqual(findPages(filingPages, "2:23-cv-01234"), [2]);
+  assert.deepEqual(findPages(filingPages, "ECF No. 45"), [2]);
+  assert.deepEqual(findPages(filingPages, "1:20-cv-03037/DE"), []);
   assert.equal(chapterAt([{ page: 1 }, { page: 5 }], 4), 0);
   assert.equal(chapterAt([{ page: 1 }, { page: 5 }], 5), 1);
 });
@@ -162,7 +166,10 @@ test("the app wires it: book requests before document search, the reader mounted
   assert.match(app, /<ReaderScreen \/>/);
   assert.match(app, /Open in reader at page \$\{item\.reader\.page\}/);
   assert.match(app, /onSaved=\{item\.pendingDoc/);
-  assert.match(app, /label="Open the reader" onPress=\{openLibrary\}/);
+  // The Library moved into Field (one Library); the reader's "Library" opens it through the shell.
+  assert.match(fs.readFileSync("src/phone/FieldPane.js", "utf8"), /open === "library"\) return <LibraryScreen/);
+  assert.match(fs.readFileSync("src/phone/ReaderScreen.js", "utf8"), /label="Library" tone="quiet" onPress=\{openLibrary\}/);
+  assert.match(app, /onLibraryRequest\(openFieldLibrary\)/);
   assert.match(fs.readFileSync("metro.config.js", "utf8"), /"ybk"/);
   const assets = fs.readFileSync("src/phone/book_assets.native.js", "utf8");
   for (const b of BUNDLED_BOOKS) assert.match(assets, new RegExp(`assets/books/${b.file}\\.ybk`));

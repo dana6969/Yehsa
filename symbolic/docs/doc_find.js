@@ -12,6 +12,10 @@
 import { guardedFetch, guardedHead } from "../web/fetch_guard.js";
 import { outboundQuery, queryAllowed } from "../web/sources.js";
 import { authority, searchWeb } from "../web/web_search.js";
+import {
+  describeFilingMatch, extractFilingAtoms, filingNotFoundMessage, hasFilingIdentifier,
+  matchFiling, parseFilingQuery
+} from "./filing_query.js";
 import { blockedType, kindFromUrl, sniffDocument } from "./doc_check.js";
 import { cleanDocTitle } from "./doc_title.js";
 import { catalogItem, isLandingPage, resolveItem, volumeOf } from "./doc_resolve.js";
@@ -34,7 +38,7 @@ const NOT_DOC = /\b(?:map|maps|map pack|area|tiles?|weather|forecast|directions?
  */
 export function documentIntent(text) {
   const raw = String(text || "").replace(/[?!.]+\s*$/, "").trim();
-  if (raw.length < 6 || raw.length > 200) return null;
+  if (raw.length < 6 || raw.length > 280) return null;
   if (/^(?:how|what|why|when|where|who|which|is|are|do|does|should)\b/i.test(raw)) return null;
   const body = raw.replace(LEAD, "");
   const verb = VERB.exec(body);
@@ -43,13 +47,17 @@ export function documentIntent(text) {
   const isDownload = /^(?:download|fetch|grab|save)$/i.test(verb[1]) || /download/i.test(verb[1]);
   const hasDocWord = new RegExp(`\\b(?:${DOC_WORDS})\\b`, "i").test(rest);
   const hasCode = PUB_CODE.test(rest);
-  if (!hasDocWord && !hasCode && !isDownload) return null;
-  if (!hasCode && NOT_DOC.test(rest) && !/\b(?:pdf|manual|handbook|guide|regulations?|book|booklet)\b/i.test(rest)) return null;
+  const hasFiling = hasFilingIdentifier(rest);
+  if (!hasDocWord && !hasCode && !hasFiling && !isDownload) return null;
+  if (!hasCode && !hasFiling && NOT_DOC.test(rest) && !/\b(?:pdf|manual|handbook|guide|regulations?|book|booklet)\b/i.test(rest)) return null;
   rest = rest.replace(/\s+(?:for me|please|to (?:my|the) phone|onto (?:my|the) phone|so (?:i|you) can .*)$/i, "").trim();
   const trail = /\s+(?:for me|please|to (?:my|the) phone|onto (?:my|the) phone)$/i;
   const query = (outboundQuery(rest) || rest).replace(trail, "").trim();
   if (!queryAllowed(query).ok) return null;
-  return { query: query.slice(0, 100), format: /\bepub|e-?book\b/i.test(rest) ? "epub" : /\btxt|plain text\b/i.test(rest) ? "text" : "any" };
+  const intent = { query, format: /\bepub|e-?book\b/i.test(rest) ? "epub" : /\btxt|plain text\b/i.test(rest) ? "text" : "any" };
+  const filing = parseFilingQuery(rest);
+  if (Object.keys(filing).length) intent.filing = filing;
+  return intent;
 }
 
 /** The words that leave the phone. "pdf" is added when the person did not name a format. */
@@ -89,7 +97,10 @@ function stem(word) {
 }
 
 function wordsOf(text) {
-  return String(text || "").toLowerCase().replace(/encyclopaedia/g, "encyclopedia").split(/[^a-z0-9’']+/).map((w) => w.replace(/^[’']+|[’']+$/g, "")).filter(Boolean);
+  const raw = String(text || "").toLowerCase().replace(/encyclopaedia/g, "encyclopedia");
+  const { atoms, rest } = extractFilingAtoms(raw);
+  const words = rest.split(/[^a-z0-9’']+/).map((w) => w.replace(/^[’']+|[’']+$/g, "")).filter(Boolean);
+  return [...atoms, ...words];
 }
 
 function isRoman(w) {
@@ -146,7 +157,8 @@ export function displayTitle(title, volume = null) {
 
 /** Search results -> document candidates, files first, official sites first, one copy of each file. */
 export function rankDocResults(results, query) {
-  const words = String(query || "").toLowerCase().split(/[^a-z0-9.-]+/).filter((w) => w.length > 2 && w !== "pdf");
+  const pulled = extractFilingAtoms(String(query || "").toLowerCase());
+  const words = [...pulled.atoms, ...pulled.rest.split(/[^a-z0-9.-]+/).filter((w) => w.length > 2 && w !== "pdf")];
   const seen = new Set();
   const out = [];
   results.forEach((result, rank) => {
@@ -256,15 +268,38 @@ export async function findDocuments({ fetchImpl, intent, maxCandidates = MAX_CAN
     row.line = candidateLine(row);
     candidates.push(row);
   });
-  const shown = filterByTitle(candidates, intent.query, { strict }).slice(0, maxCandidates);
+  const filing = intent.filing || parseFilingQuery(intent.query);
+  const filingKeys = filing && (filing.caseNumber || filing.docket || filing.parties || filing.court || filing.filed);
+  if (filingKeys) {
+    for (const row of candidates) {
+      const hay = `${row.title} ${row.snippet || ""} ${row.url} ${row.line || ""}`;
+      row.filingMatch = matchFiling(filing, hay);
+      row.matchLabel = describeFilingMatch(row.filingMatch, filing);
+      if (row.filingMatch.exact) row.score += 0.6;
+      else if (row.filingMatch.partial) row.score += 0.15;
+      else row.score -= 0.4;
+    }
+    candidates.sort((a, b) => (b.score || 0) - (a.score || 0));
+  }
+  let shown = filterByTitle(candidates, intent.query, { strict }).slice(0, maxCandidates);
+  let reason = shown.length ? null : strict && candidates.length ? `I searched for "${sent}", but none of the results was that book, only books with other titles.` : `I searched for "${sent}" but none of the results were documents I can read.`;
+  if (filingKeys) {
+    const useful = shown.filter((r) => r.filingMatch && (r.filingMatch.exact || r.filingMatch.partial));
+    if (useful.length) shown = useful;
+    else {
+      shown = [];
+      reason = filingNotFoundMessage(filing, { where: "search" });
+    }
+  }
   return {
     ok: shown.length > 0,
     sent,
     engine: search.engine?.name || null,
     candidates: shown,
     tried: search.tried,
+    filing: filingKeys ? filing : null,
     disclosure: findDisclosure(sent, search.engine ? `${search.engine.name} search` : null),
-    reason: shown.length ? null : strict && candidates.length ? `I searched for "${sent}", but none of the results was that book, only books with other titles.` : `I searched for "${sent}" but none of the results were documents I can read.`
+    reason
   };
 }
 

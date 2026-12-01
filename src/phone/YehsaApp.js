@@ -80,6 +80,7 @@ import {
 import { sendToModel } from "./model_client.js";
 import { deleteModelKey, readModelKey, saveModelKey } from "./model_secrets.js";
 import ModelsPane from "./ModelsPane.js";
+import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
 import { AnswerReview, LookupOffer, MISS_OFFER, liveAnswerText } from "./WebLearnCards.js";
 import { DocumentResults } from "./DocumentCards.js";
@@ -145,19 +146,26 @@ import PeerChat from "./PeerChat.js";
 import PeerSecurity from "./PeerSecurity.js";
 import EmergencyScreen from "./EmergencyScreen.js";
 import ReaderScreen from "./ReaderScreen.js";
-import { openLibrary, openReader } from "./reader_store.js";
+import { onLibraryRequest, openReader } from "./reader_store.js";
 import { libraryEntriesNow, loadBook } from "./library_source.js";
 import { pendingLine } from "../../symbolic/library/book_request.js";
 import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answer.js";
 import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relation.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
+import { isExactRef } from "../../symbolic/library/exact_ref.js";
+import { compareAnswer } from "../../symbolic/reasoning/compare_sources.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
-import { allSources, docSource, savedDocs } from "./reasoning_sources.js";
+import { allSources, docSource, loadCompareSources, savedDocs } from "./reasoning_sources.js";
+import { libraryPassages } from "./grounded_provider.js";
+import { useLibraryPassagesSetting } from "./library_passages_setting.js";
+import LibraryPassages from "./parts/LibraryPassages.js";
 import { BackLayers, useBackLayer } from "./back_layers.js";
-import { MORE_ITEMS, TABS, destinationActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
+import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAction, backLabel, createBackLayers, initialNav, navReduce, topScreen } from "./nav_model.js";
 import FieldPane from "./FieldPane.js";
 import MorePane from "./MorePane.js";
 import { BooksPane, DownloadArea, HotspotGuide, SatSosGuide, TrustScreen } from "./screens_index.js";
+import { BuildScreen, StorageScreen } from "./SettingsScreens.js";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CommandSheet from "./CommandSheet.js";
 import DownloadedBooksPane from "./DownloadedBooksPane.js";
 import Onboarding, { ONBOARDED_KEY } from "./Onboarding.js";
@@ -181,6 +189,9 @@ const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
 export default function YehsaApp() {
   const [nav, setNav] = useState(initialNav);
+  // Edge-to-edge Android: the status bar and the system navigation bar overlay the app. Every
+  // screen, overlay and the tab bar sit inside these insets, so nothing draws under them.
+  const insets = useSafeAreaInsets();
   const rootRef = useRef(null);
   const [display, setDisplay] = useState(defaultDisplay);
   const [onboarding, setOnboarding] = useState(false);
@@ -240,6 +251,8 @@ export default function YehsaApp() {
   const [layersRequest, setLayersRequest] = useState(0);
   const [fieldRequest, setFieldRequest] = useState(null);
   const [scanRequest, setScanRequest] = useState(0);
+  // Settings > Connectivity: open People on its contact list (Online and Nearby switches) or on Pair.
+  const [peopleViewRequest, setPeopleViewRequest] = useState(null);
   const [mapPacks, setMapPacks] = usePersistedPackStore();
   const [actions, setActions] = useState(null);
   const [models, setModels] = useState(emptyModelSettings);
@@ -363,6 +376,25 @@ export default function YehsaApp() {
     if (destination.tile) setFieldRequest({ id: Date.now(), tile: destination.tile });
   }
 
+  // Settings rows: a screen, a tab (with a Field tool or a tab sheet), or SOS.
+  function openSettingsItem(item) {
+    for (const action of settingsActions(item)) go(action);
+    const target = item?.go || {};
+    if (target.tile) setFieldRequest({ id: Date.now(), tile: target.tile });
+    if (target.request === "layers") setLayersRequest(Date.now());
+    if (target.request === "scan") setScanRequest(Date.now());
+    if (target.request === "messages") setPeopleViewRequest({ id: Date.now(), view: "list" });
+    if (target.request === "pair") setPeopleViewRequest({ id: Date.now(), view: "pair" });
+  }
+
+  function openFieldLibrary() {
+    setTab("field");
+    setFieldRequest({ id: Date.now(), tile: "library" });
+  }
+
+  // The reader's "Library" closes the book and opens Field > Library (one Library, not two lists).
+  useEffect(() => onLibraryRequest(openFieldLibrary), []);
+
   function askFromAnywhere(text) {
     go({ type: "closeCommand" });
     setTab("ask");
@@ -403,7 +435,7 @@ export default function YehsaApp() {
     <BackLayers.Provider value={layers}>
     <DisplayContext.Provider value={display}>
     <ShellContext.Provider value={shell}>
-    <View style={styles.root} ref={rootRef} collapsable={false}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false}>
       <StatusBar style={themeKey === "sunlight" ? "dark" : "light"} />
       {/* R12: everything sits right on the system keyboard through react-native-keyboard-controller
           (KeyboardFrame is its avoiding view); every text box is inside this frame. */}
@@ -483,11 +515,12 @@ export default function YehsaApp() {
             onChatView={setPeopleChat}
             scanRequest={scanRequest}
             partyRequest={partyRequest}
+            viewRequest={peopleViewRequest}
           />
         </View>
         {stackOpen("more") ? (
           <View {...pane("more")}>
-            <MorePane onOpen={openScreen} onBack={popScreen} backLabel={back} items={MORE_ITEMS} />
+            <MorePane onOpen={openSettingsItem} onBack={popScreen} backLabel={back} categories={SETTINGS_CATEGORIES} />
           </View>
         ) : null}
         {stackOpen("location") ? (
@@ -573,16 +606,27 @@ export default function YehsaApp() {
             </ScrollView>
           </View>
         ) : null}
-        {stackOpen("library") ? (
-          <View {...pane("library")}>
-            <BooksPane title="Library" lead="What Yehsa reads from on this phone." onBack={popScreen} backLabel={back}>
-              <Prose>{`${books.passages.length} field passages from ${(books.sources || []).length || "several"} packaged sources.`}</Prose>
-              <Quiet>{`Dictionary: ${phoneCorpusMeta.headwords} headwords and ${phoneCorpusMeta.medicalNames} medical names.`}</Quiet>
-              <Quiet>Spiritual texts open only when you ask a spiritual question in Ask. They are kept separate from field notes.</Quiet>
-              <Prose>Read the books and manuals on this phone, with chapters, find, and your place kept. Works offline.</Prose>
-              <Action label="Open the reader" onPress={openLibrary} accessibilityHint="Opens the library: the Army manuals, the books in the app, books you imported, and documents you downloaded." />
-              <Action label="Downloaded books: sizes and remove" tone="quiet" onPress={() => openScreen("downloads")} accessibilityHint="Lists what you downloaded or imported with its size, and removes a book to free space." />
-            </BooksPane>
+        {stackOpen("imports") ? (
+          <View {...pane("imports")}>
+            <BooksPane title="Import books" lead="Add EPUB or TXT books, or open a Kiwix ZIM file, from this phone. They show up in Field, Library." onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
+        {stackOpen("storage") ? (
+          <View {...pane("storage")}>
+            <StorageScreen
+              onBack={popScreen}
+              backLabel={back}
+              mapPacks={mapPacks}
+              learned={learned}
+              onOpenScreen={openScreen}
+              onOpenMapPacks={() => { setTab("map"); setLayersRequest(Date.now()); }}
+              onOpenLibrary={openFieldLibrary}
+            />
+          </View>
+        ) : null}
+        {stackOpen("build") ? (
+          <View {...pane("build")}>
+            <BuildScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         {stackOpen("downloads") ? (
@@ -608,7 +652,7 @@ export default function YehsaApp() {
         {stackOpen("about") ? (
           <View {...pane("about")}>
             <ScrollView contentContainerStyle={styles.scroll}>
-              <ScreenHeader title="About" lead="What stays on this phone." onBack={popScreen} backLabel={back} />
+              <ScreenHeader title="About" lead="The trust pledge, the test results, and what stays on this phone." onBack={popScreen} backLabel={back} />
               <View style={styles.trust} accessibilityLabel="Trust">
                 <Text style={styles.trustKicker}>TRUST</Text>
                 <Text style={styles.trustBadge}>{TRUST_EVAL.badge}</Text>
@@ -616,9 +660,15 @@ export default function YehsaApp() {
                 {TRUST_LINES.map((line) => <Text key={line} style={styles.trustLine}>{`•  ${line}`}</Text>)}
                 <Quiet>{TRUST_EVAL.summary}</Quiet>
               </View>
+              <Quiet>{`${books.passages.length} field passages from ${(books.sources || []).length || "several"} packaged sources, plus the books and manuals in Field, Library.`}</Quiet>
               <Quiet>Yehsa answers from the notes on this phone. A model, a map pack, and GPS each stay off until you ask. A picture is not a safe identification. Nothing is shared unless you use a separate share action. Packaged dictionary: {phoneCorpusMeta.headwords} headwords and {phoneCorpusMeta.medicalNames} medical names. {phoneCorpusMeta.honest} This install is bound to this device. Exterior access is denied.</Quiet>
-              <DeveloperRow />
+              <DeveloperRow onOpen={openScreen} />
             </ScrollView>
+          </View>
+        ) : null}
+        {stackOpen("bench") ? (
+          <View {...pane("bench")}>
+            <BenchScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         <View {...pane("models")}>
@@ -667,6 +717,7 @@ export default function YehsaApp() {
             onBack={popScreen}
             backLabel={back}
             onOpenDid={() => openScreen("did")}
+            onOpenLibrary={openFieldLibrary}
             store={learned}
             deviceId={owner?.installId || null}
             onChange={storeLearned}
@@ -727,6 +778,8 @@ export default function YehsaApp() {
           position={position}
           onClose={() => go({ type: "closeSos" })}
           onSendMeshSos={sendMeshSos}
+          onFamily={() => { go({ type: "closeSos" }); openScreen("family"); }}
+          onSatSos={() => { go({ type: "closeSos" }); openScreen("satsos"); }}
           onFirstAid={() => {
             go({ type: "closeSos" });
             setTab("ask");
@@ -837,7 +890,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     });
     rememberGate(proposed.gate);
     if (proposed.card) {
-      pushMessage({ role: "yehsa", text: "Want to save that spot as a waypoint? Tap Approve. Location needs to be on in More.", card: proposed.card });
+      pushMessage({ role: "yehsa", text: "Want to save that spot as a waypoint? Tap Approve. Location needs to be on in Settings, Privacy & Security.", card: proposed.card });
     }
     return undefined;
   }, [mapTap]);
@@ -935,7 +988,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       if (position?.consent !== true) {
         return { ok: false, text: "Consent is still off. Approve does not turn that on.", undo: null };
       }
-      return { ok: false, text: "There is no new satellite reading on this card. Use Try satellite lock in More, Location.", undo: null };
+      return { ok: false, text: "There is no new satellite reading on this card. Use Try satellite lock in Settings, Location and consent.", undo: null };
     }
     if (card.type === "mesh-scan") {
       scanWithPlatform().then((report) => {
@@ -1270,6 +1323,33 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       }).catch(() => patchMessage(msg, { text: relationClarify(route.relation) }));
       return;
     }
+    // Compare two or more named sources: a quotation from each, or a clear "not retrieved" line,
+    // then a labeled interpretation. Exact chapter/verse lookup is left to the quote path.
+    if (route?.kind === "compare") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("ready");
+      priorRef.current = { utterance: typed };
+      const names = route.compare.sources.map((s) => s.title).join(" and ");
+      const msg = pushMessage({ role: "yehsa", text: `Looking in ${names}...` });
+      Promise.all([
+        loadScriptureIndex().catch(() => null),
+        loadCompareSources(route.compare.sources)
+      ]).then(([index, docSources]) => {
+        const got = compareAnswer(effective, {
+          passages: index?.passages || [],
+          docSources: docSources || [],
+          entries: libraryEntriesNow()
+        }, route.compare);
+        patchMessage(msg, got
+          ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
+          : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
+        if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
+      }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
+      return;
+    }
     // "Download FM 21-76", "find the Maine hunting regulations PDF": search for documents; nothing downloads until a tap.
     const wantsDoc = documentIntent(effective);
     if (wantsDoc) {
@@ -1284,7 +1364,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
       return;
     }
-    const text = continueUtterance(effective, priorRef.current);
+    const text = continueUtterance(effective, priorRef.current, { entries: libraryEntriesNow() });
     const held = position?.consent === true && position.status === "locked" ? position.fix : null;
     const origin = held || { latitude: 0, longitude: 0 };
     let here = mapTap || null;
@@ -1385,7 +1465,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       // Downloaded documents answer after the notes miss, or when the question names one ("in the canning guide").
       const runWithDocs = async () => {
         // R10: "what does section 3 of the canning guide say": that exact heading in a downloaded document.
-        const partRef = parseSectionRef(text);
+        // An exact place in a Library book ("Tao Te Ching 59:2") is answered from that book, never from a
+        // downloaded document's "Chapter 59".
+        const partRef = isExactRef(text) ? null : parseSectionRef(text);
         if (partRef) {
           try {
             // "article 1 section 8" with no document that has it: the Constitution on the phone.
@@ -1397,6 +1479,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           }
         }
         const found = await run();
+        if (found?.exact) return found;
         try {
           const fromDoc = await documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true });
           if (fromDoc) return fromDoc;
@@ -1482,12 +1565,13 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             const id = pushMessage({ role: "yehsa", text: `Not in my notes yet. Searching the web now. Only the words "${webLearn.query(text, { homeState: homeStateNow() })}" leave this phone.`, question: text });
             lookUpLive(text, id);
           } else {
-            pushMessage({ role: "yehsa", text: MISS_OFFER, lookupOffer: { question: text }, question: text });
+            const missId = pushMessage({ role: "yehsa", text: MISS_OFFER, lookupOffer: { question: text }, question: text });
+            attachLibrary(missId, text, result, generation);
           }
           return;
         }
         setPhase(result?.answered ? "ready" : "miss");
-        pushMessage({
+        const answerId = pushMessage({
           role: "yehsa",
           text: voiced.text,
           parts: result?.kind === "about" || result?.kind === "calculator" ? null : voiced.parts,
@@ -1509,6 +1593,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           answerText: result?.text || null,
           reader: result?.reader || null
         });
+        // Integrated answer: passages from other books on the phone join this same bubble (no second reply).
+        attachLibrary(answerId, text, result, generation);
         if (speak && result?.text) {
           speakProse(voiced.spoken || result.text, {
             onDone: () => setVoiceNote(null),
@@ -1680,6 +1766,15 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     setMessages((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
 
+  // Yehsa's integrated answer: verified passages from the library, added to the answer already on
+  // screen within a short budget, or not at all. Offline; skipped for safety, medical and number answers.
+  function attachLibrary(id, question, result, generation) {
+    libraryPassages(question, result).then((got) => {
+      if (!got?.passages?.length || askGen.current !== generation) return;
+      patchMessage(id, { libraryPassages: got.passages, libraryLead: got.lead });
+    }).catch(() => {});
+  }
+
   // Yes: saved quietly as a learned note, thanked in place. No new bubble.
   function onHelpful(item) {
     // R8: a Yes keeps the answer as a learned note only for the field notes' own answers. Web,
@@ -1781,6 +1876,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
                 ))}
               </View>
             ) : null}
+            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} onOpen={openReader} /> : null}
             {item.role === "yehsa" ? <SourcesFold source={item.source ? `Source: ${item.source}` : ""} chips={item.chips} label={friendlySource} /> : (item.chips?.length ? <SourcesFold chips={item.chips} label={friendlySource} /> : null)}
             {item.role === "yehsa" && item.feedbackEligible === true ? (
               <FeedbackNote
@@ -2392,7 +2488,7 @@ function HudCard({ label, value, sub }) {
 }
 
 // Maintenance checks stay out of the field screens. Off until someone turns it on here.
-function DeveloperRow() {
+function DeveloperRow({ onOpen }) {
   const [on, setOn] = useState(false);
   return (
     <View style={{ gap: 8, marginTop: 12 }}>
@@ -2401,6 +2497,7 @@ function DeveloperRow() {
         <Switch accessibilityLabel="Show developer checks" value={on} onValueChange={setOn} />
       </View>
       {on ? <CorpusHealth /> : <Quiet>Checks for the people who build Yehsa. Off by default.</Quiet>}
+      {on && onOpen ? <Action label="AI speed test (airplane mode)" tone="quiet" onPress={() => onOpen("bench")} /> : null}
       <KeyboardDebugSwitch />
     </View>
   );
@@ -2493,6 +2590,7 @@ function ModeButtons({ display, onChange, compact }) {
 
 function HelpersPane({ position, onConsent, models, onOpen, onBack, backLabel }) {
   const consented = position?.consent === true;
+  const [passagesOn, setPassagesOn] = useLibraryPassagesSetting();
   const modelOn = Boolean(models?.selectedId);
   const rows = [
     { id: "location", label: "Location", state: consented ? "On" : "Off", toggle: () => (consented ? onConsent(false) : requestLocation({ position, confirm: confirmLocation, onConsent })) },
@@ -2503,6 +2601,13 @@ function HelpersPane({ position, onConsent, models, onOpen, onBack, backLabel })
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="Helpers" lead="Each helper shows whether it is on, and how to turn it off." onBack={onBack} backLabel={backLabel} />
+      <View style={styles.helperRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.switchLabel}>Also in your library</Text>
+          <Text style={styles.note}>{passagesOn ? "On: verified quotes from your books and documents can join an answer. Offline; no network." : "Off: answers show only Yehsa's core answer."}</Text>
+        </View>
+        <Switch accessibilityLabel="Also in your library passages" value={passagesOn} onValueChange={setPassagesOn} />
+      </View>
       {rows.map((row) => (
         <View key={row.id} style={styles.helperRow}>
           <View style={{ flex: 1 }}>
@@ -2791,6 +2896,7 @@ function MeshPane({ mesh, setMesh, owner, position, onBack }) {
         onBack={onBack}
         backLabel="People"
       />
+      <Quiet>To message another Yehsa phone, pair in People, then turn on Nearby (Bluetooth, no internet) or Online on both phones. A Yehsa phone shows up in this scan only while its Nearby is on.</Quiet>
       <View style={styles.statusBlock}>
         <Text style={styles.sectionLabel}>{status.title}</Text>
         <StatusPill label={pill} tone={tone} />
@@ -2879,7 +2985,7 @@ function MeshPane({ mesh, setMesh, owner, position, onBack }) {
   );
 }
 
-function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, partyRequest }) {
+function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, partyRequest, viewRequest }) {
   const [scan, setScan] = useState(false);
   const [party, setParty] = useState(false);
   useBackLayer(party, () => setParty(false));
@@ -2892,6 +2998,11 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
     if (scanRequest) setScan(true);
   }, [scanRequest]);
   useEffect(() => {
+    if (!viewRequest) return;
+    setScan(false);
+    setParty(false);
+  }, [viewRequest?.id]);
+  useEffect(() => {
     onChatView?.(!scan && chatView === "chat");
   }, [scan, chatView]);
   return (
@@ -2899,8 +3010,10 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
       <View style={[styles.pane, scan && styles.hidden]}>
         <PeerChat
           includeLocation={position?.consent === true && position.status === "locked"}
+          fix={position?.consent === true && position.status === "locked" ? position.fix : null}
           header={<ScreenHeader compact title="People" lead="Private chat with phones you trust." />}
           onView={setChatView}
+          viewRequest={viewRequest}
           toolbar={(
             <>
               <Action label="Scan and radio" tone="quiet" onPress={() => setScan(true)} accessibilityHint="Look for Yehsa phones nearby. The radio stays off until you scan." />
@@ -3073,7 +3186,7 @@ const styles = themedStyles((colors) => ({
     display: "none"
   },
   scroll: {
-    paddingTop: Platform.OS === "ios" ? 52 : 22,
+    paddingTop: 22,
     paddingHorizontal: 22,
     paddingBottom: 40
   },
@@ -3270,7 +3383,8 @@ const styles = themedStyles((colors) => ({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.lineStrong,
     backgroundColor: colors.bg,
-    paddingBottom: Platform.OS === "ios" ? 18 : 6
+    // The system navigation bar inset is already on the root (useSafeAreaInsets).
+    paddingBottom: 6
   },
   // Capped safety-red plate with an ink outline. The word SOS is required:
   // under protanopia the red shifts toward gold, so color is not enough.

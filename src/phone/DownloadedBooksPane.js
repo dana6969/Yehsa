@@ -1,4 +1,4 @@
-// R13: More > Downloaded books (also from More > Library). Each downloaded or imported book with
+// R13: Settings > Storage & Data > Downloaded books (also from Field > Library). Each downloaded or imported book with
 // its size on disk and a total; remove one, or all, after a confirm. Built-in books are listed as
 // Built-in and can't be removed. A removed document can be downloaded again from Ask as before.
 import React, { useCallback, useEffect, useState } from "react";

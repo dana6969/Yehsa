@@ -2,7 +2,8 @@
 // the exact lookup. Otherwise the lexical quote is kept when the meaning agrees with it, and
 // the closest passages by meaning are quoted when it does not. Quotes are verbatim.
 
-import { exactVerse, namedBook } from "../spiritual_quote.js";
+import { namedBook } from "../spiritual_quote.js";
+import { isExactRef } from "../library/exact_ref.js";
 import { rankScripture, scriptureVectorScore, THRESHOLDS } from "./meaning_layer.js";
 import { onSubject, titleWordOnly } from "../scripture_guard.js";
 import { isSpiritualQuestion } from "../spiritual_route.js";
@@ -23,7 +24,8 @@ function format(chosen) {
 
 export function scriptureByMeaning(ctx, raw, lexical, passages) {
   if (!ctx?.scripture || !Array.isArray(passages)) return lexical;
-  if (exactVerse(raw, passages)) return lexical;
+  // An exact chapter/paragraph/verse request bypasses meaning entirely.
+  if (isExactRef(raw)) return lexical;
   const found = namedBook(raw);
   const book = found && !titleWordOnly(raw, found[0]) ? found : null;
   const filter = book ? (passage) => book[1].test(`${passage.title} ${passage.ref}`) : null;

@@ -1,0 +1,339 @@
+// Field > Library: one Library for everything readable on this phone. The 9 built-in books, the 2
+// Army manuals, books you imported, and documents you downloaded, in one list. Read (with your place
+// kept), find in titles or inside every book, download a document (through Ask, as before), import,
+// rename, delete, and re-index, right here. The word index and the meaning index show separately.
+// Built-in books and manuals can't be renamed or deleted. Nothing here touches the network; a
+// document download goes through Ask's existing search-and-approve flow.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Ionicons } from "@expo/vector-icons";
+import VoiceSearchButton from "./VoiceSearchButton.js";
+import { Action, Quiet, ScreenHeader, colors, tokens, useDisplay, themedStyles } from "./ui.js";
+import { libraryEntries, loadBook, forgetBook } from "./library_source.js";
+import { openReader, useReaderState } from "./reader_store.js";
+import { documents, useDocuments } from "./documents.js";
+import * as importedBooks from "./imported_books.js";
+import { removeOneBook } from "./downloaded_books.js";
+import { currentImported, currentImportIndex, onImportedChange } from "../../symbolic/imported_registry.js";
+import { renameBook } from "../../symbolic/library/library_edit.js";
+import { findPages, loadReaderPrefs } from "../../symbolic/library/reader_prefs.js";
+import { libraryCapabilities, libraryIndexStatus } from "../../symbolic/library/index_status.js";
+
+const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
+const GROUP_ORDER = ["Books in the app", "Army manuals", "Books you imported", "Downloaded documents"];
+
+function confirm(title, message, yes, onYes) {
+  if (Platform.OS === "web") {
+    // eslint-disable-next-line no-alert
+    if (typeof window !== "undefined" && window.confirm?.(`${title}\n\n${message}`)) onYes();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: "Cancel", style: "cancel" },
+    { text: yes, style: "destructive", onPress: onYes }
+  ], { cancelable: true });
+}
+
+function useImportedIndex() {
+  const [progress, setProgress] = useState({ done: 0, total: 0, running: false });
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const off = importedBooks.onIndexProgress(setProgress);
+    const offStore = onImportedChange(() => setTick((n) => n + 1));
+    return () => { off(); offStore(); };
+  }, []);
+  return { progress, ready: progress.running ? false : currentImportIndex() != null || progress.total === 0 };
+}
+
+/**
+ * Index status context for libraryIndexStatus: the indexing service's own status APIs
+ * (documents.indexStatus(id), importedIndexStatus()), word and meaning reported separately.
+ * The catalog/progress fallback in libraryIndexStatus only applies if a status call throws.
+ */
+export function indexContext(docs, imported) {
+  let importedStatus = null;
+  try { importedStatus = importedBooks.importedIndexStatus(); } catch { importedStatus = null; }
+  return {
+    docs,
+    imported,
+    docStatus: (id) => { try { return documents.indexStatus(id); } catch { return null; } },
+    importedStatus
+  };
+}
+
+async function renameImported(bookId, title) {
+  await importedBooks.bootImportedBooks();
+  const r = renameBook(currentImported(), bookId, title);
+  if (r.ok && r.store !== currentImported()) await importedBooks.saveEditedImported(r.store);
+  return { ok: r.ok, reason: r.reason };
+}
+
+async function reindexImported() {
+  await importedBooks.bootImportedBooks();
+  const store = currentImported();
+  await importedBooks.saveEditedImported(store);
+  return { ok: true, passages: store?.notes?.length || 0 };
+}
+
+export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScreen, onAsk }) {
+  const display = useDisplay();
+  const docs = useDocuments();
+  const imported = useImportedIndex();
+  const reader = useReaderState();
+  const [entries, setEntries] = useState(null);
+  const [prefs, setPrefs] = useState({ places: {} });
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState(null); // { query, running, done, total, hits: [{ entry, pages }] }
+  const [want, setWant] = useState("");
+  const [renaming, setRenaming] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState("");
+  const searchRun = useRef(0);
+
+  const docKey = (docs.catalog?.docs || []).map((d) => `${d.id}:${d.title}`).join("|");
+  const refresh = useCallback(() => {
+    libraryEntries().then(setEntries).catch(() => setEntries([]));
+  }, []);
+  useEffect(() => { refresh(); }, [refresh, docKey]);
+  useEffect(() => onImportedChange(refresh), [refresh]);
+  // Reading positions: read again whenever the reader closes, so "Continue at page" is current.
+  useEffect(() => {
+    if (reader) return;
+    loadReaderPrefs(AsyncStorage).then((p) => setPrefs(p || { places: {} })).catch(() => {});
+  }, [reader]);
+
+  const ctx = indexContext(docs, imported);
+  const docMeta = (entry) => (entry.kind === "document" ? (docs.catalog?.docs || []).find((d) => d.id === entry.docId) || null : null);
+  const words = query.trim().toLowerCase();
+  const groups = useMemo(() => {
+    const list = (entries || []).filter((e) => !words || `${e.title} ${e.author || ""} ${(e.aliases || []).join(" ")}`.toLowerCase().includes(words));
+    return GROUP_ORDER.map((name) => ({ name, items: list.filter((e) => e.group === name) }));
+  }, [entries, words]);
+  const last = useMemo(() => {
+    const ids = Object.keys(prefs.places || {}).filter((id) => (entries || []).some((e) => e.id === id));
+    ids.sort((a, b) => (prefs.places[b].at || 0) - (prefs.places[a].at || 0));
+    const id = ids[0];
+    return id ? { entry: entries.find((e) => e.id === id), page: prefs.places[id].page } : null;
+  }, [prefs, entries]);
+
+  async function findInside() {
+    const q = query.trim();
+    if (q.length < 2 || !entries) return;
+    const run = ++searchRun.current;
+    const hits = [];
+    setFound({ query: q, running: true, done: 0, total: entries.length, hits });
+    for (let i = 0; i < entries.length; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const book = await loadBook(entries[i].id).catch(() => null);
+      if (run !== searchRun.current) return;
+      const pages = book ? findPages(book.pages, q, 1).sort((a, b) => a - b) : [];
+      if (pages.length) hits.push({ entry: entries[i], pages });
+      setFound({ query: q, running: i + 1 < entries.length, done: i + 1, total: entries.length, hits: [...hits] });
+    }
+  }
+
+  async function saveName(entry) {
+    setBusy(entry.id);
+    const r = entry.kind === "document"
+      ? await documents.rename(entry.docId, draft).catch(() => ({ ok: false, reason: "It could not be renamed." }))
+      : await renameImported(entry.id.slice("imported:".length), draft).catch(() => ({ ok: false, reason: "It could not be renamed." }));
+    forgetBook(entry.id);
+    setMsg(r.ok ? (r.reason || "Renamed.") : r.reason);
+    setRenaming(null);
+    setBusy(null);
+    refresh();
+  }
+
+  async function reindex(entry) {
+    setBusy(entry.id);
+    const r = entry.kind === "document"
+      ? await documents.reindex(entry.docId).catch(() => ({ ok: false, reason: "Re-indexing failed. The document is unchanged." }))
+      : await reindexImported().catch(() => ({ ok: false, reason: "Re-indexing failed. Your books are unchanged." }));
+    setMsg(r.ok
+      ? (entry.kind === "document" ? `Word index rebuilt: ${r.sections} sections. The meaning index follows in the background.` : `Word index rebuilt for your imported books (${r.passages} passages).`)
+      : r.reason);
+    setBusy(null);
+  }
+
+  function remove(entry) {
+    confirm(
+      `Delete ${entry.title}?`,
+      "This deletes it from this phone and from Ask's search. You can download or import it again later.",
+      "Delete",
+      async () => {
+        setBusy(entry.id);
+        const got = await removeOneBook(entry.id).catch(() => ({ ok: false }));
+        setMsg(got.ok ? `${entry.title} was deleted from this phone.` : (got.reason || `${entry.title} could not be deleted.`));
+        setBusy(null);
+        refresh();
+      }
+    );
+  }
+
+  function askToDownload() {
+    const text = want.trim();
+    if (!text || !onAsk) return;
+    setWant("");
+    onAsk(/^(find|download|get)\b/i.test(text) ? text : `find ${text}`);
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScreenHeader title="Library" lead="Every book, manual, and document on this phone. Opens offline, with your place kept." onBack={onBack} backLabel={backLabel} />
+      {last?.entry ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Continue ${last.entry.title} at page ${last.page}`} onPress={() => openReader(last.entry.id)} style={({ pressed }) => [styles.continue, webPointer, pressed && styles.pressed]}>
+          <Ionicons name="bookmark-outline" size={22} color={colors.brassInk} />
+          <View style={styles.flex}>
+            <Text style={styles.continueKicker}>CONTINUE READING</Text>
+            <Text style={styles.continueTitle} numberOfLines={1}>{last.entry.title}</Text>
+            <Text style={styles.continueMeta}>{`Page ${last.page}`}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      <View style={[styles.search, { borderColor: display.line }]}>
+        <Ionicons name="search" size={18} color={display.muted} />
+        <TextInput
+          accessibilityLabel="Find in the Library"
+          value={query}
+          onChangeText={(t) => { setQuery(t); setFound(null); searchRun.current += 1; }}
+          onSubmitEditing={findInside}
+          placeholder="Find a title, or words inside the books"
+          placeholderTextColor={display.muted}
+          returnKeyType="search"
+          style={[styles.searchInput, { fontSize: display.size(16) }]}
+        />
+        <VoiceSearchButton label="Find in the Library by voice" onText={(t) => { setQuery(t); setFound(null); }} onDone={(t) => { setQuery(t); setFound(null); }} />
+      </View>
+      <View style={styles.row}>
+        <Action label="Find inside books" tone="quiet" disabled={query.trim().length < 2 || !entries || found?.running} onPress={findInside} accessibilityHint="Searches the text of every book on this phone and lists the pages." />
+        {query ? <Action label="Clear" tone="quiet" onPress={() => { setQuery(""); setFound(null); searchRun.current += 1; }} /> : null}
+      </View>
+      {found ? (
+        <View style={styles.card}>
+          <Text style={styles.sub}>{found.running ? `Searching ${found.done} of ${found.total}…` : `"${found.query}" is in ${found.hits.length} ${found.hits.length === 1 ? "book" : "books"}`}</Text>
+          {found.hits.map(({ entry, pages }) => (
+            <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Open ${entry.title} at the first match, page ${pages[0]}`} onPress={() => openReader(entry.id, pages[0], found.query)} style={({ pressed }) => [styles.hit, webPointer, pressed && styles.pressed]}>
+              <Text style={styles.title}>{entry.title}</Text>
+              <Text style={styles.meta}>{`${pages.length} ${pages.length === 1 ? "page" : "pages"} · first on page ${pages[0]}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {msg ? <Quiet live>{msg}</Quiet> : null}
+      {docs.foreign ? (
+        <View style={styles.card}>
+          <Text style={styles.title}>Documents from another phone</Text>
+          <Quiet>These documents were sealed on another phone and can't be opened here.</Quiet>
+          <Action label="Start fresh" tone="clay" onPress={() => confirm("Start fresh?", "This clears the documents sealed on the other phone. Your books and notes stay.", "Start fresh", () => documents.clearForeign())} />
+        </View>
+      ) : null}
+
+      {!entries ? <Quiet>Opening the library…</Quiet> : groups.map((g) => (g.items.length || !words) ? (
+        <View key={g.name} style={styles.group}>
+          <Text accessibilityRole="header" style={styles.groupLabel}>{`${g.name.toUpperCase()} (${g.items.length})`}</Text>
+          {g.items.length === 0 && g.name === "Downloaded documents" ? <Quiet>None yet. Find one below, or in Ask: "find the USDA canning guide".</Quiet> : null}
+          {g.items.length === 0 && g.name === "Books you imported" ? <Quiet>None yet. Import an EPUB or TXT below.</Quiet> : null}
+          {g.items.map((entry) => {
+            const can = libraryCapabilities(entry);
+            const status = libraryIndexStatus(entry, ctx);
+            const place = prefs.places?.[entry.id];
+            const working = busy === entry.id;
+            return (
+              <View key={entry.id} style={[styles.book, { borderColor: display.line }]}>
+                {renaming === entry.id ? (
+                  <TextInput accessibilityLabel={`New name for ${entry.title}`} value={draft} onChangeText={setDraft} style={styles.input} autoFocus onSubmitEditing={() => saveName(entry)} />
+                ) : (
+                  <Text style={[styles.title, { fontSize: display.size(16) }]}>{entry.title}</Text>
+                )}
+                <Text style={styles.meta}>{entryMeta(entry, docMeta(entry), place, can)}</Text>
+                <View style={styles.status} accessibilityLabel={`${status.word.label}. ${status.meaning.label}.`}>
+                  <StatusLine state={status.word.state} label={status.word.label} />
+                  <StatusLine state={status.meaning.state} label={status.meaning.label} />
+                </View>
+                {renaming === entry.id ? (
+                  <View style={styles.row}>
+                    <Action label="Save name" disabled={working || !draft.trim()} onPress={() => saveName(entry)} />
+                    <Action label="Cancel" tone="quiet" onPress={() => setRenaming(null)} />
+                  </View>
+                ) : (
+                  <View style={styles.row}>
+                    <Action label={place ? "Continue" : "Read"} onPress={() => openReader(entry.id)} accessibilityHint={`Opens ${entry.title}${place ? ` at page ${place.page}` : ""}. Contents and Find are inside.`} />
+                    {can.rename ? <Action label="Rename" tone="quiet" disabled={working} onPress={() => { setRenaming(entry.id); setDraft(entry.title); }} /> : null}
+                    {can.reindex ? <Action label="Re-index" tone="quiet" disabled={working || status.word.state === "building" || status.meaning.state === "building"} onPress={() => reindex(entry)} /> : null}
+                    {can.remove ? <Action label="Delete" tone="clay" disabled={working} onPress={() => remove(entry)} accessibilityHint="Asks first." /> : null}
+                    {docMeta(entry)?.url ? <Action label="Source" tone="quiet" onPress={() => Linking.openURL(docMeta(entry).url).catch(() => {})} accessibilityHint="Opens where it was downloaded from, in your browser." /> : null}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ) : null)}
+
+      <Text accessibilityRole="header" style={styles.groupLabel}>ADD TO THE LIBRARY</Text>
+      <View style={styles.card}>
+        <Text style={styles.title}>Download a document</Text>
+        <Quiet>Type a title or subject. Ask searches, shows what it found, and downloads only the one you approve.</Quiet>
+        <TextInput accessibilityLabel="Document to find and download" value={want} onChangeText={setWant} onSubmitEditing={askToDownload} placeholder="e.g. USDA canning guide" placeholderTextColor={display.muted} returnKeyType="search" style={styles.input} />
+        <Action label="Find it in Ask" disabled={!want.trim() || !onAsk} onPress={askToDownload} />
+      </View>
+      <View style={styles.row}>
+        <Action label="Import a book or ZIM" tone="quiet" onPress={() => onOpenScreen?.("imports")} accessibilityHint="EPUB, TXT, or a Kiwix ZIM file from this phone." />
+        <Action label="Sizes and remove all" tone="quiet" onPress={() => onOpenScreen?.("downloads")} accessibilityHint="Each downloaded book's size on this phone, and Remove all." />
+      </View>
+      <Quiet>Spiritual texts answer in Ask only when you ask a spiritual question. Imported books rank below Yehsa's checked notes.</Quiet>
+    </ScrollView>
+  );
+}
+
+function entryMeta(entry, meta, place, can) {
+  const format = meta ? (meta.format === "pdf" ? "PDF" : meta.format === "epub" ? "EPUB" : meta.format === "html" ? "Web page" : "Text") : null;
+  return [
+    entry.author,
+    format,
+    meta?.site,
+    entry.pageCount ? `${entry.pageCount} pages` : null,
+    meta?.fetchedAt ? `downloaded ${new Date(meta.fetchedAt).toLocaleDateString()}` : null,
+    place ? `Continue at page ${place.page}` : null,
+    can.remove ? null : "Built-in"
+  ].filter(Boolean).join(" · ") || " ";
+}
+
+function StatusLine({ state, label }) {
+  const icon = state === "ready" || state === "built-in" ? "checkmark-circle-outline" : state === "building" || state === "waiting" ? "sync-outline" : state === "on-demand" ? "flash-outline" : "ellipse-outline";
+  const tint = state === "ready" || state === "built-in" ? colors.moss : state === "building" ? colors.brassText : colors.muted;
+  return (
+    <View style={styles.statusLine}>
+      <Ionicons name={icon} size={14} color={tint} />
+      <Text style={styles.statusText}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = themedStyles((c) => ({
+  scroll: { paddingTop: 22, paddingHorizontal: tokens.space.xl, paddingBottom: 120, gap: 10 },
+  flex: { flex: 1 },
+  continue: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.brass, borderRadius: tokens.radius.lg, padding: 14, minHeight: 64 },
+  continueKicker: { color: c.brassInk, fontSize: 11, fontWeight: "700", letterSpacing: 1.2 },
+  continueTitle: { color: c.brassInk, fontSize: 16, fontWeight: "700" },
+  continueMeta: { color: c.brassInk, fontSize: 13 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: tokens.radius.lg, backgroundColor: c.surface, paddingLeft: 12, minHeight: 48 },
+  searchInput: { flex: 1, color: c.ink, minHeight: 48 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  card: { backgroundColor: c.surface, borderRadius: tokens.radius.lg, borderWidth: 1, borderColor: c.lineStrong, padding: 14, gap: 8 },
+  hit: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line, minHeight: 48 },
+  group: { gap: 8 },
+  groupLabel: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginTop: 10 },
+  book: { backgroundColor: c.surface, borderRadius: tokens.radius.lg, borderWidth: 1, padding: 14, gap: 6 },
+  title: { color: c.ink, fontSize: 16, fontWeight: "600" },
+  meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
+  sub: { color: c.ink, fontSize: 14, fontWeight: "700" },
+  status: { gap: 2 },
+  statusLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  statusText: { color: c.muted, fontSize: 12, lineHeight: 17, flexShrink: 1 },
+  input: { minHeight: 48, color: c.ink, backgroundColor: c.surface, borderRadius: 12, borderWidth: 1, borderColor: c.lineStrong, paddingHorizontal: 12 },
+  pressed: { opacity: 0.82 }
+}));

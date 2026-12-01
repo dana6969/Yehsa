@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Platform, Share, Switch, Text, TextInput, View } from "react-native";
-import { keyFingerprint } from "../../symbolic/peer_chat.js";
+import { publicCard } from "../../symbolic/peer_chat.js";
+import { safetyNumber } from "../../symbolic/online/safety.js";
 import {
   exportPeerBackup,
   importPeerBackup,
@@ -9,6 +10,7 @@ import {
   resetPeerIdentity,
   setChatUnlock
 } from "./mesh_keys.js";
+import { restartOnline } from "./online_link.js";
 import { Action, Quiet, colors } from "./ui.js";
 
 export default function PeerSecurity() {
@@ -28,7 +30,8 @@ export default function PeerSecurity() {
         setNote(result.message || "This copy can't open the original owner's chats");
         return;
       }
-      setFingerprint(keyFingerprint(result.identity.boxPublic));
+      // R15: the same v2 scheme as People (both keys). It identifies this phone only; it is not a pairing number.
+      setFingerprint(safetyNumber(publicCard(result.identity), publicCard(result.identity)));
       setDemo(result.demo === true);
     }).catch(() => setNote("The key could not be read."));
     readChatUnlock().then(setAuth).catch(() => {});
@@ -49,6 +52,7 @@ export default function PeerSecurity() {
       <Quiet>Keys stay on this phone. A lost phone is a new identity.</Quiet>
       {demo ? <Quiet>This web preview is a demo identity only.</Quiet> : null}
       <Text accessibilityLabel="Your key fingerprint" style={{ color: colors.brass, letterSpacing: 1 }}>{fingerprint}</Text>
+      <Quiet>This is your own key fingerprint. It does not pair phones: pair in People, Pair, and compare the number shown under the contact's name.</Quiet>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={{ color: colors.ink }}>Unlock chat with PIN or biometrics</Text>
         <Switch accessibilityLabel="Unlock chat with PIN or biometrics" value={auth} onValueChange={toggleAuth} />
@@ -64,7 +68,8 @@ export default function PeerSecurity() {
             setResetOffer(false);
             setNote(result.warning || result.reason);
             const next = await loadOrCreateIdentity();
-            setFingerprint(keyFingerprint(next.identity.boxPublic));
+            if (next.identity) setFingerprint(safetyNumber(publicCard(next.identity), publicCard(next.identity)));
+            if (result.ok) restartOnline();
           }} />
           <Action label="Decline" tone="clay" onPress={() => setResetOffer(false)} />
         </View>
@@ -104,7 +109,8 @@ export default function PeerSecurity() {
             const result = await importPeerBackup(file, passphrase, { approved: true });
             setNote(result.warning || result.reason);
             if (result.ok) {
-              setFingerprint(keyFingerprint(result.identity.boxPublic));
+              setFingerprint(safetyNumber(publicCard(result.identity), publicCard(result.identity)));
+              restartOnline();
               setImportOffer(false);
               setBackupText("");
               setPassphrase("");

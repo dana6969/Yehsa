@@ -1,13 +1,13 @@
-// Documents on screen: the search results card in Ask (title, site, size, date, link, Download),
-// and the Documents section under Me, Learned (read, rename, delete, re-index). Reading opens the
-// full reader (ReaderScreen.js).
+// Documents on screen: the search results card in Ask (title, site, size, date, link, Download).
+// Managing downloaded documents (read, rename, delete, re-index, index status) lives in Field >
+// Library (LibraryScreen.js). Reading opens the full reader (ReaderScreen.js).
 // Document text is shown as plain text only. Nothing in a document is run, rendered as HTML, or
 // followed; links open only when the person taps them.
 
 import React, { useState } from "react";
-import { Linking, Pressable, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { Action, Quiet, colors, themedStyles } from "./ui.js";
-import { documents, useDocuments } from "./documents.js";
+import { documents } from "./documents.js";
 import { openReader } from "./reader_store.js";
 
 function stepText(step, title) {
@@ -16,11 +16,6 @@ function stepText(step, title) {
   if (step.phase === "read") return step.total ? `Reading page ${step.done} of ${step.total}...` : "Reading it on this phone...";
   if (step.phase === "saved") return "Saved. Building the meaning index in the background...";
   return null;
-}
-
-function sizeWord(bytes) {
-  if (!bytes) return "";
-  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 function candidates(found) {
@@ -48,7 +43,7 @@ export function DocumentResults({ found, onSaved }) {
     const meta = result.meta;
     const line = result.already
       ? `"${meta.title}" is already on this phone.`
-      : `Saved "${meta.title}" on this phone: ${meta.pageCount} ${meta.pageKind === "page" ? "pages" : "parts"}, sealed. Ask me about it any time, even offline. It's under Me, Learned, Documents.`;
+      : `Saved "${meta.title}" on this phone: ${meta.pageCount} ${meta.pageKind === "page" ? "pages" : "parts"}, sealed. Ask me about it any time, even offline. It's in Field, Library.`;
     setDone((prev) => ({ ...prev, [candidate.id]: { line, id: meta.id } }));
     onSaved?.(line, meta);
   }
@@ -59,6 +54,7 @@ export function DocumentResults({ found, onSaved }) {
       {found.candidates.map((c) => (
         <View key={c.id} style={styles.item}>
           <Text style={styles.title}>{c.title}</Text>
+          {c.matchLabel ? <Text style={styles.meta}>{c.matchLabel}</Text> : null}
           <Text style={styles.meta}>{c.line}</Text>
           {c.pageUrl ? <Quiet>File from the catalog page {c.pageUrl}</Quiet> : null}
           <Pressable accessibilityRole="link" accessibilityLabel={`Open link to ${c.site}`} onPress={() => Linking.openURL(c.url).catch(() => {})}>
@@ -89,88 +85,12 @@ export function DocumentResults({ found, onSaved }) {
   );
 }
 
-/** Me, Learned, Documents: everything downloaded, with view, rename, delete and re-index. */
-export function DocumentsSection() {
-  const snap = useDocuments();
-  const [renaming, setRenaming] = useState(null);
-  const [draft, setDraft] = useState("");
-  const [confirm, setConfirm] = useState(null);
-  const [msg, setMsg] = useState(null);
-  const docs = snap.catalog?.docs || [];
-
-  if (snap.foreign) {
-    return (
-      <View style={styles.section}>
-        <Text style={styles.heading}>Documents</Text>
-        <Quiet>These documents were sealed on another phone and can't be opened here.</Quiet>
-        <Action label="Start fresh" tone="clay" onPress={() => documents.clearForeign()} />
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.section}>
-      <Text style={styles.heading}>{`Documents (${docs.length})`}</Text>
-      <Text style={styles.meta}>Files you asked me to download, like "download FM 21-76" or "find the Maine hunting regulations PDF". Their text is sealed on this phone, and Ask quotes them with the page, offline.</Text>
-      {docs.length === 0 ? <Quiet>None yet. In Ask, try "find the USDA canning guide".</Quiet> : null}
-      {docs.map((doc) => {
-        const job = snap.indexing?.[doc.id];
-        return (
-          <View key={doc.id} style={styles.card}>
-            {renaming === doc.id ? (
-              <TextInput accessibilityLabel="New name" value={draft} onChangeText={setDraft} style={styles.input} autoFocus />
-            ) : (
-              <Text style={styles.title}>{doc.title}</Text>
-            )}
-            <Text style={styles.meta}>{[
-              `${doc.format === "pdf" ? "PDF" : doc.format === "epub" ? "EPUB" : doc.format === "html" ? "Web page" : "Text"}`,
-              doc.site,
-              `${doc.pageCount} ${doc.pageKind === "page" ? "pages" : "parts"}`,
-              sizeWord(doc.bytes),
-              doc.fetchedAt ? `downloaded ${new Date(doc.fetchedAt).toLocaleDateString()}` : null,
-              job ? (job.phase === "meaning" ? `indexing meaning ${job.done}/${job.total}` : "re-indexing") : doc.indexedModel ? "meaning index ready" : "words index"
-            ].filter(Boolean).join(" · ")}</Text>
-            <Pressable accessibilityRole="link" onPress={() => Linking.openURL(doc.url).catch(() => {})}>
-              <Text style={styles.link} numberOfLines={1}>{doc.url}</Text>
-            </Pressable>
-            {renaming === doc.id ? (
-              <View style={styles.row}>
-                <Action label="Save" onPress={async () => { const r = await documents.rename(doc.id, draft); setMsg(r.ok ? "Renamed." : r.reason); setRenaming(null); }} />
-                <Action label="Cancel" tone="quiet" onPress={() => setRenaming(null)} />
-              </View>
-            ) : confirm === doc.id ? (
-              <View style={styles.row}>
-                <Text style={styles.body}>Delete it from this phone?</Text>
-                <Action label="Delete" tone="clay" onPress={async () => { await documents.remove(doc.id); setConfirm(null); setMsg("Deleted from this phone."); }} />
-                <Action label="Cancel" tone="quiet" onPress={() => setConfirm(null)} />
-              </View>
-            ) : (
-              <View style={styles.row}>
-                <Action label="Read" onPress={() => openReader(`doc:${doc.id}`)} accessibilityHint="Opens it in the reader, at the page you left off." />
-                <Action label="Rename" tone="quiet" onPress={() => { setRenaming(doc.id); setDraft(doc.title); }} />
-                <Action label="Re-index" tone="quiet" disabled={!!job} onPress={async () => { const r = await documents.reindex(doc.id); setMsg(r.ok ? `Re-indexed: ${r.sections} sections.` : r.reason); }} />
-                <Action label="Delete" tone="clay" onPress={() => setConfirm(doc.id)} />
-              </View>
-            )}
-          </View>
-        );
-      })}
-      {msg ? <Quiet live>{msg}</Quiet> : null}
-    </View>
-  );
-}
-
 const styles = themedStyles((c) => ({
-  section: { gap: 10, marginTop: 8 },
-  heading: { color: c.ink, fontSize: 18, fontWeight: "700" },
   card: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 2, borderColor: c.lineStrong, padding: 14, gap: 8 },
   item: { gap: 4, paddingVertical: 6, borderTopWidth: 1, borderTopColor: c.lineStrong },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   kicker: { color: c.brassText, fontSize: 13, fontWeight: "700" },
   title: { color: c.ink, fontSize: 16, fontWeight: "600" },
-  body: { color: c.ink, fontSize: 15, lineHeight: 22, flexShrink: 1 },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
-  link: { color: c.brassText, fontSize: 13, lineHeight: 18, minHeight: 32 },
-  page: { maxHeight: 420 },
-  input: { minHeight: 48, color: c.ink, backgroundColor: c.surface, borderRadius: 12, borderWidth: 1, borderColor: c.lineStrong, paddingHorizontal: 12 }
+  link: { color: c.brassText, fontSize: 13, lineHeight: 18, minHeight: 32 }
 }));

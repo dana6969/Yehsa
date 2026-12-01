@@ -81,7 +81,7 @@ export function coordinateText(position) {
       big: "No position held",
       detail: position?.consent === true
         ? "Location is on, but no fix is held yet."
-        : "Location is off. Turn it on in More, then Location.",
+        : "Location is off. Turn it on in Settings, then Location and consent.",
       spoken: "No position is held on this phone."
     };
   }

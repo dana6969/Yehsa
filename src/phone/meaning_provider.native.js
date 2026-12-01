@@ -16,6 +16,12 @@ const SCRIPTURE_ASSET = require("../../assets/meaning/scripture.i8");
 let embedderPending = null;
 let scripturePending = null;
 let failed = false;
+let scriptureLoaded = null;
+
+/** Whether the meaning model and scripture rows were already loaded this session (for the speed test). */
+export function meaningState() {
+  return { embedder: Boolean(embedderPending), scripture: Boolean(scripturePending) };
+}
 
 export function meaningSupported() {
   return !failed;
@@ -48,6 +54,7 @@ function loadScriptureRows(passages) {
   }
   return scripturePending.then((index) => {
     if (!index || !Array.isArray(passages) || index.rows !== passages.length || index.rows !== scriptureMeta.rows) return null;
+    scriptureLoaded = passages;
     return { index, passages };
   });
 }
@@ -59,6 +66,13 @@ function context(scripture) {
     passageVector: (text) => getVector(`p:${text}`),
     scripture
   };
+}
+
+/** The scripture meaning rows if a question already loaded them this session (no new load), else null. */
+export async function loadedScripture() {
+  if (!scripturePending) return null;
+  const index = await scripturePending;
+  return index && scriptureLoaded ? { index, passages: scriptureLoaded } : null;
 }
 
 /**
@@ -97,6 +111,6 @@ export async function embedNotes(texts) {
   if (failed || !texts?.length) return null;
   const embedder = await loadEmbedder();
   if (!embedder) return null;
-  const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 2 });
+  const vectors = await embedder.embed(texts, { maxLength: MODEL_INFO.passageMaxTokens, batchSize: 16 });
   return { model: MODEL_INFO.file, vectors };
 }

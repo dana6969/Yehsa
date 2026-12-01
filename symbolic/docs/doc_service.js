@@ -12,13 +12,18 @@ import { b64, unb64 } from "../online/codec.js";
 import { downloadDocument, findDocuments } from "./doc_find.js";
 import { buildSections } from "./doc_sections.js";
 import {
-  addDocument, attachSectionVectors, deleteDocument, docAnswer, docForUrl, docMeta, emptyDocCatalog,
-  namedDocument, newDocId, openDocCatalog, renameDocument, sectionDocument, updateDocument, withoutDocName
+  addDocument, deleteDocument, docAnswer, docForUrl, docMeta, emptyDocCatalog,
+  mergeSectionVectors, namedDocument, newDocId, openDocCatalog, renameDocument,
+  sectionDocument, updateDocument, withoutDocName
 } from "./doc_store.js";
 import { documentText } from "./doc_text.js";
 import { documentSectionAnswer } from "./section_answer.js";
+import { MAX_VECTOR_SECTIONS, documentIndexStatus } from "./index_status.js";
+import {
+  START_BATCH, nextBatchSize, packByLength, preferIds, sectionContentHash, yieldToUi
+} from "./index_job.js";
 
-export const MAX_VECTOR_SECTIONS = 1500;
+export { MAX_VECTOR_SECTIONS };
 
 /**
  * io: {
@@ -35,8 +40,18 @@ export function createDocService(io) {
   let foreign = false;
   const bodies = new Map(); // id -> body (pages, sections, vectors)
   const indexing = new Map(); // id -> { done, total, phase }
+  const meaningEpoch = new Map(); // id -> number; bump to cancel an in-flight meaning job
+  const meaningRunning = new Map(); // id -> promise
+  const preferred = new Map(); // id -> Set of section ids to embed first
   const listeners = new Set();
   let key = null;
+
+  const bumpEpoch = (id) => {
+    const n = (meaningEpoch.get(id) || 0) + 1;
+    meaningEpoch.set(id, n);
+    return n;
+  };
+  const liveMeaning = (id, epoch) => (meaningEpoch.get(id) || 0) === epoch && catalog.docs.some((d) => d.id === id);
 
   const emit = () => {
     for (const fn of listeners) fn(snapshot());
@@ -77,6 +92,13 @@ export function createDocService(io) {
     return value == null ? { status: "foreign", value: null } : { status: "ok", value };
   }
 
+  function resumePendingMeaning() {
+    if (foreign || typeof io.embed !== "function") return;
+    for (const doc of catalog.docs) {
+      if (!doc.indexedModel) indexVectors(doc.id).catch(() => false);
+    }
+  }
+
   function load() {
     if (!loaded) {
       loaded = (async () => {
@@ -88,6 +110,9 @@ export function createDocService(io) {
           catalog = emptyDocCatalog();
         }
         emit();
+        // App killed mid-meaning-index: sections (the word index) are already sealed.
+        // Finish meaning vectors in the background. Answers keep working by words.
+        resumePendingMeaning();
       })();
     }
     return loaded;
@@ -112,44 +137,179 @@ export function createDocService(io) {
     await writeSealed(`doc-${id}.v1`, value);
   }
 
-  async function indexVectors(id) {
+  function hashesOf(work) {
+    return work.hashes && typeof work.hashes === "object" ? { ...work.hashes } : {};
+  }
+
+  function hashIndexOf(work, sections) {
+    const map = new Map();
+    const hashes = hashesOf(work);
+    for (const section of sections) {
+      const hash = hashes[section.id] || sectionContentHash(section);
+      if (work.vectors?.[section.id] && !map.has(hash)) map.set(hash, work.vectors[section.id]);
+    }
+    // Rows whose section id changed but whose text did not still live under hashes.
+    for (const [id, hash] of Object.entries(hashes)) {
+      if (work.vectors?.[id] && hash && !map.has(hash)) map.set(hash, work.vectors[id]);
+    }
+    return map;
+  }
+
+  function adoptKnownVectors(work, sections) {
+    const hashes = hashesOf(work);
+    const known = hashIndexOf(work, sections);
+    let reused = 0;
+    const vectors = { ...(work.vectors && typeof work.vectors === "object" ? work.vectors : {}) };
+    for (const section of sections) {
+      const hash = sectionContentHash(section);
+      const storedHash = hashes[section.id];
+      if (vectors[section.id] && storedHash === hash) {
+        known.set(hash, vectors[section.id]);
+        continue;
+      }
+      if (vectors[section.id] && !storedHash) {
+        // Legacy vector with no hash: trust it once and record the hash.
+        hashes[section.id] = hash;
+        known.set(hash, vectors[section.id]);
+        reused += 1;
+        continue;
+      }
+      if (known.has(hash)) {
+        vectors[section.id] = known.get(hash);
+        hashes[section.id] = hash;
+        reused += 1;
+        continue;
+      }
+      delete vectors[section.id];
+    }
+    return { ...work, vectors, hashes, reused };
+  }
+
+  async function runIndexVectors(id, epoch) {
     if (typeof io.embed !== "function") return false;
     const meta = catalog.docs.find((d) => d.id === id);
     const b = await body(id);
     if (!meta || !b?.sections?.length) return false;
-    const sections = b.sections.slice(0, MAX_VECTOR_SECTIONS);
-    const vectors = [];
-    let model = null;
-    const step = 16;
-    for (let i = 0; i < sections.length; i += step) {
-      indexing.set(id, { phase: "meaning", done: i, total: sections.length });
+    if (!liveMeaning(id, epoch)) return false;
+    const sections = b.sections; // no cap: every section is meaning-indexed
+    let work = adoptKnownVectors({
+      ...b,
+      vectors: b.vectors && typeof b.vectors === "object" ? { ...b.vectors } : {},
+      hashes: hashesOf(b)
+    }, sections);
+    const doneCount = () => sections.filter((s) => work.vectors[s.id]).length;
+    indexing.set(id, { phase: "meaning", done: doneCount(), total: sections.length });
+    emit();
+    if (doneCount() === sections.length && (work.model || meta.indexedModel)) {
+      work = { ...work, model: work.model || meta.indexedModel };
+      await saveBody(id, work);
+      indexing.delete(id);
       emit();
+      if (liveMeaning(id, epoch) && meta.indexedModel !== work.model) {
+        await saveCatalog(updateDocument(catalog, id, { indexedModel: work.model, meaningDone: sections.length }));
+      }
+      return true;
+    }
+
+    let batchSize = START_BATCH;
+    while (doneCount() < sections.length) {
+      if (!liveMeaning(id, epoch)) {
+        indexing.delete(id);
+        emit();
+        return false;
+      }
+      const missing = sections.filter((s) => !work.vectors[s.id]);
+      if (!missing.length) break;
+      const preferredIds = preferred.get(id);
+      const ordered = preferIds(missing, (s) => s.id, preferredIds);
+      const packed = packByLength(ordered, (s) => sectionDocument(catalog.docs.find((d) => d.id === id) || meta, s), batchSize);
+      const need = packed[0] || ordered.slice(0, batchSize);
+      const row = catalog.docs.find((d) => d.id === id) || meta;
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
       // eslint-disable-next-line no-await-in-loop
-      const got = await io.embed(sections.slice(i, i + step).map((s) => sectionDocument(meta, s)));
+      const got = await io.embed(need.map((s) => sectionDocument(row, s)));
+      const took = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+      if (!liveMeaning(id, epoch)) {
+        indexing.delete(id);
+        emit();
+        return false; // deleted or re-index started while this batch ran
+      }
       if (!got?.vectors) {
         indexing.delete(id);
         emit();
         return false; // no model on this phone: answers still work by words
       }
-      model = got.model;
-      vectors.push(...got.vectors);
-      if (!catalog.docs.some((d) => d.id === id)) {
-        indexing.delete(id);
-        emit();
-        return false; // deleted while indexing
+      if (work.model && got.model && work.model !== got.model) {
+        // Different on-device model than the stored partial: start the meaning index over.
+        work = { ...work, vectors: {}, hashes: {}, model: got.model };
       }
+      work = mergeSectionVectors(work, need.map((s) => s.id), got.vectors, got.model);
+      const hashes = hashesOf(work);
+      const known = hashIndexOf(work, sections);
+      for (const section of need) {
+        const hash = sectionContentHash(section);
+        hashes[section.id] = hash;
+        if (work.vectors[section.id]) known.set(hash, work.vectors[section.id]);
+      }
+      // Same text under a new section id picks up the just-written vector.
+      for (const section of sections) {
+        const hash = sectionContentHash(section);
+        if (!work.vectors[section.id] && known.has(hash)) {
+          work.vectors[section.id] = known.get(hash);
+          hashes[section.id] = hash;
+        }
+      }
+      work = { ...work, hashes };
+      // Seal after each batch so a kill loses at most one batch, never a half-written file
+      // (native writes are atomic) and never a complete-looking corrupt index.
+      await saveBody(id, work);
+      indexing.set(id, { phase: "meaning", done: doneCount(), total: sections.length });
+      emit();
+      if (doneCount() < sections.length) await yieldToUi();
+      batchSize = nextBatchSize(need.length, took);
     }
-    // R13: removed while the last batch ran: don't write the sealed body back (the space stays freed).
-    if (!catalog.docs.some((d) => d.id === id)) {
+    if (!liveMeaning(id, epoch)) {
       indexing.delete(id);
       emit();
       return false;
     }
-    const next = attachSectionVectors({ ...b, sections: b.sections }, vectors, model);
-    await saveBody(id, next);
+    const allowed = new Set(sections.map((s) => s.id));
+    const pruned = { ...work.vectors };
+    const prunedHashes = hashesOf(work);
+    for (const key of Object.keys(pruned)) {
+      if (!allowed.has(key)) {
+        delete pruned[key];
+        delete prunedHashes[key];
+      }
+    }
+    work = { ...work, vectors: pruned, hashes: prunedHashes, model: work.model };
+    await saveBody(id, work);
+    indexing.set(id, { phase: "meaning", done: sections.length, total: sections.length });
+    emit();
     indexing.delete(id);
-    await saveCatalog(updateDocument(catalog, id, { indexedModel: model }));
+    await saveCatalog(updateDocument(catalog, id, { indexedModel: work.model, meaningDone: sections.length }));
     return true;
+  }
+
+  async function indexVectors(id) {
+    const epoch = meaningEpoch.get(id) || 0;
+    const inflight = meaningRunning.get(id);
+    if (inflight) return inflight;
+    const job = (async () => {
+      try {
+        return await runIndexVectors(id, epoch);
+      } catch {
+        indexing.delete(id);
+        emit();
+        return false;
+      }
+    })();
+    meaningRunning.set(id, job);
+    try {
+      return await job;
+    } finally {
+      if (meaningRunning.get(id) === job) meaningRunning.delete(id);
+    }
   }
 
   async function allEntries(onlyDoc = null) {
@@ -180,7 +340,7 @@ export function createDocService(io) {
      */
     async download(candidate, { onStep = null, now = Date.now() } = {}) {
       await load();
-      if (foreign) return { ok: false, reason: "Documents saved on another phone can't be opened here. Start fresh under Me, Learned." };
+      if (foreign) return { ok: false, reason: "Documents saved on another phone can't be opened here. Start fresh in Field, Library." };
       const existing = docForUrl(catalog, candidate.url);
       if (existing && bodies.has(existing.id)) return { ok: true, meta: existing, already: true };
       onStep?.({ phase: "download" });
@@ -240,6 +400,7 @@ export function createDocService(io) {
     },
     async remove(id) {
       await load();
+      bumpEpoch(id);
       bodies.delete(id);
       indexing.delete(id);
       await saveCatalog(deleteDocument(catalog, id));
@@ -268,19 +429,74 @@ export function createDocService(io) {
       if (!catalog.docs.some((d) => d.id === id)) return { ok: false, reason: "That document was removed. Download it again from its link." };
       const b = await body(id);
       if (!b?.pages) return { ok: false, reason: "That document's text is missing. Download it again from its link." };
-      indexing.set(id, { phase: "sections", done: 0, total: 0 });
+      bumpEpoch(id);
+      const inflight = meaningRunning.get(id);
+      if (inflight) await inflight.catch(() => false);
+      if (!catalog.docs.some((d) => d.id === id)) return { ok: false, reason: "That document was removed. Download it again from its link." };
+      const pages = Array.isArray(b.pages) ? b.pages : [];
+      indexing.set(id, { phase: "sections", done: 0, total: pages.length });
       emit();
-      const sections = buildSections(b.pages);
-      await saveBody(id, { pages: b.pages, sections, outline: b.outline || [], vectors: null, model: null });
-      await saveCatalog(updateDocument(catalog, id, { sections: sections.length, indexedModel: null }));
+      const sections = buildSections(pages);
+      // Pages (and therefore citation page numbers) stay as stored; only section packing is rebuilt.
+      // Keep existing int8 vectors and hashes so unchanged text is not re-embedded.
+      await saveBody(id, {
+        pages,
+        sections,
+        outline: b.outline || [],
+        vectors: b.vectors && typeof b.vectors === "object" ? b.vectors : null,
+        hashes: b.hashes && typeof b.hashes === "object" ? b.hashes : null,
+        model: b.model || null
+      });
+      await saveCatalog(updateDocument(catalog, id, { sections: sections.length, indexedModel: null, meaningDone: 0 }));
+      indexing.set(id, { phase: "sections", done: pages.length, total: pages.length });
+      emit();
       indexing.delete(id);
       emit();
       const vectorsDone = indexVectors(id).catch(() => false);
       return { ok: true, sections: sections.length, vectorsDone };
     },
+    /**
+     * Embed these sections (or those near a reader page) next, so a useful meaning
+     * answer is ready sooner while the rest of the book continues in the background.
+     */
+    prioritize(id, { page = null, sectionIds = [] } = {}) {
+      const set = preferred.get(id) || new Set();
+      for (const sid of sectionIds || []) if (sid) set.add(sid);
+      const b = bodies.get(id);
+      if (page != null && b?.sections) {
+        const n = Number(page);
+        for (const section of b.sections) {
+          if (Math.abs(section.page - n) <= 2) set.add(section.id);
+        }
+      }
+      if (set.size) preferred.set(id, set);
+      const meta = catalog.docs.find((d) => d.id === id);
+      if (meta && !meta.indexedModel && typeof io.embed === "function") {
+        indexVectors(id).catch(() => false);
+      }
+      return { ok: true, preferred: set.size };
+    },
+    /** Word and meaning status for one document, or every document. For Library / Settings. */
+    indexStatus(id) {
+      const meta = catalog.docs.find((d) => d.id === id);
+      if (!meta) return null;
+      return documentIndexStatus(meta, {
+        job: indexing.get(id) || null,
+        body: bodies.get(id) || null,
+        embedAvailable: typeof io.embed === "function"
+      });
+    },
+    indexStatuses() {
+      return catalog.docs.map((meta) => documentIndexStatus(meta, {
+        job: indexing.get(meta.id) || null,
+        body: bodies.get(meta.id) || null,
+        embedAvailable: typeof io.embed === "function"
+      }));
+    },
     /** Start over when the sealed documents came from another phone. */
     async clearForeign() {
       for (const meta of catalog.docs) {
+        bumpEpoch(meta.id);
         // eslint-disable-next-line no-await-in-loop
         try { await io.deleteFile(`doc-${meta.id}.v1`); } catch { /* gone */ }
       }
@@ -290,6 +506,8 @@ export function createDocService(io) {
       foreign = false;
       catalog = emptyDocCatalog();
       bodies.clear();
+      indexing.clear();
+      meaningRunning.clear();
       emit();
     }
   };

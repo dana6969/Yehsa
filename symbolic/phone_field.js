@@ -13,6 +13,7 @@ import { calculate } from "./calculator.js";
 import { premiseFlag } from "./premise.js";
 import { routesToSpiritual } from "./spiritual_route.js";
 import { quoteSpiritual } from "./spiritual_quote.js";
+import { compareAnswer, compareQuestion } from "./reasoning/compare_sources.js";
 import { searchPassages } from "./book_search.js";
 import { safetyAnswer } from "./safety.js";
 import { formatLearned, retrieveLearned } from "./learned_notes.js";
@@ -21,7 +22,7 @@ import { detectEmergency, meaningReply, meaningRoutesScripture } from "./meaning
 import { scriptureByMeaning } from "./meaning/scripture_meaning.js";
 import { treatmentGuard } from "./meaning/treatment_guard.js";
 import { formatImported, isCareQuestion, retrieveImported } from "./book_import.js";
-import { currentImportIndex, currentImported } from "./imported_registry.js";
+import { currentImportIndex, currentImported, currentImportedMeaning } from "./imported_registry.js";
 import { fieldGuideAnswer } from "./field_guide.js";
 import { stripFiller } from "./answer_polish.js";
 import { expandKnowledge, namedEntryKnowledge, namedNote } from "./entries.js";
@@ -220,6 +221,29 @@ export function askField(input, passages, options = {}) {
   const question = parseQuestion(expanded);
   const meaning = options.meaning || null;
   const scriptureList = options.spiritualIndex?.passages || options.spiritualIndex;
+  const compare = compareQuestion(raw, { entries: options.entries });
+  if (compare) {
+    const got = compareAnswer(raw, {
+      passages: Array.isArray(scriptureList) ? scriptureList : [],
+      docSources: options.docSources || [],
+      entries: options.entries
+    }, compare);
+    if (got) {
+      return fieldResult({
+        answered: got.answered,
+        text: got.text,
+        cue: null,
+        emotion: { understood: false, emotion: "neutral" },
+        miss: got.answered ? null : got.text,
+        kind: got.kind,
+        symbol: got.symbol || null,
+        title: got.source || null,
+        hits: got.hits || [],
+        citations: got.citations,
+        reader: got.reader || null
+      });
+    }
+  }
   if (routesToSpiritual(raw, question)) {
     const passages = scriptureList;
     let spiritual = Array.isArray(passages) ? quoteSpiritual(raw, passages) : null;
@@ -235,6 +259,8 @@ export function askField(input, passages, options = {}) {
       });
     }
     return fieldResult({
+      // An exact citation is settled: the phone skips the embedder for it.
+      settled: Boolean(spiritual.exact),
       answered: true,
       text: spiritual.text,
       cue: null,
@@ -243,7 +269,9 @@ export function askField(input, passages, options = {}) {
       kind: "spiritual",
       symbol: spiritual.symbol || null,
       title: spiritual.title || spiritual.hits?.[0]?.title || null,
-      hits: spiritual.hits || []
+      hits: spiritual.hits || [],
+      exact: spiritual.exact || null,
+      citations: spiritual.citations || []
     });
   }
   const emotion = readEmotion(question.raw);
@@ -317,7 +345,10 @@ export function askField(input, passages, options = {}) {
   // Your imported books: last, lowest trust, never ahead of a checked note or a safety rule.
   const importedStore = options.imported === undefined ? currentImported() : options.imported;
   const importedHit = !text && importedStore?.notes?.length
-    ? retrieveImported(expanded, importedStore, options.importedIndex ?? currentImportIndex())
+    ? retrieveImported(expanded, importedStore, options.importedIndex ?? currentImportIndex(), {
+      queryVector: options.queryVector || meaning?.queryVector?.(expanded) || meaning?.queryVector?.(raw) || null,
+      meaning: options.importedMeaning === undefined ? currentImportedMeaning() : options.importedMeaning
+    })
     : null;
   if (!text && importedHit) {
     return {

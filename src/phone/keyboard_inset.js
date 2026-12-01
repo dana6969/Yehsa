@@ -149,7 +149,7 @@ export function KeyboardHidden({ children, style }) {
   return style ? <View style={style}>{children}</View> : children;
 }
 
-// ---- Developer overlay (More > About > Developer > Show keyboard debug). Off by default. ----
+// ---- Developer overlay (Settings > About > Developer > Show keyboard debug). Off by default. ----
 
 let debugOn = false;
 const debugOnListeners = new Set();
