@@ -10,7 +10,7 @@ import { areOpposite, docFreq, neighbours, opposites, synonyms } from "./graph.j
 const LIGHT = new Set(("come came cometh coming made make maketh making let called call went go goeth going take taken took give given gave giveth know knew known knoweth see saw seen seeth put bring brought set look sent send saying say saith said according among now first three two four five many part side off away forth pass passed way time times day days great place thing things men man one also shall unto like upon every therefore thus even yet still whole within without hath doth thee thine thy ye art become became get got keep kept hold held stand stood find found use used need way much well good can will must should").split(" "));
 const POSITIVE = new Set(("good blessed bless blest wise wisdom righteous righteousness holy virtue virtuous joy peace love honour honor glory pure purity truth true just justice mercy merciful kind gentle humble humility perfect perfection strength strong life light freedom free calm content happy happiness rest safe safety right noble").split(" "));
 const NEGATIVE = new Set(("evil wicked wickedness sin sinful sinner fool foolish folly shame grief sorrow suffering suffer destroy destruction vain vanity curse cursed death die dead fear hate hatred anger wrath pride proud lust greed greedy envy enemy danger harm pain misery ignorance ignorant wrong unjust impure unclean darkness bondage weak weakness captive captivity slave slavery fetter fetters chains bound snare").split(" "));
-const BY = /\b(?:by|through|with)\s+((?:[a-z]+\s+){0,2}[a-z]+)/gi;
+const BY = /\b(?:by|through)\s+((?:[a-z]+\s+){0,2}[a-z]+)/gi;
 
 function meaningful(s, focus) {
   if (!s || s.length < 3 || LIGHT.has(s) || focus.has(s)) return false;

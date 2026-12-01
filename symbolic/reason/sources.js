@@ -90,7 +90,8 @@ export function bibleBookSource(kjv, catalogSource) {
   if (!wanted.size) return null;
   const chunks = kjv.chunks.filter((c) => wanted.has(String(c.ref || "").replace(/\s+\d+:\d+(?:\s+part\s+\d+)?$/, "")));
   if (!chunks.length) return null;
-  return { ...kjv, id: catalogSource.id, title: kjv.title, bookTitle: catalogSource.title, chunks, version: `b${chunks.length}`, domain: "scripture", subTitle: catalogSource.title };
+  // allChunks: exact places ("Psalms 23:1") are read against the whole Bible, whose book order they need.
+  return { ...kjv, id: catalogSource.id, title: kjv.title, bookTitle: catalogSource.title, chunks, allChunks: kjv.chunks, version: `b${chunks.length}`, domain: "scripture", subTitle: catalogSource.title };
 }
 
 export function bookSource(book) {

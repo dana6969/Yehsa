@@ -72,8 +72,14 @@ function span(text) {
   return String(text || "").replace(/^[\s,;:]+|[\s,;:.!?]+$/g, "").trim();
 }
 
+// "When pride cometh, then cometh shame", "by pride cometh contention": archaic cause and effect.
+const WHEN_THEN = /\bwhen\s+([^,;]{2,50}?)\s+(?:cometh|comes|arises|ariseth),?\s+then\s+(?:cometh|comes|ariseth|arises)\s+([^,;:.]{2,60})/i;
+const BY_COMETH = /\b(?:by|of|out of)\s+([^,;]{2,40}?)\s+(?:cometh|comes|ariseth|springeth)\s+([^,;:.]{2,60})/i;
+
 function causeOf(text) {
   const t = String(text || "");
+  const wt = WHEN_THEN.exec(t) || BY_COMETH.exec(t);
+  if (wt && contentStems(wt[1]).length && contentStems(wt[2]).length) return { cause: span(wt[1]), effect: span(wt[2]), cue: "cometh" };
   const fc = FROM_COMES.exec(t);
   if (fc) return { cause: span(fc[1]), effect: span(fc[2]), cue: "from ... comes" };
   let m = BACKWARD.exec(t);

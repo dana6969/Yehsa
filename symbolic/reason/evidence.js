@@ -129,11 +129,12 @@ function exactEvidence(target) {
   const { source, catalog, ref } = target;
   if (source.kind !== "verses") return { missing: { catalog: catalog || source, reason: "no-exact-structure", ref } };
   const alias = (catalog?.aliases || [])[0] || source.bookTitle || source.title;
-  const passages = source.chunks.map((c) => ({ title: source.title, ref: c.ref, text: c.text, _chunk: c }));
+  const pool = source.allChunks || source.chunks;
+  const passages = pool.map((c) => ({ title: source.title, ref: c.ref, text: c.text, _chunk: c }));
   const got = exactAnswer(`${alias} ${ref}`, passages);
   const hit = got?.hits?.[0];
   if (!hit) return { missing: { catalog: catalog || source, reason: got?.exact?.missing ? "no-such-place" : "no-exact-structure", ref, note: got?.text || null } };
-  const chunk = source.chunks.find((c) => norm(c.text) === norm(hit.text)) || source.chunks.find((c) => c.ref === (hit.symbol || hit.ref));
+  const chunk = pool.find((c) => c.ref === (hit.symbol || hit.ref) && norm(c.text) === norm(hit.text)) || pool.find((c) => norm(c.text) === norm(hit.text)) || pool.find((c) => c.ref === (hit.symbol || hit.ref));
   if (!chunk) return { missing: { catalog: catalog || source, reason: "no-such-place", ref } };
   const span = { start: 0, end: chunk.text.length, raw: chunk.text };
   return { evidence: [item(source, chunk, span, { exact: true, cov: 1, cos: null, score: 2, claim: readClaim(chunk.text) })] };
