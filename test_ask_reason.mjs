@@ -136,7 +136,8 @@ test("exact verse lookup is unchanged and still used for a single-book request",
   const passages = scripturePassages();
   const hit = exactVerse("John 3:16", passages);
   assert.ok(hit);
-  assert.match(hit.ref, /3:16/);
+  // Since the exact-citation work (#55) exactVerse returns the verified hit, whose place is `symbol`.
+  assert.match(hit.ref || hit.symbol, /3:16/);
   assert.match(hit.text, /only begotten/i);
   const quoted = quoteSpiritual("John 3:16", passages);
   assert.match(quoted.text, /only begotten/i);
@@ -164,4 +165,17 @@ test("namedSources and topicOf stay stable for ordinary wording", () => {
   const named = namedSources("compare tao te ching and gita on humility");
   assert.deepEqual(named.map((s) => s.id).sort(), ["book:gita", "book:tao"]);
   assert.equal(topicOf("compare tao te ching and gita on humility", named), "humility");
+});
+
+test("R16 integration: an exact place stays with its own source in a comparison (exact refs are strict since #55)", () => {
+  const passages = scripturePassages();
+  const one = compareAnswer("Compare Tao Te Ching chapter 59 paragraph 2 and the Gita on moderation", { passages });
+  const blocks = one.text.split("\n\n").filter((b) => /^Quotation \(/.test(b));
+  assert.equal(blocks.length, 2, one.text);
+  assert.ok(blocks.some((b) => /Ch\. 59\.2\)/.test(b) && /early return/.test(b)), "Tao is quoted at 59:2 with its verified place");
+  assert.ok(blocks.some((b) => /Bhagavad Gita/.test(b)), "the Gita is not given the Tao's chapter 59 and is still quoted");
+  assert.doesNotMatch(one.text, /undefined/);
+  const both = compareAnswer("Compare the Gita chapter 2 stanza 3 with Tao Te Ching 59:2", { passages });
+  assert.match(both.text, /Chapter II, stanza 3\)/);
+  assert.match(both.text, /Ch\. 59\.2\)/);
 });

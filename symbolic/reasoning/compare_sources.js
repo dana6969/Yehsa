@@ -182,38 +182,59 @@ function matchesSource(passage, source) {
   return source.pattern.test(hay);
 }
 
-function refNearSource(question, source) {
-  const raw = String(question || "");
+// The exact place written next to one source name ("Tao Te Ching 59:2", "chapter 2 of the Gita").
+// R16: since exact refs are strict (#55), a place must belong to its own source. A ref written after
+// one source is not lent to the other source in "Compare Tao 59:2 and the Gita on moderation".
+function nearMatch(raw, source, others) {
   const names = source.aliases.slice().sort((a, b) => b.length - a.length);
+  const otherNames = others.flatMap((o) => o.aliases || []);
+  const clean = (between) => !otherNames.some((n) => new RegExp(`\\b${escapeRe(n)}\\b`, "i").test(between));
   for (const alias of names) {
-    const re = new RegExp(`\\b${escapeRe(alias)}\\b(.{0,40})`, "i");
-    const m = re.exec(raw);
-    if (m && EXACT_REF.test(m[1])) return m[1].trim();
-    const pre = new RegExp(`(.{0,40})\\b${escapeRe(alias)}\\b`, "i").exec(raw);
-    if (pre && EXACT_REF.test(pre[1])) return pre[1].trim();
+    const m = new RegExp(`\\b${escapeRe(alias)}\\b(.{0,40})`, "i").exec(raw);
+    if (m && EXACT_REF.test(m[1]) && clean(m[1].slice(0, m[1].search(EXACT_REF)))) return { ref: m[1].trim(), after: true };
   }
+  for (const alias of names) {
+    const pre = new RegExp(`(.{0,40})\\b${escapeRe(alias)}\\b`, "i").exec(raw);
+    if (pre && EXACT_REF.test(pre[1])) {
+      const at = pre[1].search(EXACT_REF);
+      if (clean(pre[1].slice(at))) return { ref: pre[1].trim(), after: false };
+    }
+  }
+  return null;
+}
+
+function refNearSource(question, source, others = []) {
+  const raw = String(question || "");
+  const mine = nearMatch(raw, source, others);
+  if (mine?.after) return mine.ref;
+  // A ref written after another source name belongs to that source.
+  const claimed = others.some((o) => nearMatch(raw, o, [source, ...others.filter((x) => x !== o)])?.after);
+  if (mine && !claimed) return mine.ref;
+  if (claimed || others.length) return "";
   const all = raw.match(/\b(?:chapter\s+\d{1,3}(?:\s*,?\s*(?:paragraph|stanza|verse)\s+\d{1,3})?|\d{1,3}:\d{1,3})\b/ig);
   if (all && all.length === 1) return all[0];
   return "";
 }
 
-function quoteFromPassages(question, passages, source, topic) {
+function quoteFromPassages(question, passages, source, topic, others = []) {
   const only = (passages || []).filter((p) => matchesSource(p, source));
   if (!only.length) return { status: "missing", source, reason: "not-on-phone" };
-  const ref = refNearSource(question, source);
+  const ref = refNearSource(question, source, others);
   const query = ref
     ? `${source.title} ${ref}${topic ? ` ${topic}` : ""}`
     : (topic ? `What does the ${source.title} say about ${topic}?` : `What does the ${source.title} say?`);
   if (ref) {
     const exact = exactVerse(query, only) || exactVerse(`${source.aliases[0] || source.title} ${ref}`, only);
     if (exact) {
+      // exact_ref.js hits carry the verified place as `symbol` (older passages used `ref`).
+      const exactRef = exact.ref || exact.symbol || ref;
       return {
         status: "quoted",
         source,
         title: exact.title,
-        ref: exact.ref,
+        ref: exactRef,
         text: exact.text,
-        citation: `${exact.title}, ${exact.ref}`,
+        citation: `${exact.title}, ${exactRef}`,
         origin: "spiritual"
       };
     }
@@ -256,9 +277,9 @@ function quoteFromDocs(docSources, source, topic) {
   };
 }
 
-function retrieveOne(question, source, { passages, docSources }, topic) {
+function retrieveOne(question, source, { passages, docSources }, topic, others = []) {
   if (source.spiritual || SPIRITUAL_IDS.has(source.id) || String(source.id).startsWith("scripture:")) {
-    const fromIndex = quoteFromPassages(question, passages, source, topic);
+    const fromIndex = quoteFromPassages(question, passages, source, topic, others);
     if (fromIndex.status === "quoted") return fromIndex;
     const fromDoc = quoteFromDocs(docSources, source, topic);
     if (fromDoc.status === "quoted") return fromDoc;
@@ -266,7 +287,7 @@ function retrieveOne(question, source, { passages, docSources }, topic) {
   }
   const fromDoc = quoteFromDocs(docSources, source, topic);
   if (fromDoc.status === "quoted") return fromDoc;
-  const fromIndex = quoteFromPassages(question, passages, source, topic);
+  const fromIndex = quoteFromPassages(question, passages, source, topic, others);
   if (fromIndex.status === "quoted") return fromIndex;
   return fromDoc.reason === "not-on-phone" && fromIndex.reason === "not-on-phone"
     ? { status: "missing", source, reason: "not-on-phone" }
@@ -315,7 +336,7 @@ export function compareAnswer(question, { passages = [], docSources = [], entrie
   const cmp = parsed || compareQuestion(question, { entries });
   if (!cmp) return null;
   const topic = cmp.topic || topicOf(question, cmp.sources);
-  const results = cmp.sources.map((source) => retrieveOne(question, source, { passages, docSources }, topic));
+  const results = cmp.sources.map((source) => retrieveOne(question, source, { passages, docSources }, topic, cmp.sources.filter((o) => o !== source)));
   const found = results.filter((r) => r.status === "quoted");
   const missing = results.filter((r) => r.status === "missing");
   const names = cmp.sources.map((s) => s.title);
