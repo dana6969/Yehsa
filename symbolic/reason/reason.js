@@ -43,9 +43,13 @@ function linkThrough(aItems, bItems, a, b) {
 
 export const REASON_VERSION = "nr1";
 
+// The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
-  for (const text of [question, ...items.map((e) => e.text)]) {
-    for (const raw of String(text || "").split(/[^A-Za-z']+/)) if (raw && contentStems(raw.toLowerCase())[0] === s) return raw.toLowerCase();
+  for (const text of [...items.map((e) => e.text), question]) {
+    for (const raw of String(text || "").split(/[^A-Za-z']+/)) {
+      const w = raw.replace(/^'+|'+$/g, "");
+      if (w && contentStems(w.toLowerCase())[0] === s) return w.toLowerCase();
+    }
   }
   return null;
 }
@@ -160,7 +164,7 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       analysis: written.analysis,
       findings: intents.map((it) => it.findings.map((f) => ({ type: f.type, evidence: f.evidence, strength: f.strength }))),
       confidence: written.confidence,
-      missing: (gathered.missing || []).map((m) => ({ source: m.catalog?.title || m.title, reason: m.reason, ref: m.ref || null })),
+      missing: (gathered.missing || []).map((m) => ({ id: m.catalog?.id || m.id || null, source: m.catalog?.title || m.title, reason: m.reason, ref: m.ref || null })),
       dropped: written.dropped
     },
     hits: written.quotes.map((q) => ({ kind: "reasoned", symbol: q.where, text: q.text, title: q.title, source: q.citeTitle || q.title, score: q.score ?? 1 })),

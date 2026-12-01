@@ -59,7 +59,7 @@ export function sameFamily(w, t) {
   const b = baseOf(t);
   const c = baseOf(w);
   if (c === b) return true;
-  if (b.length >= 5 && c.length >= 5 && (c.startsWith(b) || b.startsWith(c)) && Math.abs(c.length - b.length) <= 3) return true;
+  if (Math.min(b.length, c.length) >= 6 && (c.startsWith(b) || b.startsWith(c)) && Math.abs(c.length - b.length) <= 2) return true;
   let k = 0;
   while (k < w.length && k < t.length && w[k] === t[k]) k += 1;
   return k >= 7 && Math.abs(w.length - t.length) <= 2;
@@ -275,7 +275,7 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
     for (const c of slot.candidates) {
       if (!c.verified) continue;
       const pair = plan?.intents?.[slot.intent]?.pair;
-      if (pair && slot.side === "both" && c.cov < 1) continue;
+      if (pair && c.cov < 1) continue; // two ideas: "both" sentences name both, each side names its own
       const s = scoreCandidate(c, passageVector, queryVector);
       if (!s) continue;
       scored.push({ ...c, ...s, claim: readClaim(c.raw) });

@@ -23,7 +23,7 @@ function overlap(a, b, focus) {
   for (const s of a.claim.set) {
     if (!meaningful(s, focus)) continue;
     if (b.claim.set.has(s)) out.push(s);
-    else for (const y of synonyms(s)) if (b.claim.set.has(y) && meaningful(y, focus)) out.push(`${s}~${y}`);
+    else if ([...focus].some((f) => a.claim.set.has(f) && b.claim.set.has(f))) for (const y of synonyms(s)) if (b.claim.set.has(y) && meaningful(y, focus)) out.push(`${s}~${y}`);
   }
   return [...new Set(out)];
 }
@@ -293,7 +293,7 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const others = new Set(words.filter((w) => w.g !== g).flatMap((w) => [...w.counts.keys()]));
       const list = [...counts.entries()].filter(([s]) => !others.has(s)).sort((x, y) => y[1] - x[1] || docFreq(x[0]) - docFreq(y[0])).slice(0, 2).map(([s]) => s);
       const ev = g.items.filter((e) => list.some((s) => e.claim.set.has(s))).slice(0, 2).map((e) => e.id);
-      return { sourceId: g.source.id, title: g.source.title, stems: list, evidence: ev, modality: g.items.map((e) => e.claim.modality), hasFocus: g.items.some((e) => ev.includes(e.id) && [...focus].some((f) => e.claim.set.has(f))) };
+      return { sourceId: g.source.id, title: g.source.title, stems: list, evidence: ev, modality: g.items.map((e) => e.claim.modality), hasFocus: g.items.some((e) => ev.includes(e.id) && [...focus].some((f) => e.claim.set.has(f))), focusIn: [...focus].filter((f) => g.items.some((e) => ev.includes(e.id) && e.claim.set.has(f))) };
     });
     if (intent.kind !== "how" && own.every((o) => o.stems.length && o.evidence.length)) findings.push({ type: "emphasis", evidence: own.flatMap((o) => o.evidence), sides: own, strength: 0.45 });
     // Causes agreeing across sources (both trace the same effect, or the same cause).
@@ -323,7 +323,10 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         const evB = evaluation(b.claim, fa);
         const asked = a.claim.modality === "question" || b.claim.modality === "question";
         const flips = !asked && negatedHere(a.text, fa) !== negatedHere(b.text, fa) && !mastered(a.text, fa) && !mastered(b.text, fa);
-        const modal = (a.claim.modality === "prohibition" && b.claim.modality === "command") || (b.claim.modality === "prohibition" && a.claim.modality === "command");
+        // "Thou shalt not kill" against a command to kill: the prohibition's "not" governs the subject.
+        const nA = negatedHere(a.text, fa);
+        const nB = negatedHere(b.text, fa);
+        const modal = (a.claim.modality === "prohibition" && nA && b.claim.modality === "command" && !nB) || (b.claim.modality === "prohibition" && nB && a.claim.modality === "command" && !nA);
         if ((evA && evB && evA !== evB) || flips || modal) {
           findings.push({ type: "self-tension", evidence: [a.id, b.id], on: fa, why: modal ? "modality" : flips ? "negation" : "evaluation", strength: 0.5 });
         }

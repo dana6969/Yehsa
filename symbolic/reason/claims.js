@@ -124,7 +124,13 @@ function definitionOf(text) {
   if (!m) return null;
   const term = m[1].trim();
   if (term.split(/\s+/).length > 4 || /^(?:it|this|that|he|she|they|there|which|who|what|here)$/i.test(term)) return null;
-  return { term, is: span(m[3]) };
+  // "For self is ...", "And he is ...": a sentence that starts mid-thought is not a definition.
+  if (/^(?:for|and|but|if|when|then|so|yet|now|therefore|thus|or|nor|as|because|while|with|in|on|at|by|to|of)\b/i.test(term)) return null;
+  // "X include are discussed", "X is used": a verb in the term, or a passive after it, is not "X is Y".
+  if (/\b(?:include|includes|including|has|have|had|was|were|will|shall|can|may|must|should|would|could|do|does|did)\b/i.test(term)) return null;
+  const is = span(m[3]);
+  if (/^(?:\w+ed|being|been|done|made|used|given|seen|known|found|shown)\b/i.test(is)) return null;
+  return { term, is };
 }
 
 /** One sentence -> claim. */

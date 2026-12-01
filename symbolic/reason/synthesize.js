@@ -112,12 +112,16 @@ function sentenceFor(f, ctx) {
     case "emphasis": {
       const parts = f.sides.map((s) => (s.hasFocus === false
         ? `${shortTitle(s.title)} speaks of ${list(s.stems.map(w))} ${s.evidence.map(n).join("")}`
-        : `${shortTitle(s.title)} ties ${F} to ${list(s.stems.map(w))} ${s.evidence.map(n).join("")}`));
+        : `${shortTitle(s.title)} ties ${list((s.focusIn?.length ? s.focusIn : [null]).map((x) => (x ? w(x) : F)))} to ${list(s.stems.map(w))} ${s.evidence.map(n).join("")}`));
       return `They differ in emphasis: ${list(parts)}.`;
     }
     case "cause": {
       const [a] = f.evidence;
-      return `According to ${t(a)} ${n(a)}, "${clip(f.cause, 8, true)}" leads to "${clip(f.effect, 8)}".`;
+      const cause = clip(f.cause, 8, true);
+      const effect = clip(f.effect, 8);
+      const shown = new Set(contentStems(`${cause} ${effect}`));
+      if (!(ctx.focus || []).some((s) => shown.has(s))) return null;
+      return `According to ${t(a)} ${n(a)}, "${cause}" leads to "${effect}".`;
     }
     case "cause-agree": {
       const [a, b] = f.evidence;
@@ -139,9 +143,10 @@ function sentenceFor(f, ctx) {
       if (f.how === "a-causes-b") return `${t(a)} ${n(a)} links them as cause and effect: ${A} leads to ${B}.`;
       if (f.how === "b-causes-a") return `${t(a)} ${n(a)} links them as cause and effect: ${B} leads to ${A}.`;
       if (f.how === "opposites") return `${t(a)} ${n(a)} sets ${A} against ${B}, and the dictionary treats them as opposites.`;
-      if (f.how === "one-without-other") return `${t(a)} ${n(a)} names ${A} and ${B} together, with one negated ("${f.phrase || clip(ctx.byId(a)?.text, 12)}").`;
+      if (f.how === "one-without-other") return f.phrase ? `${t(a)} ${n(a)} names ${A} and ${B} together, with one negated ("${f.phrase}").` : null;
       if (f.how === "stated") return `${t(a)} ${n(a)} states the link outright: "${f.phrase}".`;
-      return `${t(a)} ${n(a)} names ${A} and ${B} together ("${f.phrase || ph(a, f.b) || clip(ctx.byId(a)?.text, 12)}").`;
+      if (!f.phrase) return null;
+      return `${t(a)} ${n(a)} names ${A} and ${B} together ("${f.phrase}").`;
     }
     case "domains": {
       const parts = f.evidence.map((id) => `${ctx.byId(id)?.domain} (${t(id)} ${n(id)})`);
@@ -157,7 +162,10 @@ function sentenceFor(f, ctx) {
     }
     case "separate": {
       const [a, b] = f.evidence;
-      return `${t(a)} ${n(a)} speaks of ${f.aWord} and ${t(b)} ${n(b)} of ${f.bWord}, but no passage I read names them together, so any link between them is not shown here.`;
+      const A = ctx.wordInOnly(a, f.a);
+      const B = ctx.wordInOnly(b, f.b);
+      if (!A || !B) return null;
+      return `${t(a)} ${n(a)} speaks of ${A} and ${t(b)} ${n(b)} of ${B}, but no passage I read names them together, so any link between them is not shown here.`;
     }
     case "no-self-tension": {
       return `In the passages of ${shortTitle(f.title)} I read on ${F} ${f.evidence.map(n).join("")}, I found no two that contradict each other. That is not proof that none exist elsewhere in the book.`;
@@ -212,9 +220,22 @@ export function synthesize(plan, intents, { missing = [] } = {}) {
       wordOf: it.wordOf,
       wordIn: (id, s) => {
         const text = all.get(id)?.text || "";
-        for (const raw of text.split(/[^A-Za-z']+/)) if (raw && contentStems(raw.toLowerCase())[0] === s) return raw.toLowerCase();
+        for (const raw of text.split(/[^A-Za-z']+/)) {
+          const w = raw.replace(/^'+|'+$/g, "");
+          if (w && contentStems(w.toLowerCase())[0] === s) return w.toLowerCase();
+        }
         return it.wordOf(s) || s;
       },
+      // Only a word the quote itself has (null otherwise): for lines that say what a quote speaks of.
+      wordInOnly: (id, s) => {
+        const text = all.get(id)?.text || "";
+        for (const raw of text.split(/[^A-Za-z']+/)) {
+          const w = raw.replace(/^'+|'+$/g, "");
+          if (w && contentStems(w.toLowerCase())[0] === s) return w.toLowerCase();
+        }
+        return null;
+      },
+      focus: it.intent.focus,
       focusWord: it.focusWord
     };
     const sentence = sentenceFor(f, ctx);
