@@ -18,12 +18,23 @@ function meaningful(s, focus) {
   return df > 0 && df < 2000;
 }
 
+function nearFocus(text, s, focus, n = 4) {
+  const stems = String(text || "").split(/[^A-Za-z']+/).filter(Boolean).map((w) => contentStems(w)[0] || null);
+  for (let i = 0; i < stems.length; i += 1) {
+    if (stems[i] !== s) continue;
+    for (let j = Math.max(0, i - n); j <= Math.min(stems.length - 1, i + n); j += 1) if (focus.has(stems[j])) return true;
+  }
+  return false;
+}
+
 function overlap(a, b, focus) {
   const out = [];
   for (const s of a.claim.set) {
     if (!meaningful(s, focus)) continue;
     if (b.claim.set.has(s)) out.push(s);
-    else if ([...focus].some((f) => a.claim.set.has(f) && b.claim.set.has(f))) for (const y of synonyms(s)) if (b.claim.set.has(y) && meaningful(y, focus)) out.push(`${s}~${y}`);
+    // Synonyms only count when both sit next to the subject in their sentences (within 4 words), so
+    // two quotes on anger are not said to agree because one mentions speech and the other a tongue.
+    else if ([...focus].some((f) => a.claim.set.has(f) && b.claim.set.has(f))) for (const y of synonyms(s)) if (b.claim.set.has(y) && meaningful(y, focus) && nearFocus(a.text, s, focus) && nearFocus(b.text, y, focus)) out.push(`${s}~${y}`);
   }
   return [...new Set(out)];
 }

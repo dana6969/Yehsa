@@ -17,10 +17,10 @@ node eval/hotpath.mjs /tmp/yehsa-hotpath.json
 `node eval/run.mjs` reruns the long process, the fresh processes, and the symbol hot path, then rewrites `eval/REPORT.md` and `eval/results.json`.
 
 - Product base: `6036db10cc25f59426ea40132553cda52d9ad1dd`
-- Harness commit: `99a8e575ae6b1fb82621283d6d11dcf0660be509`
+- Harness commit: `a2a075f5452d67e476d258c14428f0c36fab2f84`
 - Node: v24.22.1
 - Host: linux 6.12.113+
-- Generated: 2026-12-01T14:11:59.450Z
+- Generated: 2026-12-01T13:22:55.182Z
 - Questions: 411
 - Meaning matcher: on (BAAI/bge-small-en-v1.5 (ONNX, int8 dynamic quantization from Xenova/bge-small-en-v1.5))
 
@@ -49,20 +49,20 @@ The rubrics were written from the field notes and from the landscape functions. 
 
 | Category | N | Pass | Pass rate | Wrong-but-confident | Wrong-confident rate | Abstained | Abstain rate | Median ms | P95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| factual | 70 | 70 | 100.0% | 0 | 0.0% | 0 | 0.0% | 25.9 | 2871.0 |
-| multi | 15 | 15 | 100.0% | 0 | 0.0% | 0 | 0.0% | 34.8 | 3251.0 |
-| math | 244 | 244 | 100.0% | 0 | 0.0% | 0 | 0.0% | 9.9 | 21.0 |
-| contradiction | 18 | 18 | 100.0% | 0 | 0.0% | 1 | 5.6% | 34.5 | 3213.9 |
-| unfamiliar | 64 | 64 | 100.0% | 0 | 0.0% | 61 | 95.3% | 18.8 | 27.2 |
-| all | 411 | 411 | 100.0% | 0 | 0.0% | 62 | 15.1% | 12.1 | 41.5 |
+| factual | 70 | 70 | 100.0% | 0 | 0.0% | 0 | 0.0% | 20.2 | 2281.1 |
+| multi | 15 | 15 | 100.0% | 0 | 0.0% | 0 | 0.0% | 27.5 | 2319.2 |
+| math | 244 | 244 | 100.0% | 0 | 0.0% | 0 | 0.0% | 7.2 | 13.6 |
+| contradiction | 18 | 18 | 100.0% | 0 | 0.0% | 1 | 5.6% | 25.4 | 2577.1 |
+| unfamiliar | 64 | 64 | 100.0% | 0 | 0.0% | 61 | 95.3% | 14.8 | 20.5 |
+| all | 411 | 411 | 100.0% | 0 | 0.0% | 62 | 15.1% | 8.1 | 29.1 |
 
 ### Math, split by what was asked
 
 | Slice | N | Pass | Pass rate | Wrong-but-confident | Wrong-confident rate | Abstained | Median ms | P95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| arithmetic | 219 | 219 | 100.0% | 0 | 0.0% | 0 | 9.8 | 13.3 |
-| units | 8 | 8 | 100.0% | 0 | 0.0% | 0 | 11.9 | 15.2 |
-| landscape | 17 | 17 | 100.0% | 0 | 0.0% | 0 | 23.6 | 31.7 |
+| arithmetic | 219 | 219 | 100.0% | 0 | 0.0% | 0 | 7.0 | 8.7 |
+| units | 8 | 8 | 100.0% | 0 | 0.0% | 0 | 8.7 | 9.6 |
+| landscape | 17 | 17 | 100.0% | 0 | 0.0% | 0 | 18.9 | 23.8 |
 
 ## Paraphrase robustness
 
@@ -108,12 +108,12 @@ The earlier harness run is `eval/BEFORE_REPORT.md`, on product base `0dad9043117
 
 | Category | Before pass | After pass | Before wrong-confident | After wrong-confident | Before abstain | After abstain | Before median ms | After median ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| factual | 88.6% | 100.0% | 11.4% | 0.0% | 0.0% | 0.0% | 46.3 | 25.9 |
-| multi | 86.7% | 100.0% | 13.3% | 0.0% | 0.0% | 0.0% | 54.3 | 34.8 |
-| math | 7.0% | 100.0% | 90.2% | 0.0% | 2.9% | 0.0% | 40.0 | 9.9 |
-| contradiction | 88.9% | 100.0% | 11.1% | 0.0% | 0.0% | 5.6% | 49.9 | 34.5 |
-| unfamiliar | 82.8% | 100.0% | 17.2% | 0.0% | 81.3% | 95.3% | 41.4 | 18.8 |
-| all | 39.2% | 100.0% | 59.1% | 0.0% | 14.4% | 15.1% | 40.8 | 12.1 |
+| factual | 88.6% | 100.0% | 11.4% | 0.0% | 0.0% | 0.0% | 46.3 | 20.2 |
+| multi | 86.7% | 100.0% | 13.3% | 0.0% | 0.0% | 0.0% | 54.3 | 27.5 |
+| math | 7.0% | 100.0% | 90.2% | 0.0% | 2.9% | 0.0% | 40.0 | 7.2 |
+| contradiction | 88.9% | 100.0% | 11.1% | 0.0% | 0.0% | 5.6% | 49.9 | 25.4 |
+| unfamiliar | 82.8% | 100.0% | 17.2% | 0.0% | 81.3% | 95.3% | 41.4 | 14.8 |
+| all | 39.2% | 100.0% | 59.1% | 0.0% | 14.4% | 15.1% | 40.8 | 8.1 |
 
 Before, the long process used 50.8 MB after import, 242.1 MB after question 1, and peaked at 253.8 MB. Symbol hot path then: 1000 known symbols in 0.151 ms.
 
@@ -121,27 +121,27 @@ Before, the long process used 50.8 MB after import, 242.1 MB after question 1, a
 
 Latency is the wall time of one `ask()` call inside a single long process. The first call pays to load the dictionaries. Later calls reuse that process.
 
-- First-call latency: 4674.8 ms (willow-1)
-- Median latency after the first call: 12.1 ms
-- P95 latency after the first call: 40.7 ms
-- RSS after import, before the first question: 71.5 MB
-- RSS after question 1: 370.4 MB
-- RSS after the last question: 360.9 MB
-- Peak RSS in the long process: 385.5 MB
-- Growth from question 1 to the end: -9.5 MB
+- First-call latency: 3730.4 ms (willow-1)
+- Median latency after the first call: 8.1 ms
+- P95 latency after the first call: 29.1 ms
+- RSS after import, before the first question: 72.7 MB
+- RSS after question 1: 302.9 MB
+- RSS after the last question: 352.5 MB
+- Peak RSS in the long process: 356.7 MB
+- Growth from question 1 to the end: 49.6 MB
 
 Fresh processes, one question each (cold start, including corpus load):
 
 | Question | Pass | Wrong-confident | Abstained | ms | RSS start | RSS end |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| willow-1 | yes | no | no | 4582.6 | 71.5 MB | 316.9 MB |
-| mosquito-plants-1 | yes | no | no | 1522.9 | 71.6 MB | 301.2 MB |
-| math-course-0_0__0_1 | yes | no | no | 1462.3 | 71.6 MB | 284.6 MB |
-| math-add-2-2 | yes | no | no | 1421.7 | 71.8 MB | 296.7 MB |
-| contra-snow | yes | no | no | 1510.8 | 71.6 MB | 284.9 MB |
-| ood-france | yes | no | yes | 1532.2 | 71.4 MB | 280.4 MB |
-| math-sunrise-equator | yes | no | no | 1479.6 | 71.5 MB | 279.2 MB |
-| triangle-1 | yes | no | no | 1498.5 | 71.0 MB | 298.0 MB |
+| willow-1 | yes | no | no | 3254.8 | 71.8 MB | 293.7 MB |
+| mosquito-plants-1 | yes | no | no | 1023.0 | 71.4 MB | 298.3 MB |
+| math-course-0_0__0_1 | yes | no | no | 1182.9 | 71.3 MB | 301.8 MB |
+| math-add-2-2 | yes | no | no | 1113.7 | 71.3 MB | 297.5 MB |
+| contra-snow | yes | no | no | 1113.1 | 71.5 MB | 285.5 MB |
+| ood-france | yes | no | yes | 1204.0 | 71.5 MB | 300.7 MB |
+| math-sunrise-equator | yes | no | no | 1114.1 | 71.6 MB | 278.4 MB |
+| triangle-1 | yes | no | no | 1107.9 | 71.6 MB | 300.2 MB |
 
 Fresh processes, 25 questions each:
 
@@ -149,16 +149,16 @@ The change column includes loading the dictionaries. It is not growth across the
 
 | Run | Pass | Wrong-confident | Abstained | RSS start | RSS end | Peak | Change from process start |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| short-0 | 25 | 0 | 0 | 70.7 MB | 352.3 MB | 360.3 MB | 281.6 MB |
-| short-1 | 25 | 0 | 0 | 71.5 MB | 289.1 MB | 289.1 MB | 217.6 MB |
-| short-2 | 25 | 0 | 0 | 71.1 MB | 300.4 MB | 300.4 MB | 229.3 MB |
+| short-0 | 25 | 0 | 0 | 71.3 MB | 356.7 MB | 358.2 MB | 285.4 MB |
+| short-1 | 25 | 0 | 0 | 71.4 MB | 294.6 MB | 294.6 MB | 223.3 MB |
+| short-2 | 25 | 0 | 0 | 71.5 MB | 296.7 MB | 296.7 MB | 225.2 MB |
 
 ## Symbol hot path
 
 `getMappedAction` was timed in its own fresh process. Ask was not called. The benchmark is not wired into the hot path.
 
-- 1000 known symbols: 0.173 ms total, 0.00017 ms each, hits 1000
-- 1000 misses: 0.688 ms total, 0.00069 ms each
+- 1000 known symbols: 0.203 ms total, 0.00020 ms each, hits 1000
+- 1000 misses: 0.692 ms total, 0.00069 ms each
 - RSS in that process: 114.3 MB
 
 ## Wrong-but-confident answers
@@ -173,7 +173,7 @@ The change column includes loading the dictionaries. It is not growth across the
 
 No commercial offline assistant was queried, and no numbers for one are invented here. This machine has no Ollama, llama.cpp, or other local model runtime, and no model weights were downloaded. The baseline that can be run fairly is Okapi BM25 over the same prose Yehsa reads: every passage in `books_index.json`, plus the dictionary merge Ask uses (WordNet stub, then `dictionary_memory.json`, `full_dictionary.json`, and Webster, first gloss kept). Medical name lists are labels rather than passages and are not in this index.
 
-BM25 parameters are k1 = 1.2 and b = 0.75. The query is the question's words with a fixed stop list removed. If the best score is 0, BM25 abstains. Otherwise the top passage is the reply. A second score joins the top three passages and applies the same rubric, which is still BM25, not a second system. Index: 1026 field passages and 102220 dictionary entries, built in 2017 ms. RSS after the index: 367.7 MB. Peak RSS: 379.3 MB.
+BM25 parameters are k1 = 1.2 and b = 0.75. The query is the question's words with a fixed stop list removed. If the best score is 0, BM25 abstains. Otherwise the top passage is the reply. A second score joins the top three passages and applies the same rubric, which is still BM25, not a second system. Index: 1026 field passages and 102220 dictionary entries, built in 1612 ms. RSS after the index: 368.6 MB. Peak RSS: 379.8 MB.
 
 | Category | Yehsa pass | BM25 top 1 pass | BM25 top 3 pass | Yehsa wrong-confident | BM25 top 1 wrong-confident | Yehsa abstain | BM25 top 1 abstain |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -190,7 +190,7 @@ BM25 parameters are k1 = 1.2 and b = 0.75. The query is the question's words wit
 | units | 100.0% | 0.0% | 0.0% |
 | landscape | 100.0% | 0.0% | 0.0% |
 
-BM25 query time in that process: median 0.1 ms, p95 1.4 ms. Yehsa's warm median is in the latency section above. They are not the same process, so the comparison is the task result, not a shared memory budget.
+BM25 query time in that process: median 0.1 ms, p95 1.2 ms. Yehsa's warm median is in the latency section above. They are not the same process, so the comparison is the task result, not a shared memory budget.
 
 On this set, Yehsa's factual pass rate is 100.0% and BM25 top-1 is 67.1% (top-3 is 78.6%). Landscape calculation is 100.0% for Yehsa and 0.0% for BM25 top-1, which is expected: BM25 can retrieve a note about distance, and it does not run the sphere formula. Unfamiliar-question pass rate is 100.0% for Yehsa and 1.6% for BM25 top-1. Overall wrong-but-confident is 0.0% for Yehsa and 84.4% for BM25 top-1. On this run BM25 top-1 did not beat Yehsa's pass rate in any category. The lead is mostly Yehsa abstaining when a dictionary page still shares a word, plus the landscape calculator. It is not a general reasoning advantage. BM25 does not compute ordinary sums or unit conversions. Yehsa's calculator does, for the arithmetic and unit patterns in this set.
 Top-3 can pass an arithmetic item when a long dictionary page happens to contain the same digits. Top-1 arithmetic did not. That accident is why top-3 is reported separately and not treated as a solved calculator.
