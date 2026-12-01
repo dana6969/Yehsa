@@ -3,6 +3,7 @@ import { queryTokens, textHasToken } from "./book_search.js";
 import { onSubject, titleWordOnly } from "./scripture_guard.js";
 import { isSpiritualQuestion } from "./spiritual_route.js";
 import { cleanQuote } from "./reasoning/quote_clean.js";
+import { exactAnswer } from "./library/exact_ref.js";
 
 const BOOKS = [
   ["gita", /gita/i],
@@ -38,42 +39,13 @@ export function namedBook(raw) {
   return BOOKS.find(([word]) => new RegExp(`\\b${word}\\b`, "i").test(text)) || null;
 }
 
-function toRoman(value) {
-  const n = Number(value);
-  const table = [[10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
-  let left = n;
-  let out = "";
-  for (const [step, glyph] of table) {
-    while (left >= step) {
-      out += glyph;
-      left -= step;
-    }
-  }
-  return out;
-}
-
+/**
+ * The passage at the exact place the question names ("Tao Te Ching 59:2", "John 3:16", "Gita chapter 2
+ * stanza 3"), or null. Read from the book's structure, never ranked (library/exact_ref.js).
+ */
 export function exactVerse(raw, passages) {
-  const text = String(raw || "");
-  const chapter = text.match(/\bchapter\s+(\d+|[ivx]+)\b.{0,24}\bstanza\s+(\d+)\b/i);
-  if (chapter) {
-    const roman = /^\d+$/.test(chapter[1]) ? toRoman(chapter[1]) : chapter[1].toLowerCase();
-    const stanza = chapter[2];
-    const hit = passages.find((passage) => {
-      const hay = `${passage.title} ${passage.ref}`.toLowerCase();
-      return hay.includes(`chapter ${roman}`) && new RegExp(`stanza ${stanza}(?:[^0-9]|$)`).test(hay);
-    });
-    if (hit) return hit;
-  }
-  const match = text.match(/\b([a-z]+)\s+(\d{1,3}):(\d{1,3})\b/i);
-  if (!match) return null;
-  const book = match[1].toLowerCase();
-  const refRe = new RegExp(`(?:^|[^0-9])${match[2]}:${match[3]}(?:[^0-9]|$)`);
-  const hit = passages.find((passage) => {
-    const hay = `${passage.title} ${passage.ref}`;
-    if (!refRe.test(hay)) return false;
-    return hay.toLowerCase().includes(book);
-  });
-  return hit || null;
+  const got = exactAnswer(raw, passages);
+  return got?.hits?.[0] || null;
 }
 
 function scorePassage(passage, tokens, raw) {
@@ -105,17 +77,10 @@ export function quoteSpiritual(raw, passages) {
   const tokens = queryTokens(String(raw || "").replace(/[?]/g, " "));
   const list = Array.isArray(passages) ? passages : [];
   if (!list.length) return null;
-  const exact = exactVerse(raw, list);
-  if (exact) {
-    const quotes = [`${exact.title}, ${exact.ref}: "${cleanQuote(exact.text)}"`];
-    return {
-      text: `These lines are what the texts say. They are not a verdict. ${quotes[0]} This is what these texts say, not a verdict from Yehsa.`,
-      symbol: exact.ref,
-      kind: "spiritual",
-      source: exact.source,
-      hits: [{ kind: "spiritual", symbol: exact.ref, text: exact.text, title: exact.title, source: exact.source, score: 1 }]
-    };
-  }
+  // An exact place in a book is answered from that place, or plainly not found. It never falls
+  // through to ranking: a ranked line that shares a number is a wrong citation.
+  const exact = exactAnswer(raw, list, { clean: cleanQuote });
+  if (exact) return exact;
   if (!tokens.length) return null;
   const ranked = [];
   for (const passage of list) {
