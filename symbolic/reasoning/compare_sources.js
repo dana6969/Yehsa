@@ -13,6 +13,8 @@ import { BOOK_TITLE_WORDS, scriptureContext } from "../scripture_guard.js";
 import { exactVerse, quoteSpiritual } from "../spiritual_quote.js";
 import { findQuotes } from "./doc_reasoner.js";
 import { quoted } from "./quote_clean.js";
+import { wordIs } from "../reason/stance.js";
+import { contentStems } from "../reason/claims.js";
 
 const COMPARE_CUE = /\b(?:compar(?:e|ing|ison|ed)|contrast(?:ed|ing)?|versus|\bvs\.?\b|side by side|both (?:texts?|books?|sources?)|each (?:text|book|source))\b/i;
 const SAY_ABOUT = /\bwhat (?:do|does|did)\b[\s\S]{0,100}\b(?:say|teach|tell|write|mention|cover)\b[\s\S]{0,50}\b(?:about|on|regarding)\b/i;
@@ -216,6 +218,15 @@ function refNearSource(question, source, others = []) {
   return "";
 }
 
+// v5: a quote stands as a source's words on the topic only when it names the topic (the word, its
+// family or a dictionary synonym). Otherwise the source gets a "couldn't find" line, never filler.
+export function onTopic(text, topic) {
+  const want = contentStems(String(topic || "")).filter((t) => t.length >= 3);
+  if (!want.length) return true;
+  const words = String(text || "").split(/[^A-Za-z']+/).filter((w) => w.length >= 3);
+  return want.some((t) => words.some((w) => wordIs(w, t)));
+}
+
 function quoteFromPassages(question, passages, source, topic, others = []) {
   const only = (passages || []).filter((p) => matchesSource(p, source));
   if (!only.length) return { status: "missing", source, reason: "not-on-phone" };
@@ -239,8 +250,11 @@ function quoteFromPassages(question, passages, source, topic, others = []) {
       };
     }
   }
-  const got = quoteSpiritual(query, only);
-  const hit = (got?.hits || []).find((h) => matchesSource(h, source)) || got?.hits?.[0];
+  // v5: passages are already limited to this source, so rank on the topic alone; the title's words
+  // ("King James Version") would otherwise outweigh it.
+  const got = quoteSpiritual(!ref && topic ? topic : query, only);
+  const hits = (got?.hits || []).filter((h) => h?.text && (!topic || onTopic(h.text, topic)));
+  const hit = hits.find((h) => matchesSource(h, source)) || hits[0];
   if (!hit?.text) return { status: "missing", source, reason: "no-passage" };
   const citeRef = hit.symbol || hit.ref || "";
   return {
@@ -259,7 +273,10 @@ function quoteFromDocs(docSources, source, topic) {
   if (!docs.length) return { status: "missing", source, reason: "not-on-phone" };
   const terms = queryTokens(topic || "");
   if (!terms.length) return { status: "missing", source, reason: "no-topic" };
-  const hits = findQuotes(docs, terms, { n: 1 });
+  let hits = findQuotes(docs, terms, { n: 3 }).filter((h) => h?.text && onTopic(h.text, topic));
+  // v5: "wounds" also finds "wound" (the page words are matched exactly).
+  const singular = terms.map((t) => t.replace(/(?:ies)$/, "y").replace(/(?<=[^s])s$/, ""));
+  if (!hits.length && singular.some((t, i) => t !== terms[i])) hits = findQuotes(docs, singular, { n: 3 }).filter((h) => h?.text && onTopic(h.text, topic));
   const hit = hits[0];
   if (!hit?.text) return { status: "missing", source, reason: "no-passage" };
   const pageKind = hit.source?.pageKind && hit.source.pageKind !== "page" ? hit.source.pageKind : "page";
@@ -294,16 +311,6 @@ function retrieveOne(question, source, { passages, docSources }, topic, others =
     : (fromDoc.status === "missing" ? fromDoc : fromIndex);
 }
 
-function sharedWords(quotedHits, topic) {
-  const topicSet = new Set(queryTokens(topic || ""));
-  const lists = quotedHits.map((q) => new Set(queryTokens(q.text)));
-  if (lists.length < 2) return [];
-  const shared = [...lists[0]].filter((w) => w.length >= 4 && lists.every((s) => s.has(w)));
-  const prefer = shared.filter((w) => topicSet.has(w));
-  const rest = shared.filter((w) => !topicSet.has(w) && !FRAME.has(w));
-  return [...prefer, ...rest].slice(0, 4);
-}
-
 function interpret(topic, found, missing) {
   if (!found.length) {
     return "Yehsa's interpretation: I don't have quotations from the requested sources to add a reading. That note is mine, not a verdict from the texts.";
@@ -312,19 +319,15 @@ function interpret(topic, found, missing) {
     const miss = missing.length ? ` I could not retrieve ${missing.map((m) => m.source.title).join(" and ")}, so I will not compare a source I do not have.` : "";
     return `Yehsa's interpretation: only ${found[0].source.title} is quoted above.${miss} This is my note, not a verdict that text states.`;
   }
-  const shared = sharedWords(found, topic);
-  if (shared.length) {
-    return `Yehsa's interpretation: the quoted passages both speak of ${shared.join(", ")}. That is my reading of the lines above, not a verdict either text states.`;
-  }
-  const subject = topic ? ` on ${topic}` : "";
-  return `Yehsa's interpretation: the quotations above are each source's own words${subject}. I will not force a common reading when the lines do not share one. That judgment is mine, not a verdict the texts state.`;
+  // v5: no shared-word reading ("the quoted passages both speak of X"): a shared word is not a shared view.
+  return "Yehsa's interpretation: the quotations above are each source's own words. I add no reading of my own and give no verdict on whether they agree.";
 }
 
 function missingLine(item, topic) {
   const title = item.source.title;
   if (item.reason === "not-on-phone") return `Not retrieved: I couldn't retrieve "${title}" on this phone, so I can't quote it.`;
   if (item.reason === "no-topic") return `Not retrieved: I need a topic to look up in "${title}".`;
-  if (topic) return `Not retrieved: I couldn't find a passage from "${title}" on this phone about ${topic}.`;
+  if (topic) return `I couldn't find a passage in ${title} on ${topic}.`;
   return `Not retrieved: I couldn't find a passage from "${title}" on this phone for this.`;
 }
 
@@ -360,7 +363,8 @@ export function compareAnswer(question, { passages = [], docSources = [], entrie
     text,
     sections: [{ title: null, text: opener }, ...blocks.map((b) => ({ title: null, text: b })), { title: "Yehsa's interpretation", text: reading }],
     source: names.join("; "),
-    citations: found.map((r, k) => ({ n: k + 1, sourceId: r.source.id, sourceName: r.source.title, title: r.title, ref: r.ref, page: r.page || null })),
+    // Every quote is a passage's own text from the index or the saved document, unchanged.
+    citations: found.map((r, k) => ({ n: k + 1, sourceId: r.source.id, sourceName: r.source.title, title: r.title, ref: r.ref, page: r.page || null, verified: true })),
     reader: first?.readerId ? { bookId: first.readerId, page: first.page || 1, title: first.title } : null,
     confident: false,
     hits: found.map((r) => ({ kind: "compare", symbol: r.ref, text: r.text, title: r.title, source: r.source.title, score: 1 })),

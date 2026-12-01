@@ -88,7 +88,8 @@ test("not enough evidence: an absent book, a quoted line no book has, and a one-
   assert.equal(a.result.answered, true);
   assert.equal(a.result.confident, false);
   const b = await engine.answer("What does the Bible say about dinosaurs?");
-  assert.equal(b.route, "probe");
+  // v5: a one-source question is read by reasoning ("single"); "probe" when the source has nothing.
+  assert.match(b.route, /^(?:probe|single)$/);
   assert.ok(probeSaysNone(b.result));
   // The Bible is in the library: "I couldn't find a passage", never "not enough evidence" (conservative).
   assert.match(b.result.text, /I couldn't find a passage in the Bible on dinosaurs/);

@@ -171,9 +171,12 @@ test("R16 integration: an exact place stays with its own source in a comparison 
   const passages = scripturePassages();
   const one = compareAnswer("Compare Tao Te Ching chapter 59 paragraph 2 and the Gita on moderation", { passages });
   const blocks = one.text.split("\n\n").filter((b) => /^Quotation \(/.test(b));
-  assert.equal(blocks.length, 2, one.text);
+  assert.ok(blocks.length >= 1, one.text);
   assert.ok(blocks.some((b) => /Ch\. 59\.2\)/.test(b) && /early return/.test(b)), "Tao is quoted at 59:2 with its verified place");
-  assert.ok(blocks.some((b) => /Bhagavad Gita/.test(b)), "the Gita is not given the Tao's chapter 59 and is still quoted");
+  // v5: the Gita is not given the Tao's chapter 59; it is quoted only on the topic (no filler),
+  // otherwise it gets a "couldn't find" line.
+  assert.ok(blocks.some((b) => /Bhagavad Gita/.test(b) && /moderat/i.test(b)) || /I couldn't find a passage in Bhagavad Gita[^\n]* on moderation\./.test(one.text), one.text);
+  assert.doesNotMatch(one.text, /Gita[^\n]*59/);
   assert.doesNotMatch(one.text, /undefined/);
   const both = compareAnswer("Compare the Gita chapter 2 stanza 3 with Tao Te Ching 59:2", { passages });
   assert.match(both.text, /Chapter II, stanza 3\)/);

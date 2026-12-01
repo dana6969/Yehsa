@@ -54,7 +54,10 @@ const KIN = [
   ["wealth", "rich", "money", "silver", "mammon"],
   ["steal", "stole", "theft", "thief", "rob"],
   ["hatr", "hate", "hat", "enmiti"],
-  ["desir", "crav", "lust", "thirst"]
+  ["desir", "crav", "lust", "thirst"],
+  ["repay", "recompens", "render", "requit", "aveng", "reveng", "vengeanc"],
+  ["honour", "honor"],
+  ["forgiv", "forgav", "pardon"]
 ];
 function kin(a, b) {
   return KIN.some((g) => g.some((k) => a === k || k.length >= 4 && a.startsWith(k) && a.length - k.length <= 2) && g.some((k) => b === k || k.length >= 4 && b.startsWith(k) && b.length - k.length <= 2));
@@ -70,7 +73,7 @@ export function wordIs(w, f, { syn = true } = {}) {
   // One word written longer ("arrogan" / "arrogant"), not another word that starts the same ("Alexander" / "Alexandria").
   const [sh, lo] = a.length <= b.length ? [a, b] : [b, a];
   if (sh.length >= 4 && lo.startsWith(sh) && /^(?:e|y|s|al|ic|ly|er|ed|ty|ce|cy|nt|ous|ive|ion|ism)?$/.test(lo.slice(sh.length))) return true;
-  return syn ? synonyms(f).includes(s) || synonyms(s).includes(f) || kin(a, b) : false;
+  return syn ? synonyms(f).includes(s) || synonyms(s).includes(f) || kin(a, b) || kin(s, b) || kin(a, f) || kin(s, f) : false;
 }
 
 function clip(words, at, n = 12) {
@@ -175,6 +178,11 @@ function readAt(raw, L, i, f, clause) {
   const named = /^[A-Z]/.test(raw[i]) && /^(?:the|a|an)$/.test(L[i + 1] || "");
   // After a comma, a list goes on ("faith, hope, charity, these three"): an order there needs its own object.
   const listed = seg > 0 && /,$/.test(raw[seg - 1]) && /^(?:the|a|an|this|that|these|those|it|one|all|every|each|not)$/.test(L[i + 1] || "") && !/!$/.test(raw[i]);
+  // v5: an order or a ban given to everyone: "Recompense to no man evil for evil", "See that none
+  // render evil for evil", "let no man deceive you".
+  if (/\b(?:see that|let|that) (?:none|no man|no one)$/.test(prev(3)) || (i === segHead && verbish && L[i + 1] === "to" && /^(?:no|none)$/.test(L[i + 2] || ""))) return { pol: -1, how: "forbid" };
+  // v5: an order with its object after a preposition: "Trust in the LORD", "Hearken unto me".
+  if (i === segHead && verbish && !named && !listed && !notBefore && !/\?/.test(clause) && /^(?:in|unto|to)$/.test(L[i + 1] || "") && /^(?:the|god|him|me|thy|your|his|my)$/.test(L[i + 2] || "")) return { pol: 1, how: "command" };
   if (i === segHead && verbish && !named && !listed && !notBefore && !/\?/.test(clause) && L[i + 1] !== "not" && (/!$/.test(raw[i]) || /^(?:your|thy|thine|the|a|an|them|him|her|us|me|it|ye|thou|one|all|every|each|this|that|these|those|thyself|yourselves|not)$/.test(L[i + 1] || ""))) return { pol: 1, how: "command" };
   if (/\b(?:gird|brace|prepare) (?:thee|thyself|yourselves|you) (?:to|for) (?:the )?$/.test(`${prev(5)} `)) return { pol: 1, how: "command" };
   for (let k = 1; k <= 3; k += 1) {

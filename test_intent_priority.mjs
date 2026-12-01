@@ -212,7 +212,7 @@ test("the calculator reads one written operation, and never a record number", as
 });
 
 test("explicit download commands skip book-routes, so reasoning and the library probe cannot take them", () => {
-  assert.equal(reasoningAcrossBooksOn(), false, "switch defaults off");
+  assert.equal(reasoningAcrossBooksOn(), true, "switch defaults on (v5)");
   for (const [typed] of DOC_COMMANDS) {
     const b = preRoute(typed);
     assert.equal(b?.family, "document", typed);
@@ -242,7 +242,7 @@ test("switch off: download and ordinary routes stay as they were; switch on: dow
     "Someone is not breathing, what do I do?"
   ];
   const namedBooks = ["Download the Bhagavad Gita", "Download the Bible", "Download the Tao Te Ching"];
-  assert.equal(reasoningAcrossBooksOn(), false, "switch defaults off");
+  assert.equal(reasoningAcrossBooksOn(), true, "switch defaults on (v5)");
   for (const [typed] of DOC_COMMANDS) {
     const got = routeTyped(typed);
     assert.equal(got.handler, "doc-find", `off ${typed}`);

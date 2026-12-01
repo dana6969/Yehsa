@@ -13,6 +13,7 @@ import { FRESH_SET } from "./fresh_set.mjs";
 import { FRESH_SET_2 } from "./fresh_set2.mjs";
 import { FRESH_SET_3 } from "./fresh_set3.mjs";
 import { FRESH_SET_4 } from "./fresh_set4.mjs";
+import { FRESH_SET_5 } from "./fresh_set5.mjs";
 
 const outFile = process.argv.slice(2).find((a) => !a.startsWith("--")) || null;
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") || null;
@@ -21,7 +22,7 @@ const titles = [...new Set([...engine.lib.verses.values(), ...engine.lib.plain].
 const isKjv = (id) => id === "book:kjv" || String(id).startsWith("scripture:");
 
 const rows = [];
-const SET = process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
+const SET = process.argv.includes("--set5") ? FRESH_SET_5 : process.argv.includes("--set4") ? FRESH_SET_4 : process.argv.includes("--set3") ? FRESH_SET_3 : process.argv.includes("--set2") ? FRESH_SET_2 : FRESH_SET;
 // Wrong claims (the headline number): something Yehsa states that the passages or the library do not
 // support. A hedge ("not clear", no label) is never a wrong claim.
 const LIB_TITLES = /\b(?:Tao Te Ching|Tao|Gita|Bhagavad|Dhammapada|Kybalion|Bible|Proverbs|Psalms?|Matthew|Romans|James|Ecclesiastes|Exodus|Isaiah|John|Genesis|Leviticus|Hermetica|Thrice-Greatest Hermes|Barddas|Constitution|Great War|ATP|survival manual|Library)\b/i;
@@ -35,6 +36,8 @@ const UNSUPPORTED = [
 ];
 function unsupportedLines(r) {
   const out = [];
+  // The side-by-side compare's shared-word line ("the quoted passages both speak of X").
+  for (const sec of r?.sections || []) if (/both speak of/.test(sec.text || "")) out.push(`shared-word reading: ${String(sec.text).slice(0, 80)}`);
   for (const a of r?.reasoning?.analysis || []) {
     const t = String(a.text || "");
     for (const [rx, why] of UNSUPPORTED) if (rx.test(t)) { out.push(`${why}: ${t.slice(0, 80)}`); break; }
@@ -59,6 +62,11 @@ function wrongClaims(item, r, got) {
     if (miss.length) out.push(`completeness line untrue (missing ${miss.join(", ")})`);
   }
   for (const rx of item.wrongIf || []) if (new RegExp(rx, "im").test(`${said}\n${r.reasoning?.confidence?.level || ""}`)) out.push(`wrongIf ${rx}`);
+  // A source the question described ("the old Chinese classic of the Way") is one it asked for.
+  if (item.described && /Every source you named was quoted/.test(said)) {
+    const cited = (r.citations || []).map((c) => c.sourceId);
+    if (!cited.includes(item.described)) out.push(`completeness claimed, ${item.described} (described) not quoted`);
+  }
   // "High" with a named source or an asked place not quoted is a claim of certainty the answer lacks.
   if (r.reasoning?.confidence?.level === "High") {
     const cited = (r.citations || []).map((c) => c.sourceId);
@@ -109,6 +117,7 @@ for (const item of SET) {
     // A book that is in the library but had no passage found: said as a search result, not an absence.
     const body = (r?.sections || []).filter((s, i) => i > 0).map((s) => s.text).join("\n");
     const ok = new RegExp(`(?:couldn't find|could not find|found nothing)[^\\n]{0,120}(?:${item.cantFind})`, "i").test(body);
+    if (ok && item.asWritten && !new RegExp(`(?:couldn't find|could not find)[^\\n]{0,160}\\b${item.asWritten}\\b`, "i").test(body)) fails.push(`subject not as written (${item.asWritten})`);
     checks.cantFind = ok;
     if (!ok) fails.push("no 'couldn't find' naming it");
     if (item.noQuotes && (r?.passages || []).length) fails.push(`quoted ${r.passages.length} off-topic passages`);

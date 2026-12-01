@@ -156,7 +156,7 @@ import { libraryAnswer as bookAnswer } from "../../symbolic/library/library_answ
 import { relationAnswer, relationClarify } from "../../symbolic/reasoning/relation.js";
 import { routeAsk } from "../../symbolic/reasoning/ask_route.js";
 import { probePlan } from "../../symbolic/reason/plan.js";
-import { probeSaysNone } from "../../symbolic/reason/reason.js";
+import { probeSaysNone, singleSourceReads } from "../../symbolic/reason/reason.js";
 import { isExactRef } from "../../symbolic/library/exact_ref.js";
 import { compareAnswer } from "../../symbolic/reasoning/compare_sources.js";
 import { reasonedAnswer, synthesize } from "../../symbolic/reasoning/doc_reasoner.js";
@@ -1252,7 +1252,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     // answered from the book or document itself, never from a web search.
     // R17: "navigate to the X file" / "go to chapter 3 of X" is read as "open X" by the book routes.
     const effectiveForRoutes = bound?.family === "library" && bound.action === "route" ? `open ${bound.bare}` : effective;
-    // Settings > "Reasoning across books (experimental)", off by default: off, Ask is exactly the core
+    // Settings > "Reasoning across books (experimental)", on by default since v5: off, Ask is exactly the core
     // path it was before reasoning (no plan, no probe); on, reasoning runs in conservative mode.
     const reasoningOn = reasoningAcrossBooksOn();
     const routed = preRouteSkips(bound, "book-routes") ? null : routeAsk(effectiveForRoutes, { entries: libraryEntriesNow(), recentFound: lastFound.current, docs: savedDocs(), reasoning: reasoningOn });
@@ -1265,7 +1265,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     const probe = reasoningOn && !skipReason && !preRouteSkips(bound, "book-routes") && (!route || (route.kind === "book" && route.book?.entry)) ? probePlan(effective, { entries: libraryEntriesNow() }) : null;
     if (probe) {
       reasonOnPhone(effective, probe).then((got) => {
-        if (!probeSaysNone(got?.result)) {
+        // v5: a one-source subject question (any book, manual or saved document but the first-aid
+        // manual) is answered by reading that source: its quotes, or "I couldn't find a passage".
+        if (!probeSaysNone(got?.result) && !(singleSourceReads(probe) && got?.result?.answered)) {
           runAsk(raw, { speak, skipReason: true });
           return;
         }
@@ -1287,6 +1289,12 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       pushMessage({ role: "you", text: typed });
       setPhase("ready");
       const { req } = wantsBook;
+      if (wantsBook.ambiguous?.length) {
+        // v5: two saved documents fit the name: ask which, never pick one by score.
+        const titles = wantsBook.ambiguous.map((e) => `"${e.title}"`);
+        pushMessage({ role: "yehsa", text: `"${req.target}" fits more than one saved document: ${titles.slice(0, -1).join(", ")} or ${titles[titles.length - 1]}. Which one do you mean? Ask again with its title.` });
+        return;
+      }
       if (wantsBook.entry) {
         const msg = pushMessage({ role: "yehsa", text: `Opening "${wantsBook.entry.title}"...` });
         loadBook(wantsBook.entry.id).then((book) => {

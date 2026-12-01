@@ -246,6 +246,44 @@ Blind score of nr3: 30 wrong claims, 27 unsupported, so reasoning is not the def
   the library, High with a named source or place missing) and, apart from them, unsupported lines
   (labels, "not clear" verdicts, merged lines, definitions, relations).
 
+## v5: on by default, the answering passage, no filler
+
+Blind v2 on nr4 (45fc832): switch ON beat OFF, so "Reasoning across books (experimental)" is now
+**on by default** (an install with no saved value gets ON; a saved "off" is kept; the switch stays in
+Settings). Changes, all general (no per-question rules):
+
+- **Retrieval of the answering passage.** Intent vectors come from the subject as written (`about`,
+  question frame stripped), candidates are re-ranked mostly by meaning (0.55 meaning, 0.35 words,
+  0.1 BM25), the top-3 meaning candidates are always considered, a sentence clearly closer in meaning
+  than the best word match gets a bonus, and a small fixed table maps modern words to the old
+  translations' wording (worry → "take thought", tomorrow → morrow, love → charity, money → mammon).
+  Meaning-only admission (cos ≥ 0.72) is for a book the question names, never library-wide.
+- **Relevance floor** (`namesSubject`, evidence.js). In a named book, a quote must name the subject
+  (the word, its family, an old-translation word) or be close in meaning (cos ≥ 0.72); a dictionary
+  synonym counts only with cos ≥ 0.515 (other-sense synonyms, "calamity"/"violence" for "storm",
+  measured 0.50–0.51; a thin margin, tuned on sets 1–5). Library-wide, a quote must cover half the
+  asked words. A book left with nothing gets "I couldn't find a passage in X on <subject as written>."
+- **Agreement rule.** Same subject, same polarity and same directive kind across sources (both forbid,
+  both command, both praise/overcome), same object family; still quote-only. Two exact places in one
+  book become two sides. New readings: "see that none / to no man" forbid; "trust in the LORD" command;
+  render / recompense / repay / avenge, honour, forgive/pardon word families.
+- **Side-by-side fallback** (compare_sources.js, both modes): no "the quoted passages both speak of X"
+  line; ranked on the topic alone; a quote must name the topic or it is a "couldn't find" line; quotes
+  from the index or a saved document are marked verified.
+- **Routing.** A one-source subject question (a single book, the survival manual, a saved document
+  called by part of its title, "In the X, ..." forms) is answered by reasoning (`singleSourceReads`);
+  the first-aid manual (ATP 4-02.11) stays with core answers. More verbs mark a question about a book's
+  contents ("does the Quran forbid ...") so books not in the library get "not in your library".
+- **Named documents.** A name two saved documents share ("the Wells book") is resolved by the asked
+  subject when one title names it; otherwise Yehsa asks which document, never picks one by score.
+- **Described books.** "The old Chinese classic of the Way", "the Buddhist book of verses", "the Hindu
+  scripture", "the Welsh bardic book" are read as those books. Any other description ("the old Egyptian
+  text") is reported as not identified, and "Every source you named was quoted" is not claimed.
+- **Mead's Hermetica.** Footnotes (a note number with no full stop) and Mead's essay voice (scholars,
+  schools, "I have added", "may be seen", glosses such as "Reason or Logos") are not quoted as the text.
+
+Set 5 (`eval/reasoning/fresh_set5.mjs`, 36 items) was written and scored before any v5 change.
+
 ## Where it runs
 
 * `routeAsk` (`symbolic/reasoning/ask_route.js`): section -> compare (now carries a reasoning plan) ->

@@ -155,8 +155,10 @@ export function ruleBacked(f) {
   if (f.how !== "stance" || !/^(?:agree|disagree)$/.test(f.verdict) || !f.lead) return false;
   const L = f.lead;
   if (L.cross) return false;
-  // Both sides overcome the same thing ("overcome evil with good" / "overcome evil by good"): agree only.
-  if (f.verdict === "agree" && L.a?.how === "overcome" && L.b?.how === "overcome") return true;
+  // Both sides overcome the same thing ("overcome evil with good" / "overcome evil by good"), or both
+  // speak well of the same thing in a strict reading ("Happy is the man that findeth wisdom" / "Wisdom
+  // is the principal thing"): agree only.
+  if (f.verdict === "agree" && L.a?.how === L.b?.how && /^(?:overcome|praise)$/.test(L.a?.how || "")) return true;
   if (!(HP_HOWS.has(L.a?.how) && HP_HOWS.has(L.b?.how) && (f.verdict === "agree" ? L.a.how === L.b.how : L.a.how !== L.b.how))) return false;
   // The same order given of different things is not agreement ("love thy neighbour" / "love your enemies").
   if (f.verdict === "agree") {
@@ -457,7 +459,10 @@ export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_
         const book = /^scripture:/.test(g.source.id || "") ? String(g.source.id).slice(10).split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : null;
         const name = book || (g.source.id === "book:kjv" ? "the Bible" : shortTitle(g.source.title));
         if (conservative) {
-          const line = `I couldn't find a passage in ${name} on ${it.focusWord}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`;
+          // v5: the subject as the question wrote it ("the meek", "punishment for injury"), not search stems.
+          const asked = (it.intent.about || "").trim();
+          const said = asked && asked.split(/\s+/).length <= 8 ? asked : it.focusWord;
+          const line = `I couldn't find a passage in ${name} on ${said}${intents.length > 1 ? ` for part ${ii + 1}` : ""}.`;
           if (!foundSources.has(g.source.id) && !emptyNamed.some((x) => x.name === name)) emptyNamed.push({ name, word: it.focusWord });
           if (!cantFind.includes(line)) cantFind.push(line);
         } else if (!foundSources.has(g.source.id)) {
@@ -492,7 +497,7 @@ export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_
   if (conservative) {
     // High only when every named source and every asked place was quoted, no quote is loose, and the
     // answer has at least one rule-backed line (every line it has is rule-backed in this mode).
-    const allFound = !short.length && !cantFind.length && !emptyNamed.length && !missing.length && (!requested || foundSources.size >= requested);
+    const allFound = !short.length && !cantFind.length && !emptyNamed.length && !missing.length && !plan.described?.length && (!requested || foundSources.size >= requested);
     if (!quotes.length || short.length || cantFind.length) level = "Low";
     else if (allFound && !weakQuotes && analysis.length) level = "High";
     else level = "Moderate";
@@ -509,7 +514,9 @@ export function synthesize(plan, intents, { missing = [], mode = DEFAULT_REASON_
   if (requested) {
     const named = [...new Set(intents.flatMap((it) => it.groups.filter((g) => !g.bridge).map((g) => g.source)).filter((x) => foundSources.has(x.id)).map((x) => shortTitle(x.title)))];
     const allQuoted = !emptyNamed.length && foundSources.size >= requested && !missing.some((m) => /^(?:not-in-library|not-on-phone|line-not-found)$/.test(m.reason));
-    if (!short.length && !cantFind.length && allQuoted) notes.unshift("Every source you named was quoted.");
+    // v5: a book the question described without naming one here: no claim that every source was quoted.
+    if (plan.described?.length) notes.unshift(`${named.length ? `Quoted: ${list(named)}. ` : ""}I couldn't tell which book you meant by "${plan.described[0].replace(/^(?:the|that|this|an?)\s+/i, "the ")}", so I did not quote it.`);
+    else if (!short.length && !cantFind.length && allQuoted) notes.unshift("Every source you named was quoted.");
     // Every source quoted, one part with nothing: say both, plainly.
     else if (allQuoted) notes.unshift(`Every source you named was quoted, but not for every part of the question.`);
     else {

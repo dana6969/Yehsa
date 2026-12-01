@@ -96,12 +96,12 @@ test("switch off: Ask routes exactly as before reasoning (no plan anywhere)", ()
   assert.ok(routeAsk("Do Proverbs and the Dhammapada agree about anger?", { entries }).plan);
 });
 
-test("the switch: off by default, persisted, under Intelligence & Learning on the Helpers screen", () => {
+test("the switch: on by default (v5), persisted, under Intelligence & Learning on the Helpers screen", () => {
   const setting = fs.readFileSync("src/phone/reasoning_setting.js", "utf8");
   assert.match(setting, /REASONING_SETTING_LABEL = "Reasoning across books \(experimental\)"/);
-  assert.match(setting, /^let on = false;$/m, "off by default");
+  assert.match(setting, /^let on = true;$/m, "on by default since v5");
   assert.match(setting, /AsyncStorage\.setItem\(REASONING_SETTING_KEY/, "persisted");
-  assert.match(setting, /on = raw === "on"/, "only a saved 'on' turns it on");
+  assert.match(setting, /on = raw !== "off"/, "only a saved 'off' turns it off");
   const intel = nav.SETTINGS_CATEGORIES.find((c) => c.id === "intelligence");
   const item = intel.items.find((i) => i.id === "reasoning");
   assert.equal(item.label, "Reasoning across books (experimental)");

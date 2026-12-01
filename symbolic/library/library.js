@@ -348,7 +348,7 @@ export function bookFromDoc(meta, body) {
 
 // ---------- the list, and finding a book by name ----------
 
-const STOP = new Set(["the", "a", "an", "of", "and", "for", "to", "in", "on", "my", "that", "this", "book", "books", "manual", "document", "pdf", "file", "copy", "guide", "army", "department", "version", "volume", "vol", "edition", "downloaded", "reader"]);
+const STOP = new Set(["the", "a", "an", "of", "and", "for", "to", "in", "on", "my", "that", "this", "book", "books", "manual", "document", "pdf", "file", "copy", "guide", "army", "department", "version", "volume", "vol", "edition", "downloaded", "reader", "excerpt", "doc", "saved"]);
 
 function words(text) {
   return String(text || "").toLowerCase().replace(/[^a-z0-9.\- ]+/g, " ").split(/\s+/).map((w) => w.replace(/^[.-]+|[.-]+$/g, "")).filter((w) => w && !STOP.has(w));
@@ -384,6 +384,22 @@ export function matchTitle(entries, target) {
     if (score > 0 && (!best || score > best.score)) best = { entry, score };
   }
   return best && best.score >= 0.6 ? best : null;
+}
+
+/**
+ * v5: saved documents the name fits equally well ("Wells" for "A Short History of the World (Wells)"
+ * and "Wells on the Rise of Islam"): every document whose title holds the same asked words as the
+ * best match's. One entry when the name picks one document.
+ */
+export function sameNameDocs(entries, target, best) {
+  const want = words(target);
+  const hits = (e) => {
+    const have = new Set([e.title, ...(e.aliases || [])].flatMap(words));
+    return want.filter((w) => have.has(w) || [...have].some((h) => h.length >= 5 && (h.startsWith(w) || w.startsWith(h)))).join(" ");
+  };
+  const mine = hits(best);
+  if (!mine) return [best];
+  return (entries || []).filter((e) => e.kind === "document" && (e.id === best.id || hits(e) === mine));
 }
 
 /** The library list: manuals, bundled books, imported books, downloaded documents. */

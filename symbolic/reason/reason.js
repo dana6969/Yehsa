@@ -11,7 +11,7 @@
 // an embedder, reasonCompose() runs on the word index alone. Pure: no storage, no network, no clock.
 // Never on getMappedAction's path.
 import { bridges } from "./graph.js";
-import { planReasoning, probePlan } from "./plan.js";
+import { planReasoning, probePlan, singleSourceReads } from "./plan.js";
 import { candidatesFor, gatherCandidates, resolveTargets, selectEvidence } from "./evidence.js";
 import { alignIntent } from "./align.js";
 import { verdictOf, sideStance } from "./verdict.js";
@@ -118,6 +118,12 @@ function addVerdicts(plan, intents, { sim = null } = {}) {
         if (old && items.some((e) => e.id !== old.id && NEW_RULE.test(e.text))) {
           v = verdictOf([{ ...sides[0], items: [old] }, { ...sides[0], items: items.filter((e) => e.id !== old.id) }], intent.focus, { against: true });
         }
+        // v5: two exact places in one book ("Psalm 150:6 and Psalm 117:1") are two sides.
+        const exact = items.filter((e) => e.exact);
+        const at = (e) => (/\d+:\d+(?:-\d+)?/.exec(String(e.where || "")) || [""])[0];
+        if (!v && exact.length >= 2 && new Set(exact.map(at)).size >= 2) {
+          v = verdictOf(exact.slice(0, 3).map((e) => ({ label: `${sides[0].label} ${at(e)}`.trim(), sourceId: `${sides[0].sourceId}#${at(e)}`, items: [e] })), intent.focus, { sim });
+        }
       }
     }
     const covered = new Set(v ? v.evidence : []);
@@ -136,7 +142,7 @@ function addVerdicts(plan, intents, { sim = null } = {}) {
   }
 }
 
-export const REASON_VERSION = "nr4";
+export const REASON_VERSION = "nr5";
 
 // The word as written: in the quotes first (so "speaks of X" names a word the quote has), then the question.
 function surface(s, items, question) {
@@ -306,4 +312,4 @@ export function probeSaysNone(result) {
   return Boolean(result && (result.reasoning?.insufficient || result.reasoning?.nothingFound) && !(result.passages || []).length);
 }
 
-export { planReasoning, probePlan };
+export { planReasoning, probePlan, singleSourceReads };

@@ -13,12 +13,27 @@ import { findSection } from "../docs/section_ref.js";
 import { stem as bmStem } from "../reasoning/bm25.js";
 import { scoreAll, topK } from "../meaning/int8_index.js";
 import { contentStems, readClaim } from "./claims.js";
-import { stanceOn } from "./stance.js";
+import { stanceOn, wordIs } from "./stance.js";
 import { docFreq, neighbours, synonyms } from "./graph.js";
 import { bibleBookSource } from "./sources.js";
 import { display, norm, sentenceSpans, unitSpans, verifySpan } from "./sentences.js";
 
+// v5: does the sentence name the asked subject: the word or its family, a fixed old-translation
+// word (ARCHAIC), or a dictionary synonym the meaning model also reads as on topic? A synonym in
+// another sense ("calamity" for "storm", "bear" the animal for "bear arms") does not count.
+export function namesSubject(text, focus, cos = null) {
+  const want = (focus || []).filter((t) => t && t.length >= 3);
+  if (!want.length) return true;
+  const words = String(text || "").split(/[^A-Za-z']+/).filter((w) => w.length >= 3);
+  return want.some((t) => words.some((w) => wordIs(w, t, { syn: false })
+    || (ARCHAIC[t] || ARCHAIC[baseOf(t)] || []).some((a) => wordIs(w, a, { syn: false }))
+    || (cos != null && cos >= EVIDENCE.subjectSynCos && (wordIs(w, t) || synonyms(t).concat(synonyms(baseOf(t))).some((y) => wordIs(w, y, { syn: false }))))));
+}
+
 export const EVIDENCE = Object.freeze({
+  subjectSynCos: 0.515, // v5: a quote naming the subject only by a dictionary synonym needs this much meaning
+                        // (synonyms in another sense, "calamity"/"violence" for "storm", measured 0.50-0.51;
+                        // same-sense ones, "boastful" for "pride", 0.52 and up). Tuned on sets 1-5: a thin margin.
   perSource: 3,      // evidence sentences kept per (intent, source)
   synonymCos: 0.5,   // meaning floor when the sentence names the idea only by a dictionary synonym
   perSourceConflict: 5, // more when one source is asked whether it contradicts itself
@@ -26,7 +41,8 @@ export const EVIDENCE = Object.freeze({
   libraryBest: 5,    // sources kept for a whole-library question
   minCos: 0.6,       // bge-small cosine below which a sentence does not count as on topic by meaning
   fallbackCos: 0.76,  // a book asked by name with no sentence on every word: its nearest sentence this close still counts
-  strongCos: 0.78    // a sentence this close in meaning counts even with only related words
+  strongCos: 0.78,   // a sentence this close in meaning counts even with only related words
+  denseCos: 0.72     // v5: a sentence this close to the part's own subject counts with no shared word
 });
 
 const lineNorm = (t) => String(t || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -138,13 +154,22 @@ export function hasStem(stems, t) {
 }
 
 /** Focus words as groups (a word with its dictionary synonyms) plus weighted related words from the graph. */
+// v5: modern words the old translations in the library say otherwise (KJV "morrow", "charity", "take
+// thought"; Legge, Muller, Arnold), as extra synonyms of the asked word. Small and fixed.
+const ARCHAIC = {
+  tomorrow: ["morrow"], worry: ["thought", "careful"], worrying: ["thought", "careful"], worri: ["thought", "careful"],
+  anxious: ["careful", "thought"], anxieti: ["careful", "thought"], love: ["charity"], loving: ["charity"],
+  old: ["age", "year"], age: ["year", "old"], forgiv: ["forgive"], forgive: ["forgiveth"], money: ["silver", "riches", "mammon"],
+  you: ["thou", "thee", "ye"], your: ["thy", "thine"], yourself: ["thyself"], neighbor: ["neighbour"], honor: ["honour"]
+};
 export function expandFocus(focus) {
   const groups = [];
   const weights = new Map();
   const related = new Set();
   for (const t of focus) {
     // The dictionary's synonyms that this library actually uses most, a few only.
-    const syn = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 6);
+    const dict = (synonyms(t).length ? synonyms(t) : synonyms(baseOf(t))).filter((s) => docFreq(s) >= 3).sort((a, b) => docFreq(b) - docFreq(a) || (a < b ? -1 : 1)).slice(0, 6);
+    const syn = [...new Set([...(ARCHAIC[t] || ARCHAIC[baseOf(t)] || []), ...dict])].filter((x) => x !== t);
     groups.push([t, ...syn]);
     weights.set(t, 1);
     for (const s of syn) if (!weights.has(s)) weights.set(s, 0.7);
@@ -344,6 +369,7 @@ const APPARATUS = /\b(?:cf\.|ibid\.?|op\. cit|footnote|translator'?s note|editor
 // the translation, garbled Greek). Read at retrieval, so none is ever quoted as the book's text.
 const FRONT = /\b(?:commentary|commentaky|introduction|preface|prolegomena|contents|index|title page|opening)\b/i;
 const EDITOR = /\b(?:treatise|MSS?\.|Reitzenstein|Parthey|M[eé]nard|Patrizzi|Flussas|Trismegistic literature|Hermetic literature|the Corpus|presum-?\s?ably|we have (?:already )?seen|the play is on|our (?:sermon|treatise|text|author|writer|document)|the (?:writer|author|editor|translator)|literally|i\.\s?e\.|sc\.|lit\.|ab Ithel|edited by|printed (?:for|by)|published (?:for|by)|all rights reserved|Welsh MSS|transcrib\w*)\b/i;
+const MEAD = /\b(?:Hellenistic|theolog\w*|theosoph\w*|aeonolog\w*|Gnostics|Gnostic (?:theosophy|systems?|schools?|tradition)|Christian|followers of the Doctrine|the Doctrine of Thrice|I have (?:accordingly|throughout|added|translated|rendered|ventured)|may be seen|it is evident|the reader|we (?:may|find|shall see)|scholars?|Plutarch|Philo|Iamblichus|Porphyry|Platonic|Neoplatonic|Stobaeus|Lactantius|Cyril|Augustine|Codex|Excerpts? from|Fragments? (?:of|from)|the (?:Greek|Coptic|Latin) (?:text|version|original)|Old Old Path|Archaic Wisdom|par excellence|that is to say|heart of a Jew|this dire event|is the doctrine|as they call it|Therapeut\w*|Alexandria|Sophiamythus|Egyptian modes|derived (?:its|from)|was a common|in my (?:opinion|view|translation)|I (?:have (?:given|shown|tried|already|said)|believe|think|would|am inclined|suppose|venture))\b|^It was an? \w+|\b(?:Reason|Fullness|Mind|Word|Light|Life|Good|Monad|Aeon|Æon|Cosmos) or (?:Logos|Pleroma|Nous|Verbum|Agathon|Aion)\b/i;
 const ENGLISH = /^(?:the|and|of|to|is|in|that|it|he|his|a|an|be|not|for|with|which|as|are|was|by|all|this|from|unto|they|thou|thy|i|my|shall|have|him|them|but|or|who|what|will|through|on|at|no|so|if|its|their|there|when|one|we|you|me|her|she|do|has|had|were)$/i;
 export function isPrimary(source, chunk, raw) {
   const id = String(source?.id || "");
@@ -351,6 +377,9 @@ export function isPrimary(source, chunk, raw) {
   if (FRONT.test(String(chunk?.ref || "").replace(/,? part \d+.*$/, ""))) return false;
   // The editors' voice is read in the two books printed with long editorial matter.
   if (/^(?:book:hermetica|book:barddas)$/.test(id) && EDITOR.test(raw)) return false;
+  // v5: Mead's footnotes ("2 The idea of the Logos was ...": a note number, no full stop) and his own
+  // essays around the sermons (scholars, schools, "may be seen", "I have added").
+  if (id === "book:hermetica" && (/^\s*\d{1,2}\s+[A-Z]/.test(String(raw || "")) || MEAD.test(raw))) return false;
   const words = String(raw || "").split(/[^A-Za-z']+/).filter(Boolean);
   if (words.length >= 16 && words.filter((w) => ENGLISH.test(w)).length / words.length < 0.12) return false;
   return true;
@@ -407,11 +436,15 @@ export function candidatesFor(source, focus, { queryVector = null, scripture = n
   for (const [key, c] of found) if (APPARATUS.test(c.span.raw) || !isPrimary(source, c.chunk, c.span.raw)) found.delete(key);
   const list = [...found.values()].map((c) => ({ ...c, spk: said(c), pre: c.cov + 0.15 * Math.min(1, c.rel) + Math.min(1, c.bm25 / 15) * 0.4 + (c.cos != null ? c.cos : 0) + said(c) }));
   list.sort((a, b) => b.pre - a.pre || a.span.raw.length - b.span.raw.length);
-  return list.slice(0, k).map((c) => item(source, c.chunk, c.span, { cov: c.cov, rel: c.rel, bm25: c.bm25, cos: c.cos, exact: false, spk: c.spk || 0, speaker: labels?.get(c.chunk.id) || null }));
+  // v5: the passages nearest in meaning always reach scoring, even when many share a word and they
+  // share none ("the result of what we have thought" for "the mind as the source of what we are").
+  const top = list.slice(0, k);
+  const dense = list.filter((c) => c.cos != null && !top.includes(c)).sort((a, b) => b.cos - a.cos).slice(0, 3);
+  return [...top, ...dense].map((c) => item(source, c.chunk, c.span, { cov: c.cov, rel: c.rel, bm25: c.bm25, cos: c.cos, exact: false, spk: c.spk || 0, speaker: labels?.get(c.chunk.id) || null }));
 }
 
 /** Final score with meaning when available; null when the sentence is not on topic. */
-export function scoreCandidate(c, passageVector, queryVector) {
+export function scoreCandidate(c, passageVector, queryVector, { dense = true } = {}) {
   let cos = c.cos;
   if (cos == null && queryVector && typeof passageVector === "function") {
     const v = passageVector(c.text);
@@ -425,8 +458,12 @@ export function scoreCandidate(c, passageVector, queryVector) {
   if (cos != null) {
     // Every asked idea named (a dictionary synonym at least): a lower meaning floor; otherwise minCos.
     if (cos < (lex >= 0.6 ? EVIDENCE.synonymCos : EVIDENCE.minCos) && lex < 1) return null;
-    if (!lex && !(c.rel && cos >= EVIDENCE.strongCos)) return null;
-    return { cos, score: 0.5 * lex + 0.15 * Math.min(1, (c.bm25 || 0) / 15) + 0.35 * Math.max(0, Math.min(1, (cos - 0.5) / 0.3)) };
+    // v5: a passage that answers in other words ("a soft answer turneth away wrath", "no thought for the
+    // morrow") is taken on meaning alone when it is this close to the part's own subject.
+    if (!lex && !(c.rel && cos >= EVIDENCE.strongCos) && !(dense && cos >= EVIDENCE.denseCos)) return null;
+    // v5: meaning weighs more than shared words, so a verse that only shares a word ranks below the
+    // one that answers.
+    return { cos, score: 0.35 * lex + 0.1 * Math.min(1, (c.bm25 || 0) / 15) + 0.55 * Math.max(0, Math.min(1, (cos - 0.5) / 0.35)) };
   }
   if (lex < 0.5) return null;
   return { cos: null, score: 0.75 * lex + 0.25 * Math.min(1, (c.bm25 || 0) / 15) };
@@ -533,7 +570,8 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       if (!c.verified) continue;
       const pair = plan?.intents?.[slot.intent]?.pair;
       if (pair && c.cov < 1) continue; // two ideas: "both" sentences name both, each side names its own
-      const s = scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector);
+      // Meaning alone admits a passage only in a source the question names, never across the library.
+      const s = scoreCandidate(c, passageVector, gathered.intentVectors?.[slot.intent] || queryVector, { dense: plan?.scope !== "library" });
       if (s && c.spk) s.score += c.spk * 0.5;
       if (!s) continue;
       if (qPairs.size) {
@@ -546,6 +584,10 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
       if (it && /^(?:agree|conflict|compare)$/.test(it.kind) && (it.focusBy?.[slot.target.source.id] || it.focus || []).some((t) => stanceOn(c.raw, t).pol)) s.score += 0.1;
       scored.push({ ...c, ...s, claim: readClaim(c.raw) });
     }
+    // v5: a passage clearly closer in meaning to the part's subject than every passage that only
+    // shares its words is the one that answers it: it goes first.
+    const lexCos = Math.max(-1, ...scored.filter((c) => c.cov > 0 && c.cos != null).map((c) => c.cos));
+    if (lexCos > -1) for (const c of scored) if (c.cos != null && c.cos >= lexCos + 0.06) c.score += 0.25;
     scored.sort((a, b) => b.score - a.score);
     // One source asked whether it contradicts itself: read across kinds of statement (a command, a
     // prohibition, a plain statement, a negated one) instead of the five most similar sentences.
@@ -594,8 +636,30 @@ export function selectEvidence(gathered, { queryVector = null, passageVector = n
     // Still nothing in a book the question names: the sentence of that book nearest in meaning, when
     // the meaning model reads it as clearly on topic, is quoted (marked as loosely on topic) instead.
     if (!chosen.length && plan?.scope !== "library" && (!slot.side || slot.side === "both")) {
-      const near = slot.candidates.filter((c) => c.verified && c.cos != null && c.cos >= EVIDENCE.fallbackCos).sort((a, b) => b.cos - a.cos)[0];
+      // v5: and it names the subject (the word, its family or a dictionary synonym): a sentence that is
+      // only near in meaning ("calamity" for "storms") is filler, so the book gets a "couldn't find" line.
+      const near = slot.candidates.filter((c) => c.verified && c.cos != null && c.cos >= EVIDENCE.fallbackCos && namesSubject(c.raw, focusHere, c.cos)).sort((a, b) => b.cos - a.cos)[0];
       if (near) chosen.push({ ...near, cos: near.cos, score: 0.35 * near.cos, loose: true, claim: readClaim(near.raw) });
+    }
+    // v5 relevance floor: in a book the question names, a quote that does not name the subject and
+    // that the meaning model does not read as clearly on topic is filler; it is dropped, and a book
+    // left with nothing gets the "couldn't find" line.
+    // At library scope (no book named), one passing shared word is not enough ("train" for "how
+    // vaccines train the immune system"): a quote must cover half the asked words or be close in meaning.
+    if (plan?.scope === "library" && focusHere.length >= 3) {
+      for (let i = chosen.length - 1; i >= 0; i--) {
+        const c = chosen[i];
+        if (c.exact || c.byRef || (c.cov ?? 1) >= 0.5 || (c.cos != null && c.cos >= EVIDENCE.denseCos)) continue;
+        chosen.splice(i, 1);
+      }
+    }
+    if (plan?.scope !== "library" && focusHere.length && !(intent?.lines?.length)) {
+      for (let i = chosen.length - 1; i >= 0; i--) {
+        const c = chosen[i];
+        if (c.exact || c.byRef) continue;
+        if (namesSubject(c.raw, focusHere, c.cos) || (c.cos != null && c.cos >= EVIDENCE.denseCos)) continue;
+        chosen.splice(i, 1);
+      }
     }
     kept.push({ ...slot, evidence: chosen });
   }

@@ -18,6 +18,7 @@ import { scriptureContext } from "../scripture_guard.js";
 import { isEmergency } from "../emergency_cue.js";
 import { calculate } from "../calculator.js";
 import { parseExactRefs } from "../library/exact_ref.js";
+import { matchTitle, sameNameDocs } from "../library/library.js";
 import { parseSectionRef } from "../docs/section_ref.js";
 import { contentStems } from "./claims.js";
 import { BIBLE_NAMES, WHICH_BOOK, absentNames, authorsIn, bibleBooksIn, quotedLines, speakersIn, withSectionRefs } from "./names.js";
@@ -89,6 +90,23 @@ function stripNames(text, sources) {
   const aliases = sources.flatMap((s) => s.aliases || []).sort((a, b) => b.length - a.length);
   for (const a of aliases) t = t.replace(new RegExp(`\\b${esc(a)}\\b`, "ig"), " ");
   return t;
+}
+
+/**
+ * v5: the subject of one clause as the user wrote it ("how to turn away wrath", "worrying about
+ * tomorrow"): source names, places and the question frame ("what does X say about") removed. Read for
+ * that part's own meaning vector (retrieval of the passage that answers it) and shown in "couldn't
+ * find" lines as written.
+ */
+export function subjectText(clause, sources, extraNames = []) {
+  let t = stripNames(clause, sources);
+  for (const n of extraNames) if (n) t = t.replace(new RegExp(`\\b${esc(n)}(?:['’]s)?\\b`, "ig"), " ");
+  t = maskManuals(t).replace(MANUAL_NO, " ").replace(/#+(?:\s*#+)*/g, " ").replace(EXACT_REF, " ")
+    .replace(/\b(?:chapter|chapters|verse|verses|paragraph|stanza|page|article|section|amendment)\s+[\divxlc]+(?:\s*[-–]\s*\d+)?\b|\b\d{1,3}(?::\d{1,3}(?:\s*[-–]\s*\d{1,3})?)?\b/gi, " ")
+    .replace(/["“”‘’]/g, " ").replace(/\s+/g, " ").trim();
+  const frame = /^(?:(?:and|but|so|also|then)\s+)?(?:(?:which|what)\s+(?:of\s+)?(?:my\s+|the\s+|these\s+)?(?:books?|texts?|sources?|documents?)\s+(?:in\s+my\s+library\s+)?(?:explains?|says?|talks?\s+about|mentions?|describes?|covers?|teach(?:es)?|tells?(?:\s+me)?)\s+(?:about\s+)?|(?:what|how|why|where|when|who|which|does|do|did|is|are|can|could|would|will|should)\b[^?]*?\b(?:say|says|said|teach|teaches|tell|tells|write|writes|mean|means|speak|speaks|think|thinks|agree|agrees|disagree|compare)\b\s*(?:anything\s+)?(?:about|on|of|regarding|concerning|with|that)?\s*|(?:in|according to|per)\b[^,]*,\s*(?:what|how)\s+(?:is|are|does|do)\s+(?:said|it say|they say)?\s*(?:about|on|of)?\s*|(?:compare|contrast)\s+(?:the\s+)?(?:and\s+)?(?:on|about)?\s*)/i;
+  t = t.replace(frame, "").replace(/^(?:the|and|of|on|about|in|a|an)\s+(?=\S)/i, (m) => (/^(?:the|a|an)\s/i.test(m) ? m : "")).replace(/\s*\b(?:according to|in|of|from)(?:\s+(?:the|my))?\s*[?.!]*$/i, "").replace(/[?.!,;:\s]+$/g, "").trim();
+  return t.length >= 3 ? t : "";
 }
 
 /** The subject words of one clause (stems), source names and frame words removed. */
@@ -339,7 +357,8 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
       const distinct = new Set(Object.values(per).map((f) => f.join(" ")));
       if (Object.keys(per).length >= 2 && distinct.size >= 2) focusBy = per;
     }
-    const intent = { kind, text: clause, focus, focusBy, pair, sources: ids, refs, speakers, lines: myLines.map((l) => l.line), absent: ownAbsent.map((a) => a.name), against: null };
+    const about = subjectText(lineFree, named, [...sec.names, ...ownAbsent.map((a) => a.name), ...absent.flatMap((a) => [a.name.replace(/^the\s+/i, ""), ...(a.owner ? [a.owner] : [])])]);
+    const intent = { kind, text: clause, about, focus, focusBy, pair, sources: ids, refs, speakers, lines: myLines.map((l) => l.line), absent: ownAbsent.map((a) => a.name), against: null };
     // A clause that answers, reverses or is weighed against the one before ("and what does Jesus say
     // instead?", "how does Krishna answer him?"): its passages are compared with that clause's.
     if (intents.length && (ANSWERS.test(clause) || (kind === "conflict" || kind === "agree") && back && !own.length)) {
@@ -375,7 +394,7 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   let why = null;
   // A book the library lacks counts only when its contents are asked about ("what does Hamlet say",
   // "according to the Analects"), never "who wrote Hamlet?".
-  const aboutContents = /\b(?:say|says|said|teach|teaches|taught|according to|agree|agrees|disagree|compare|contradict|describe|describes|tell|tells|mean|means|quote|in the|view|views|position|stance|think|thinks|claim|claims|argue|argues|state|states|hold|holds)\b/i.test(raw);
+  const aboutContents = /\b(?:say|says|said|teach|teaches|taught|according to|agree|agrees|disagree|compare|contradict|describe|describes|tell|tells|mean|means|quote|in the|view|views|position|stance|think|thinks|claim|claims|argue|argues|state|states|hold|holds|forbid|forbids|prohibit|prohibits|allow|allows|permit|permits|command|commands|require|requires|condemn|condemns|praise|praises|warn|warns|mention|mentions|discuss|discusses|speak|speaks|address|addresses)\b/i.test(raw);
   if (absent.length && aboutContents && (named || library || QWORD.test(raw) || absent.some((a) => a.kind !== "unknown"))) why = "not in the library";
   else if (named + absent.length >= 2 && (reasoningKind || hasCompareCue(raw) || asked.length >= 2 || /\band\b/i.test(raw))) why = "several named sources";
   else if (quotes.length) why = "a book named by a quoted line";
@@ -388,16 +407,20 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
   // Probe only (probePlan): one named source asked about one subject ("what does the Bible say about
   // dinosaurs?"). Routing never sends this to reasoning; the app reads it to say "not enough
   // evidence" when that source has nothing on it, and otherwise gives the ordinary answer.
-  if (!why && single && named === 1 && !refCount && intents.length === 1 && intents[0].focus.length && QWORD.test(raw)) why = "one named source";
+  // v5: also one whole chapter asked about a subject ("what does 1 Corinthians 13 say love is"): the
+  // on-subject verses of that chapter, not its first verse.
+  const chapterOnly = refCount === 1 && Object.values(refs).flat().every((r) => r.chapter != null && r.n == null && r.unit == null);
+  if (!why && single && named === 1 && (!refCount || chapterOnly) && intents.length === 1 && intents[0].focus.length && QWORD.test(raw)) why = "one named source";
   if (!why) return null;
   if (!intents.some((i) => i.focus.length) && !refCount && !absent.length) return null;
   // One source and one exact place only, asked plainly: that is the exact-citation path, not reasoning.
-  if (named === 1 && !absent.length && refCount === 1 && intents.length === 1 && !reasoningKind) return null;
+  if (named === 1 && !absent.length && refCount === 1 && intents.length === 1 && !reasoningKind && why !== "one named source") return null;
   // A plain single Constitution part ("what does the First Amendment say") stays with the section path.
   if (named <= 1 && !absent.length && intents.length === 1 && refCount === 1 && refs[CONSTITUTION_ID] && !reasoningKind) return null;
   const scope = named || absent.length ? "named" : "library";
   return {
     question: raw,
+    described: sec.described || [],
     intents,
     sources,
     absent,
@@ -409,9 +432,39 @@ export function planReasoning(text, { entries = [], single = false } = {}) {
 }
 
 /** A one-source subject question, for the app's "not enough evidence" check; null otherwise. */
-export function probePlan(text, { entries = [] } = {}) {
+export function probePlan(text, { entries = [], entry = null, name = "" } = {}) {
   const p = planReasoning(text, { entries, single: true });
-  return p && p.why === "one named source" ? p : null;
+  if (p) return p.why === "one named source" ? p : null;
+  // v5: a saved document or book called by part of its title ("the canning manual", "my Wells
+  // history"): the name as written is read as that entry, then the question is planned again.
+  const lead = entry && name ? { entry, name } : namedLead(text, entries);
+  if (!lead) return null;
+  const known = entries.map((e) => (e.id === lead.entry.id ? { ...e, aliases: [...new Set([...(e.aliases || []), lead.name])] } : e));
+  const again = planReasoning(text, { entries: known, single: true });
+  return again && again.why === "one named source" && again.sources.length === 1 && again.sources[0].id === lead.entry.id ? again : null;
+}
+
+// "In the canning manual, what does it say about altitude?", "In my Wells history, what happened to
+// Rome?", "What does my canning guide say about jars?": the named part, matched to one library entry.
+export function namedLead(text, entries) {
+  const raw = String(text || "").trim();
+  const m = /^(?:in|from|according to)\s+(?:the|my|your)\s+([^,?]{3,60}?),\s+\S/i.exec(raw)
+    || /\b(?:does|did|do)\s+(?:the|my|your)\s+(.{3,60}?)\s+(?:say|says|teach|tell|mention|explain|describe)\b/i.exec(raw);
+  if (!m) return null;
+  const name = m[1].trim();
+  const hit = matchTitle(entries, name);
+  if (!hit || hit.score < 0.9) return null;
+  if (hit.entry.kind === "document" && sameNameDocs(entries, name, hit.entry).length > 1) return null;
+  return { entry: hit.entry, name };
+}
+
+// The first-aid manual stays with Yehsa's core answers (safety); everything else a one-source subject
+// question names is answered by reading that source (v5).
+const CORE_SOURCES = new Set(["atp:atp-4-02.11"]);
+
+/** v5: a one-source subject question whose answer is the reasoning reading (quotes or "couldn't find"). */
+export function singleSourceReads(plan) {
+  return Boolean(plan && plan.why === "one named source" && plan.sources.length === 1 && !CORE_SOURCES.has(plan.sources[0].id));
 }
 
 export { stem, PLACE };

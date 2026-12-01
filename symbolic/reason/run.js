@@ -25,7 +25,10 @@ export async function runReasoning(plan, io) {
   // Each part of a several-part question gets its own meaning vector, so one part's subject (and the
   // sense of a shared word, "arms" as weapons or as limbs) does not steer the passages read for another.
   let iv = null;
-  if (qv && io.queryVector && (plan.intents.length > 1 || plan.intents.some((i) => i.focusBy))) {
+  // v5: every part (one-part questions too) is read by its own subject as the user wrote it ("how to
+  // turn away wrath"), without the source names and question frame, so the passage that answers it
+  // ranks above passages that only share a word.
+  if (qv && io.queryVector) {
     iv = [];
     for (const it of plan.intents) {
       if (io.deadline && now() > io.deadline) { iv.push(null); continue; }
@@ -34,7 +37,9 @@ export async function runReasoning(plan, io) {
       const own = new Set(contentStems(it.text));
       const ii = plan.intents.indexOf(it);
       const prev = plan.intents[ii - 1];
-      const text = it.focus.some((f) => own.has(f)) ? it.text
+      const aboutStems = new Set(contentStems(it.about || ""));
+      const text = it.about && !it.focusBy && !it.lines?.length && it.focus.some((f) => aboutStems.has(f)) ? it.about
+        : it.focus.some((f) => own.has(f)) ? it.text
         : it.lines?.length ? it.lines.join(" ")
           : prev ? `${prev.lines?.length ? prev.lines.join(" ") : prev.text} ${it.text}` : it.text;
       // eslint-disable-next-line no-await-in-loop

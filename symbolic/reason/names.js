@@ -216,14 +216,33 @@ export const NAMED_SECTIONS = [
 ];
 
 /** The question with each named Bible section followed by its place; names: the section names found. */
+// v5: a book the question describes instead of naming ("the old Chinese classic of the Way", "the
+// Buddhist book of verses"): read as that book. Only clear descriptions of books in the library.
+export const DESCRIBED_SOURCES = [
+  [/\b(?:the\s+)?(?:old\s+|ancient\s+)?(?:chinese\s+)?(?:classic|book)\s+of\s+the\s+way\b|\bthe\s+(?:old\s+|ancient\s+)?chinese\s+classic\b|\bthe\s+(?:old\s+|ancient\s+)?taoist\s+(?:classic|book|text|scripture)\b/i, "Tao Te Ching"],
+  [/\bthe\s+(?:old\s+|ancient\s+)?buddhist\s+(?:book|collection|text|scripture)(?:\s+of\s+(?:verses|sayings))?\b/i, "Dhammapada"],
+  [/\bthe\s+(?:old\s+|ancient\s+)?hindu\s+(?:scripture|poem|book|text)\b|\bthe\s+song\s+celestial\b|\bthe\s+song\s+of\s+god\b/i, "Bhagavad Gita"],
+  [/\bthe\s+(?:old\s+|ancient\s+)?(?:welsh|druid(?:ic)?|bardic)\s+(?:book|text|writings?)\b/i, "Barddas"]
+];
+// A description of a book that names none of the above ("the old Egyptian text", "that medical book").
+export const DESCRIBED_ANY = /\b(?:the|that|this|an?)\s+(?:(?:old|ancient|holy|sacred|famous|other|hindu|buddhist|chinese|indian|egyptian|welsh|army|military|medical|christian|jewish|greek|persian|roman|druid\w*|hermetic|mystical|occult)\s+){1,3}(?:book|classic|text|scripture|scriptures|manual|poem|treatise|writings?|sutra|teachings?)\b/gi;
+
 export function withSectionRefs(text) {
   let out = String(text || "");
   const names = [];
+  for (const [rx, name] of DESCRIBED_SOURCES) {
+    const m = rx.exec(out);
+    if (!m || new RegExp(`\\b${name}\\b`, "i").test(out)) continue;
+    names.push(m[0].replace(/^the\s+/i, ""));
+    out = `${out.slice(0, m.index + m[0].length)} (${name})${out.slice(m.index + m[0].length)}`;
+  }
   for (const [rx, ref] of NAMED_SECTIONS) {
     const m = rx.exec(out);
     if (!m || out.includes(ref)) continue;
     names.push(m[0].replace(/^the\s+/i, ""));
     out = `${out.slice(0, m.index + m[0].length)} (${ref})${out.slice(m.index + m[0].length)}`;
   }
-  return { text: out, names };
+  // Descriptions left that name no book here: the answer must not claim every source was quoted.
+  const described = [...out.matchAll(DESCRIBED_ANY)].map((m) => m[0]).filter((d) => !DESCRIBED_SOURCES.some(([rx]) => rx.test(d)));
+  return { text: out, names, described };
 }
