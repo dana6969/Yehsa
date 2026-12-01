@@ -5,7 +5,7 @@
 // Built-in books and manuals can't be renamed or deleted. Nothing here touches the network; a
 // document download goes through Ask's existing search-and-approve flow.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, SectionList, Text, TextInput, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import VoiceSearchButton from "./VoiceSearchButton.js";
@@ -19,6 +19,14 @@ import { currentImported, currentImportIndex, onImportedChange } from "../../sym
 import { renameBook } from "../../symbolic/library/library_edit.js";
 import { findPages, loadReaderPrefs } from "../../symbolic/library/reader_prefs.js";
 import { libraryCapabilities, libraryIndexStatus } from "../../symbolic/library/index_status.js";
+import { formatIndexGate } from "../../symbolic/docs/index_gate.js";
+import { setIndexPaused, setIndexPolicy, useIndexGate } from "./index_gate.js";
+
+const INDEX_POLICY_CHOICES = [
+  { id: "idle", label: "Whenever idle", hint: "Meaning indexes build whenever you're not using the phone, paced. (Default)" },
+  { id: "charging", label: "While charging", hint: "Meaning indexes build on the charger, or for a book you open, add, or tap Build on." },
+  { id: "manual", label: "Only when I ask", hint: "A meaning index builds only for a book you open, add, or tap Build on." }
+];
 
 const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
 const GROUP_ORDER = ["Books in the app", "Army manuals", "Books you imported", "Downloaded documents"];
@@ -80,6 +88,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
   const display = useDisplay();
   const docs = useDocuments();
   const imported = useImportedIndex();
+  const gate = useIndexGate();
   const reader = useReaderState();
   const [entries, setEntries] = useState(null);
   const [prefs, setPrefs] = useState({ places: {} });
@@ -105,12 +114,33 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
   }, [reader]);
 
   const ctx = indexContext(docs, imported);
-  const docMeta = (entry) => (entry.kind === "document" ? (docs.catalog?.docs || []).find((d) => d.id === entry.docId) || null : null);
+  const docList = docs.catalog?.docs || [];
+  const docMeta = (entry) => (entry.kind === "document" ? docList.find((d) => d.id === entry.docId) || null : null);
   const words = query.trim().toLowerCase();
+  // R16.1 Library layout: sections with counts that fold, compact rows, sort and filter.
+  const [sortBy, setSortBy] = useState("recent");
+  const [show, setShow] = useState("all");
+  const [folded, setFolded] = useState({});
+  const [openRow, setOpenRow] = useState(null);
+  const [showIndexOptions, setShowIndexOptions] = useState(false);
   const groups = useMemo(() => {
     const list = (entries || []).filter((e) => !words || `${e.title} ${e.author || ""} ${(e.aliases || []).join(" ")}`.toLowerCase().includes(words));
     return GROUP_ORDER.map((name) => ({ name, items: list.filter((e) => e.group === name) }));
   }, [entries, words]);
+  const sections = useMemo(() => {
+    const byId = new Map(docList.map((d) => [d.id, d]));
+    const sizeOf = (e) => (e.kind === "document" ? byId.get(e.docId)?.bytes || 0 : 0) || (e.pageCount || 0) * 2000;
+    const recentOf = (e) => Math.max(prefs.places?.[e.id]?.at || 0, e.kind === "document" ? Date.parse(byId.get(e.docId)?.fetchedAt || "") || 0 : 0);
+    const order = {
+      recent: (a, b) => recentOf(b) - recentOf(a) || a.title.localeCompare(b.title),
+      title: (a, b) => a.title.localeCompare(b.title),
+      size: (a, b) => sizeOf(b) - sizeOf(a) || a.title.localeCompare(b.title)
+    }[sortBy];
+    return groups
+      .filter((g) => show === "all" || GROUP_FILTER[show] === g.name)
+      .filter((g) => g.items.length || !words)
+      .map((g) => ({ key: g.name, title: g.name, count: g.items.length, data: folded[g.name] ? [] : [...g.items].sort(order) }));
+  }, [groups, sortBy, show, folded, prefs, docList, words]);
   const last = useMemo(() => {
     const ids = Object.keys(prefs.places || {}).filter((id) => (entries || []).some((e) => e.id === id));
     ids.sort((a, b) => (prefs.places[b].at || 0) - (prefs.places[a].at || 0));
@@ -127,6 +157,8 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
     for (let i = 0; i < entries.length; i += 1) {
       // eslint-disable-next-line no-await-in-loop
       const book = await loadBook(entries[i].id).catch(() => null);
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => setTimeout(resolve, 0)); // one book per turn, so typing stays live
       if (run !== searchRun.current) return;
       const pages = book ? findPages(book.pages, q, 1).sort((a, b) => a - b) : [];
       if (pages.length) hits.push({ entry: entries[i], pages });
@@ -157,6 +189,15 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
     setBusy(null);
   }
 
+  function buildMeaning(entry) {
+    const r = entry.kind === "document"
+      ? documents.buildMeaning(entry.docId)
+      : importedBooks.buildImportedMeaningNow();
+    setMsg(r?.ok !== false
+      ? "Building the meaning index in the background, paced so the phone stays quick. It steps aside while you use the phone; answers use words meanwhile."
+      : "That meaning index can't be built on this phone right now. Answers use words.");
+  }
+
   function remove(entry) {
     confirm(
       `Delete ${entry.title}?`,
@@ -179,9 +220,39 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
     onAsk(/^(find|download|get)\b/i.test(text) ? text : `find ${text}`);
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+  const header = (
+    <View style={styles.headerWrap}>
       <ScreenHeader title="Library" lead="Every book, manual, and document on this phone. Opens offline, with your place kept." onBack={onBack} backLabel={backLabel} />
+      {/* One indexing bar for the whole Library: what it's doing, Pause, and when it may run. */}
+      <View style={[styles.indexBar, { borderColor: display.line }]}>
+        <View style={styles.indexBarTop}>
+          <Ionicons name={gate.paused ? "pause-circle-outline" : gate.running && !gate.reason ? "sync-outline" : "time-outline"} size={18} color={colors.brassText} />
+          <Text style={[styles.statusText, styles.flex]} accessibilityLiveRegion="polite">{formatIndexGate(gate)}</Text>
+        </View>
+        <View style={styles.row}>
+          <Action
+            label={gate.paused ? "Resume indexing" : "Pause indexing"}
+            tone="quiet"
+            onPress={() => setIndexPaused(!gate.paused)}
+            accessibilityHint={gate.paused ? "Lets meaning indexes build again, paced." : "Stops meaning indexing until you resume. Word search keeps working."}
+          />
+          <Action label={showIndexOptions ? "Hide options" : "When to index"} tone="quiet" onPress={() => setShowIndexOptions((v) => !v)} />
+        </View>
+        {showIndexOptions ? (
+          <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="When meaning indexes build">
+            {INDEX_POLICY_CHOICES.map((choice) => (
+              <Action
+                key={choice.id}
+                label={gate.policy === choice.id ? `✓ ${choice.label}` : choice.label}
+                tone={gate.policy === choice.id ? "brass" : "quiet"}
+                onPress={() => setIndexPolicy(choice.id)}
+                accessibilityHint={choice.hint}
+              />
+            ))}
+          </View>
+        ) : null}
+      </View>
+
       {last?.entry ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Continue ${last.entry.title} at page ${last.page}`} onPress={() => openReader(last.entry.id)} style={({ pressed }) => [styles.continue, webPointer, pressed && styles.pressed]}>
           <Ionicons name="bookmark-outline" size={22} color={colors.brassInk} />
@@ -216,7 +287,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
           <Text style={styles.sub}>{found.running ? `Searching ${found.done} of ${found.total}…` : `"${found.query}" is in ${found.hits.length} ${found.hits.length === 1 ? "book" : "books"}`}</Text>
           {found.hits.map(({ entry, pages }) => (
             <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Open ${entry.title} at the first match, page ${pages[0]}`} onPress={() => openReader(entry.id, pages[0], found.query)} style={({ pressed }) => [styles.hit, webPointer, pressed && styles.pressed]}>
-              <Text style={styles.title}>{entry.title}</Text>
+              <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>
               <Text style={styles.meta}>{`${pages.length} ${pages.length === 1 ? "page" : "pages"} · first on page ${pages[0]}`}</Text>
             </Pressable>
           ))}
@@ -231,48 +302,19 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
         </View>
       ) : null}
 
-      {!entries ? <Quiet>Opening the library…</Quiet> : groups.map((g) => (g.items.length || !words) ? (
-        <View key={g.name} style={styles.group}>
-          <Text accessibilityRole="header" style={styles.groupLabel}>{`${g.name.toUpperCase()} (${g.items.length})`}</Text>
-          {g.items.length === 0 && g.name === "Downloaded documents" ? <Quiet>None yet. Find one below, or in Ask: "find the USDA canning guide".</Quiet> : null}
-          {g.items.length === 0 && g.name === "Books you imported" ? <Quiet>None yet. Import an EPUB or TXT below.</Quiet> : null}
-          {g.items.map((entry) => {
-            const can = libraryCapabilities(entry);
-            const status = libraryIndexStatus(entry, ctx);
-            const place = prefs.places?.[entry.id];
-            const working = busy === entry.id;
-            return (
-              <View key={entry.id} style={[styles.book, { borderColor: display.line }]}>
-                {renaming === entry.id ? (
-                  <TextInput accessibilityLabel={`New name for ${entry.title}`} value={draft} onChangeText={setDraft} style={styles.input} autoFocus onSubmitEditing={() => saveName(entry)} />
-                ) : (
-                  <Text style={[styles.title, { fontSize: display.size(16) }]}>{entry.title}</Text>
-                )}
-                <Text style={styles.meta}>{entryMeta(entry, docMeta(entry), place, can)}</Text>
-                <View style={styles.status} accessibilityLabel={`${status.word.label}. ${status.meaning.label}.`}>
-                  <StatusLine state={status.word.state} label={status.word.label} />
-                  <StatusLine state={status.meaning.state} label={status.meaning.label} />
-                </View>
-                {renaming === entry.id ? (
-                  <View style={styles.row}>
-                    <Action label="Save name" disabled={working || !draft.trim()} onPress={() => saveName(entry)} />
-                    <Action label="Cancel" tone="quiet" onPress={() => setRenaming(null)} />
-                  </View>
-                ) : (
-                  <View style={styles.row}>
-                    <Action label={place ? "Continue" : "Read"} onPress={() => openReader(entry.id)} accessibilityHint={`Opens ${entry.title}${place ? ` at page ${place.page}` : ""}. Contents and Find are inside.`} />
-                    {can.rename ? <Action label="Rename" tone="quiet" disabled={working} onPress={() => { setRenaming(entry.id); setDraft(entry.title); }} /> : null}
-                    {can.reindex ? <Action label="Re-index" tone="quiet" disabled={working || status.word.state === "building" || status.meaning.state === "building"} onPress={() => reindex(entry)} /> : null}
-                    {can.remove ? <Action label="Delete" tone="clay" disabled={working} onPress={() => remove(entry)} accessibilityHint="Asks first." /> : null}
-                    {docMeta(entry)?.url ? <Action label="Source" tone="quiet" onPress={() => Linking.openURL(docMeta(entry).url).catch(() => {})} accessibilityHint="Opens where it was downloaded from, in your browser." /> : null}
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      ) : null)}
+      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Show">
+        {SHOW_CHOICES.map((c) => <Chip key={c.id} label={c.label} on={show === c.id} onPress={() => setShow(c.id)} />)}
+      </View>
+      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Sort by">
+        <Text style={styles.chipLead}>Sort</Text>
+        {SORT_CHOICES.map((c) => <Chip key={c.id} label={c.label} on={sortBy === c.id} onPress={() => setSortBy(c.id)} />)}
+      </View>
+      {!entries ? <Quiet>Opening the library…</Quiet> : null}
+    </View>
+  );
 
+  const footer = (
+    <View style={styles.footerWrap}>
       <Text accessibilityRole="header" style={styles.groupLabel}>ADD TO THE LIBRARY</Text>
       <View style={styles.card}>
         <Text style={styles.title}>Download a document</Text>
@@ -285,9 +327,157 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
         <Action label="Sizes and remove all" tone="quiet" onPress={() => onOpenScreen?.("downloads")} accessibilityHint="Each downloaded book's size on this phone, and Remove all." />
       </View>
       <Quiet>Spiritual texts answer in Ask only when you ask a spiritual question. Imported books rank below Yehsa's checked notes.</Quiet>
-    </ScrollView>
+    </View>
+  );
+
+  const renderItem = ({ item: entry }) => {
+    const can = libraryCapabilities(entry);
+    const status = libraryIndexStatus(entry, ctx);
+    const place = prefs.places?.[entry.id];
+    const working = busy === entry.id;
+    const open = openRow === entry.id || renaming === entry.id;
+    const chip = statusChip(status);
+    return (
+      <View style={[styles.book, { borderColor: open ? colors.brass : display.line }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${entry.title}. ${chip.label}.${place ? ` Continue at page ${place.page}.` : ""}`}
+          accessibilityHint={open ? "Hides the actions." : "Shows Read, and the other actions for this book."}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpenRow(open ? null : entry.id)}
+          style={({ pressed }) => [styles.bookRow, webPointer, pressed && styles.pressed]}
+        >
+          <View style={styles.flex}>
+            {renaming === entry.id ? null : <Text style={[styles.title, { fontSize: display.size(16) }]} numberOfLines={2}>{entry.title}</Text>}
+            <Text style={styles.meta} numberOfLines={1}>{entryMeta(entry, docMeta(entry), place, can)}</Text>
+          </View>
+          <View style={[styles.chip, { borderColor: chip.tint }]}>
+            <Ionicons name={chip.icon} size={12} color={chip.tint} />
+            <Text style={[styles.chipText, { color: chip.tint }]}>{chip.short}</Text>
+          </View>
+          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={display.muted} />
+        </Pressable>
+        {open ? (
+          <View style={styles.details}>
+            {renaming === entry.id ? (
+              <TextInput accessibilityLabel={`New name for ${entry.title}`} value={draft} onChangeText={setDraft} style={styles.input} autoFocus onSubmitEditing={() => saveName(entry)} />
+            ) : null}
+            <View style={styles.status} accessibilityLabel={`${status.word.label}. ${status.meaning.label}.`}>
+              <StatusLine state={status.word.state} label={status.word.label} />
+              <StatusLine state={status.meaning.state} label={status.meaning.label} />
+            </View>
+            {renaming === entry.id ? (
+              <View style={styles.row}>
+                <Action label="Save name" disabled={working || !draft.trim()} onPress={() => saveName(entry)} />
+                <Action label="Cancel" tone="quiet" onPress={() => setRenaming(null)} />
+              </View>
+            ) : (
+              <View style={styles.row}>
+                <Action label={place ? "Continue" : "Read"} onPress={() => openReader(entry.id)} accessibilityHint={`Opens ${entry.title}${place ? ` at page ${place.page}` : ""}. Contents and Find are inside.`} />
+                {can.rename ? <Action label="Rename" tone="quiet" disabled={working} onPress={() => { setRenaming(entry.id); setDraft(entry.title); }} /> : null}
+                {can.reindex ? <Action label="Re-index" tone="quiet" disabled={working || status.word.state === "building" || status.meaning.state === "building"} onPress={() => reindex(entry)} /> : null}
+                {(entry.kind === "document" || entry.kind === "imported") && status.meaning.state === "waiting" ? <Action label="Build meaning index" tone="quiet" disabled={working} onPress={() => buildMeaning(entry)} accessibilityHint="Builds this meaning index now, in the background, paced so the phone stays quick." /> : null}
+                {can.remove ? <Action label="Delete" tone="clay" disabled={working} onPress={() => remove(entry)} accessibilityHint="Asks first." /> : null}
+                {docMeta(entry)?.url ? <Action label="Source" tone="quiet" onPress={() => Linking.openURL(docMeta(entry).url).catch(() => {})} accessibilityHint="Opens where it was downloaded from, in your browser." /> : null}
+              </View>
+            )}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  const renderSectionHeader = ({ section }) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${section.title}, ${section.count}`}
+      accessibilityHint={folded[section.key] ? "Shows this section." : "Folds this section away."}
+      accessibilityState={{ expanded: !folded[section.key] }}
+      onPress={() => setFolded((f) => ({ ...f, [section.key]: !f[section.key] }))}
+      style={({ pressed }) => [styles.sectionHead, webPointer, pressed && styles.pressed]}
+    >
+      <Text accessibilityRole="header" style={[styles.groupLabel, styles.flex]}>{`${(SECTION_LABEL[section.title] || section.title).toUpperCase()} (${section.count})`}</Text>
+      <Ionicons name={folded[section.key] ? "chevron-forward" : "chevron-down"} size={18} color={display.muted} />
+    </Pressable>
+  );
+
+  const renderSectionFooter = ({ section }) => {
+    if (folded[section.key] || section.count) return null;
+    if (section.title === "Downloaded documents") return <Quiet>None yet. Find one below, or in Ask: "find the USDA canning guide".</Quiet>;
+    if (section.title === "Books you imported") return <Quiet>None yet. Import an EPUB or TXT below.</Quiet>;
+    return null;
+  };
+
+  return (
+    <SectionList
+      sections={entries ? sections : []}
+      keyExtractor={(entry) => entry.id}
+      renderItem={renderItem}
+      renderSectionHeader={renderSectionHeader}
+      renderSectionFooter={renderSectionFooter}
+      ListHeaderComponent={header}
+      ListFooterComponent={footer}
+      extraData={[openRow, renaming, draft, busy, ctx, prefs]}
+      stickySectionHeadersEnabled={false}
+      keyboardShouldPersistTaps="handled"
+      initialNumToRender={12}
+      maxToRenderPerBatch={10}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === "android"}
+      contentContainerStyle={styles.scroll}
+    />
   );
 }
+
+// Section names on screen (the entry groups themselves are unchanged).
+const SECTION_LABEL = {
+  "Books in the app": "Built-in books",
+  "Army manuals": "Army manuals",
+  "Downloaded documents": "Downloads",
+  "Books you imported": "Imports"
+};
+const GROUP_FILTER = { builtin: "Books in the app", manuals: "Army manuals", downloads: "Downloaded documents", imports: "Books you imported" };
+const SHOW_CHOICES = [
+  { id: "all", label: "All" },
+  { id: "builtin", label: "Built-in" },
+  { id: "manuals", label: "Manuals" },
+  { id: "downloads", label: "Downloads" },
+  { id: "imports", label: "Imports" }
+];
+const SORT_CHOICES = [
+  { id: "recent", label: "Recent" },
+  { id: "title", label: "Title" },
+  { id: "size", label: "Size" }
+];
+
+function Chip({ label, on, onPress }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on, checked: on }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.filterChip, on && styles.filterChipOn, webPointer, pressed && styles.pressed]}
+    >
+      <Text style={[styles.filterChipText, on && styles.filterChipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One compact status chip per row (word and meaning together); the two full lines are in the row's details. */
+export function statusChip(status) {
+  const w = status?.word?.state;
+  const m = status?.meaning?.state;
+  const label = `${status?.word?.label || ""}. ${status?.meaning?.label || ""}`;
+  const counts = /(\d+) of (\d+)/.exec(status?.meaning?.label || "");
+  if (w === "building") return { short: "Indexing words", icon: "sync-outline", tint: colors.brassText, label };
+  if (m === "building") return { short: counts ? `Meaning ${counts[1]}/${counts[2]}` : "Indexing", icon: "sync-outline", tint: colors.brassText, label };
+  if ((w === "ready" || w === "built-in") && (m === "ready" || m === "built-in")) return { short: "Ready", icon: "checkmark-circle-outline", tint: colors.moss, label };
+  if (m === "waiting") return { short: counts ? `Paused ${counts[1]}/${counts[2]}` : "Words ready", icon: "pause-circle-outline", tint: colors.muted, label };
+  if (w === "ready" || w === "built-in") return { short: "Words", icon: "text-outline", tint: colors.muted, label };
+  return { short: "Not indexed", icon: "ellipse-outline", tint: colors.muted, label };
+}
+
 
 function entryMeta(entry, meta, place, can) {
   const format = meta ? (meta.format === "pdf" ? "PDF" : meta.format === "epub" ? "EPUB" : meta.format === "html" ? "Web page" : "Text") : null;
@@ -314,7 +504,22 @@ function StatusLine({ state, label }) {
 }
 
 const styles = themedStyles((c) => ({
-  scroll: { paddingTop: 22, paddingHorizontal: tokens.space.xl, paddingBottom: 120, gap: 10 },
+  scroll: { paddingTop: 22, paddingHorizontal: tokens.space.xl, paddingBottom: 120 },
+  headerWrap: { gap: 10, marginBottom: 4 },
+  footerWrap: { gap: 10, marginTop: 8 },
+  indexBar: { borderWidth: 1, borderRadius: tokens.radius.lg, backgroundColor: c.surface, padding: 12, gap: 8 },
+  indexBarTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  chipLead: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginRight: 2 },
+  filterChip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: c.lineStrong, justifyContent: "center" },
+  filterChipOn: { backgroundColor: c.brass, borderColor: c.brass },
+  filterChipText: { color: c.ink, fontSize: 14 },
+  filterChipTextOn: { color: c.brassInk, fontWeight: "700" },
+  sectionHead: { flexDirection: "row", alignItems: "center", minHeight: 44, marginTop: 6 },
+  bookRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, maxWidth: 132 },
+  chipText: { fontSize: 12, fontWeight: "600" },
+  details: { gap: 8, marginTop: 8 },
   flex: { flex: 1 },
   continue: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.brass, borderRadius: tokens.radius.lg, padding: 14, minHeight: 64 },
   continueKicker: { color: c.brassInk, fontSize: 11, fontWeight: "700", letterSpacing: 1.2 },
@@ -327,7 +532,7 @@ const styles = themedStyles((c) => ({
   hit: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line, minHeight: 48 },
   group: { gap: 8 },
   groupLabel: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginTop: 10 },
-  book: { backgroundColor: c.surface, borderRadius: tokens.radius.lg, borderWidth: 1, padding: 14, gap: 6 },
+  book: { backgroundColor: c.surface, borderRadius: tokens.radius.lg, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 8 },
   title: { color: c.ink, fontSize: 16, fontWeight: "600" },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
   sub: { color: c.ink, fontSize: 14, fontWeight: "700" },
