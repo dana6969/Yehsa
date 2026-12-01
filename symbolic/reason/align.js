@@ -72,7 +72,7 @@ function evaluation(claim, s) {
 
 // A negation that governs the word itself ("not kill", "no fear", "without anger", "free from passion
 // and desire"), not one elsewhere in the sentence ("cannot understand that Mind is in him").
-const NEGATOR = /^(?:not|no|never|nor|neither|cannot|can't|without|none|nothing|free|void|devoid|empty)$/i;
+const NEGATOR = /^(?:not|no|never|nor|neither|cannot|can't|without|none|nothing|free|void|devoid|empty|abstinence|abstain|abstaining|refrain|refraining|shun|shunning|shuns)$/i;
 const SKIP = /^(?:the|a|an|his|her|thy|thine|my|your|our|their|its|any|all|be|is|to|from|of)$/i;
 const LIST = /^(?:and|or|nor)$/i;
 
@@ -81,24 +81,25 @@ const AUX = /^(?:is|am|are|was|were|be|been|do|does|did|doth|dost|shall|shalt|wi
 
 /** The words from the negator to the word when a negation governs it ("free from passion and desire"), else null. */
 export function negatedSpan(text, s) {
-  const toks = String(text || "").split(/[^A-Za-z']+/).filter(Boolean);
-  for (let i = 0; i < toks.length; i += 1) {
-    if (contentStems(toks[i].toLowerCase())[0] !== s) continue;
-    let budget = 1;
-    let listed = false;
-    for (let j = i - 1; j >= 0 && budget > 0; j -= 1) {
-      if (NEGATOR.test(toks[j])) {
-        if (/^not$/i.test(toks[j]) && j > 0 && !AUX.test(toks[j - 1])) break;
-        // "cannot ... be without knowledge": two negations cancel.
-        let cancelled = false;
-        for (let k = j - 1; k >= Math.max(0, j - 4); k -= 1) if (NEGATOR.test(toks[k])) cancelled = true;
-        if (cancelled) break;
-        return toks.slice(j, i + 1).join(" ");
+  // Clause by clause: a second negation earlier in the same clause ("No man shall 'scape from act by
+  // shunning action", "cannot be without knowledge") makes the reading unsure, so it does not count.
+  for (const clause of String(text || "").split(/[,;:.!?]/)) {
+    const toks = clause.split(/[^A-Za-z']+/).filter(Boolean);
+    for (let i = 0; i < toks.length; i += 1) {
+      if (contentStems(toks[i].toLowerCase())[0] !== s) continue;
+      let budget = 1;
+      let listed = false;
+      for (let j = i - 1; j >= 0 && budget > 0; j -= 1) {
+        if (NEGATOR.test(toks[j])) {
+          if (/^not$/i.test(toks[j]) && j > 0 && !AUX.test(toks[j - 1])) break;
+          if (toks.slice(0, j).some((t) => NEGATOR.test(t))) break;
+          return toks.slice(j, i + 1).join(" ");
+        }
+        if (LIST.test(toks[j])) { listed = true; continue; }
+        if (SKIP.test(toks[j])) continue;
+        if (listed) { listed = false; continue; }
+        budget -= 1;
       }
-      if (LIST.test(toks[j])) { listed = true; continue; }
-      if (SKIP.test(toks[j])) continue;
-      if (listed) { listed = false; continue; }
-      budget -= 1;
     }
   }
   return null;
@@ -259,7 +260,9 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const flips = fa && !asked ? nA !== nB && !mA && !mB && !(nA ? evB < 0 : evA < 0) : false;
       const againstA = Boolean(mA || nA || evA < 0);
       const againstB = Boolean(mB || nB || evB < 0);
-      if (fa && (mA || nA || mB || nB) && againstA && againstB) {
+      // Only the same reading on both sides (both get the better of it, or both are without it); a
+      // negation here and a blame word there is too loose to call agreement.
+      if (fa && ((mA && mB) || (nA && nB) || (mA && nB) || (nA && mB)) && againstA && againstB) {
         findings.push({ type: "agree", evidence: [p.a.id, p.b.id], on: fa, overcome: fa, mA, mB, nA, nB, mixed: !((mA && mB) || (nA && nB)), shared: p.shared.slice(0, 3), cos: p.cos, strength: 0.75 });
         seen.add(key);
         continue;
