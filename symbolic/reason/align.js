@@ -242,6 +242,17 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
         }
       }
     }
+    // How each source speaks of each focus word across all its quotes: a source that praises one kind
+    // of a thing and blames another ("right action", "vain action") gets no single verdict.
+    const signs = new Map();
+    for (const w of withItems) for (const it of w.items) for (const f of focus) {
+      if (!it.claim.set.has(f) || negatedHere(it.text, f)) continue;
+      const ev = evaluation(it.claim, f);
+      if (!ev) continue;
+      const k = `${w.items[0].sourceId}|${f}`;
+      signs.set(k, (signs.get(k) || 0) | (ev > 0 ? 1 : 2));
+    }
+    const mixedOn = (id, f) => signs.get(`${id}|${f}`) === 3;
     // Agreement: the strongest pair per two sources that shares content or meaning and is not opposed.
     const seen = new Set();
     pairs.sort((p, q) => (q.shared.length + (q.cos || 0) * 2 + (q.same ? 2 : 0)) - (p.shared.length + (p.cos || 0) * 2 + (p.same ? 2 : 0)));
@@ -254,10 +265,11 @@ export function alignIntent(intent, groups, { vectorOf = null } = {}) {
       const mA = fa ? mastered(p.a.text, fa) : null;
       const mB = fa ? mastered(p.b.text, fa) : null;
       // Being free of a thing and mastering it point the same way.
-      const evA = fa ? evaluation(p.a.claim, fa) : 0;
-      const evB = fa ? evaluation(p.b.claim, fa) : 0;
+      // A judgement only counts when it is about the word itself (not negated) and the source is consistent.
+      const evA = fa && !nA && !mixedOn(p.a.sourceId, fa) ? evaluation(p.a.claim, fa) : 0;
+      const evB = fa && !nB && !mixedOn(p.b.sourceId, fa) ? evaluation(p.b.claim, fa) : 0;
       const asked = p.a.claim.modality === "question" || p.b.claim.modality === "question";
-      const flips = fa && !asked ? nA !== nB && !mA && !mB && !(nA ? evB < 0 : evA < 0) : false;
+      const flips = fa && !asked ? nA !== nB && !mA && !mB && !(nA ? evB < 0 || mixedOn(p.b.sourceId, fa) : evA < 0 || mixedOn(p.a.sourceId, fa)) : false;
       const againstA = Boolean(mA || nA || evA < 0);
       const againstB = Boolean(mB || nB || evB < 0);
       // Only the same reading on both sides (both get the better of it, or both are without it); a
