@@ -431,20 +431,23 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
   const reach = reachState(contact);
   const ping = contact?.lastPing;
 
+  const inChat = view === "chat";
   return (
-    <View style={[styles.screen, view === "chat" && styles.threadScreen]}>
-      {view === "chat" ? null : header}
+    <View style={[styles.screen, inChat && styles.threadScreen]}>
+      {inChat ? null : header}
+      {inChat ? null : (
       <View style={styles.top}>
         {header ? <View /> : <Text style={styles.title}>People</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="About this chat" onPress={() => setAbout((value) => !value)} style={styles.info}>
           <Ionicons name="information-circle-outline" size={22} color={colors.brass} />
         </Pressable>
       </View>
-      {foreign ? <Quiet>{CLONE_MESSAGE}</Quiet> : null}
-      {demo ? <Quiet>This web preview is a demo identity only.</Quiet> : null}
-      {warning ? <Quiet live>{warning}</Quiet> : null}
-      {online.problem ? <Quiet live>{`${online.problem.title} ${online.problem.body || ""}`}</Quiet> : null}
-      {foreign ? (
+      )}
+      {inChat ? null : foreign ? <Quiet>{CLONE_MESSAGE}</Quiet> : null}
+      {inChat ? null : demo ? <Quiet>This web preview is a demo identity only.</Quiet> : null}
+      {inChat ? null : warning ? <Quiet live>{warning}</Quiet> : null}
+      {inChat ? null : online.problem ? <Quiet live>{`${online.problem.title} ${online.problem.body || ""}`}</Quiet> : null}
+      {inChat ? null : foreign ? (
         <Action label="Approve a new identity" onPress={async () => {
           const next = await approveFreshIdentity();
           if (!next?.ok) {
@@ -457,7 +460,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           restartOnline();
         }} />
       ) : null}
-      {about ? <Quiet>{PEER_CHAT_PLAIN} Safety numbers check keys; they do not connect phones by themselves.</Quiet> : null}
+      {inChat ? null : about ? <Quiet>{PEER_CHAT_PLAIN} Safety numbers check keys; they do not connect phones by themselves.</Quiet> : null}
       {view === "chat" ? (
         <View style={styles.row}>
           <Action label="Back" tone="quiet" onPress={() => go("list")} />
@@ -593,8 +596,8 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
         </View>
       ) : contact ? (
         <View style={[styles.chat, { flex: layout.history === "flex" ? 1 : undefined }]}>
-          <View style={styles.row}>
-            <Text style={[styles.personName, { fontSize: display.size(16) }]}>{contact.name}</Text>
+          <View style={styles.chatHead}>
+            <Text numberOfLines={1} style={[styles.personName, styles.chatName, { fontSize: display.size(16) }]}>{contact.name}</Text>
             <StatusPill label={trust.label} tone={tone(trust.key)} />
             <StatusPill label={reach.label} tone={tone(reach.key)} />
             <StatusPill label={enabled ? (online.link?.connected ? "Online" : "Online, waiting") : nearRunning ? "Nearby" : "No link"} tone={online.link?.connected || nearRunning ? "good" : undefined} />
@@ -659,8 +662,9 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
 }
 
 const styles = themedStyles((colors) => ({
-  screen: { flex: 1, paddingTop: 12, paddingHorizontal: 16, gap: 8 },
-  threadScreen: { paddingTop: 0 },
+  // minHeight 0 lets the history shrink on a short screen instead of pushing the composer off.
+  screen: { flex: 1, minHeight: 0, paddingTop: 12, paddingHorizontal: 16, gap: 8 },
+  threadScreen: { flex: 1, minHeight: 0, paddingTop: 0 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: colors.ink, fontSize: 28, fontWeight: "600" },
   info: { padding: 6 },
@@ -668,8 +672,10 @@ const styles = themedStyles((colors) => ({
   pair: { gap: 8, paddingBottom: 160 },
   step: { color: colors.ink, fontSize: 16, fontWeight: "700", marginTop: 8 },
   label: { color: colors.muted, fontSize: 13 },
-  chat: { flex: 1, gap: 8 },
-  history: { flex: 1 },
+  chatHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },
+  chatName: { flex: 1 },
+  chat: { flex: 1, minHeight: 0, gap: 8 },
+  history: { flex: 1, minHeight: 0 },
   person: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   personName: { color: colors.ink, fontSize: 16, fontWeight: "600" },
   onlineRow: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -686,7 +692,7 @@ const styles = themedStyles((colors) => ({
   sosBtnText: { color: colors.sosInk, fontWeight: "800", fontSize: 14 },
   number: { color: colors.brass, fontSize: 20, letterSpacing: 1, lineHeight: 28 },
   code: { color: colors.muted, fontSize: 13, fontFamily: "monospace" },
-  scanBox: { flex: 1, minHeight: 320 },
+  scanBox: { flex: 1, minHeight: 0 },
   qr: { alignSelf: "flex-start", backgroundColor: "#ffffff", padding: 20 },
   qrRow: { flexDirection: "row" },
   cell: { width: 5, height: 5, backgroundColor: "#ffffff" },

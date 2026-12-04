@@ -2059,7 +2059,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
                 ))}
               </View>
             ) : null}
-            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} kicker={item.libraryKicker || null} numbered={Boolean(item.libraryNumbered)} onOpen={openReader} /> : null}
+            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} kicker={item.libraryKicker || null} numbered={Boolean(item.libraryNumbered)} startOpen={item.reasonDepth !== "concise"} onOpen={openReader} /> : null}
             {item.role === "yehsa" ? <SourcesFold source={item.source ? `Source: ${item.source}` : ""} chips={item.chips} label={friendlySource} /> : (item.chips?.length ? <SourcesFold chips={item.chips} label={friendlySource} /> : null)}
             {item.role === "yehsa" && item.feedbackEligible === true ? (
               <FeedbackNote
@@ -2254,6 +2254,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const [layersOpen, setLayersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [hunt, setHunt] = useState(false);
+  const [fieldOpen, setFieldOpen] = useState(false);
   useBackLayer(hunt, () => setHunt(false));
   useBackLayer(layersOpen, () => setLayersOpen(false));
   useBackLayer(aboutOpen, () => setAboutOpen(false));
@@ -2560,7 +2561,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         />
         )}
         {hunt && !fullScreen ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={styles.huntSos}>
+          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={[styles.huntSos, { bottom: fieldOpen ? 228 : 112 }]}>
             <Text style={styles.huntSosText}>SOS</Text>
           </Pressable>
         ) : null}
@@ -2600,6 +2601,21 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         />
         {!hunt ? <NavBanner r={nav} onRecenter={onLocationButton} /> : null}
         {!hunt ? <RouteResults r={nav} /> : null}
+        {hunt && !fullScreen ? (
+          <View style={[styles.fieldSheet, fieldOpen && styles.fieldSheetOpen]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Field controls" accessibilityState={{ expanded: fieldOpen }} onPress={() => setFieldOpen((value) => !value)} style={styles.sheetGrab}>
+              <View style={styles.sheetHandle} />
+              <Text style={styles.huntKicker}>FIELD CONTROLS</Text>
+            </Pressable>
+            <View style={styles.mapTools}>
+              <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
+              <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
+              <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
+              <Action label="Packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map pack downloads and storage. Overlay toggles stay on Layers." />
+            </View>
+            {fieldOpen && extras.parcelsOn && extras.parcelText ? <Text style={styles.aboutLine}>{extras.parcelText}</Text> : null}
+          </View>
+        ) : null}
       </View>
       {!hunt && !nav.nav?.on ? (
         <RouteCard
@@ -2609,24 +2625,11 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           onShowSteps={() => setStepsOpen(true)}
         />
       ) : null}
-      {!fullScreen ? (
+      {!fullScreen && !hunt ? (
       <View style={styles.mapTools}>
         <Action label="Layers and packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map packs, elevation, declination, waypoints, and import." />
-        <Action label={hunt ? "Hunt on" : "Hunt"} tone={hunt ? "brass" : "quiet"} style={styles.mapToolSmall} onPress={() => setHunt((value) => !value)} accessibilityHint="Shows the hunt view on the map. Nothing is shared." />
+        <Action label="Hunt" tone="quiet" style={styles.mapToolSmall} onPress={() => setHunt(true)} accessibilityHint="Shows the hunt view on the map. Nothing is shared." />
       </View>
-      ) : null}
-      {hunt && !fullScreen && extras.parcelsOn && extras.parcelText ? <Text style={[styles.aboutLine, { fontSize: 12, lineHeight: 16, paddingHorizontal: 12 }]} accessibilityLiveRegion="polite">{extras.parcelText}</Text> : null}
-      {hunt && !fullScreen ? (
-        <View style={styles.fieldSheet}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.huntKicker}>FIELD CONTROLS</Text>
-          <View style={styles.mapTools}>
-            <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
-            <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
-            <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
-            <Action label="Packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map pack downloads and storage. Overlay toggles stay on Layers." />
-          </View>
-        </View>
       ) : null}
       {huntMap.sheets}
       {stepsOpen && !hunt ? <StepsSheet route={nav.route} onClose={() => setStepsOpen(false)} /> : null}
@@ -3349,10 +3352,12 @@ const styles = themedStyles((colors) => ({
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
   freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   huntOverlay: { position: "absolute", left: 12, right: 76, top: 12, gap: 6 },
-  huntSos: { position: "absolute", left: 12, bottom: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
+  huntSos: { position: "absolute", left: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
   huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
-  fieldSheet: { minHeight: 96, marginTop: 8, paddingHorizontal: 12, paddingBottom: 8, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, gap: 4 },
-  sheetHandle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
+  fieldSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 96, paddingHorizontal: 12, paddingBottom: 8, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, gap: 4, zIndex: 7, elevation: 7 },
+  fieldSheetOpen: { maxHeight: 280 },
+  sheetGrab: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
   huntBanner: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
   huntKicker: { color: colors.brassText, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
   huntGps: { flex: 1, color: colors.ink, fontSize: 13 },

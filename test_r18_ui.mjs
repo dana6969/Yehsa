@@ -4,7 +4,7 @@ import test from "node:test";
 import fs from "node:fs";
 import { COMPARTMENTS, chatPreview, confirmCopy, conversationLayout } from "./symbolic/connect_view.js";
 import { ACTIVITY_PROFILES, arrangeField, toggleFavorite, toggleCollapsed } from "./symbolic/activity_profile.js";
-import { mapFreshness, nextSheetFraction, LIVE_MS } from "./symbolic/map_chrome.js";
+import { mapFreshness, nextSheetFraction, huntMapShare, LIVE_MS } from "./symbolic/map_chrome.js";
 import * as nav from "./src/phone/nav_model.js";
 
 const FIELD_GROUPS = [
@@ -24,6 +24,8 @@ test("Connect is four compartments and a full-screen thread", () => {
   assert.equal(layout.composer, "pinned");
   assert.equal(layout.nestedScroll, false);
   assert.equal(layout.minTargetDp, 48);
+  assert.equal(layout.header, "hidden");
+  assert.equal(layout.minHeight, 0);
   assert.match(confirmCopy("delete-thread").confirm, /Delete/);
   assert.match(confirmCopy("remove-contact").body, /this phone/);
   assert.match(confirmCopy("sos-location").title, /location/i);
@@ -35,6 +37,8 @@ test("Connect is four compartments and a full-screen thread", () => {
   assert.match(chat, /askConfirm\("sos-location"/);
   assert.match(chat, /diagnostics\(\)/);
   assert.match(chat, /markRead/);
+  assert.match(chat, /minHeight: 0/);
+  assert.match(chat, /inChat \? null : header/);
 });
 
 test("activity profiles reorder shortcuts and do not drop tools", () => {
@@ -68,6 +72,9 @@ test("map freshness words and a draggable sheet", () => {
   assert.equal(mapFreshness({ mapFailed: true, consent: true, status: "locked", fixAt: now, now }).key, "unavailable");
   assert.equal(nextSheetFraction(0.72, -40), 0.92);
   assert.equal(nextSheetFraction(0.72, 40), 0.42);
+  const share = huntMapShare({ contentHeight: 560, sheetPeek: 96 });
+  assert.ok(share >= 0.7 && share <= 0.85, share);
+  assert.ok(huntMapShare({ contentHeight: 400, sheetPeek: 96 }) >= 0.7);
   assert.equal(JSON.stringify(mapFreshness({ consent: true, status: "locked", fixAt: now, now })).includes("45."), false);
 });
 

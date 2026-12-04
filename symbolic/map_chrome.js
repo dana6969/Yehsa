@@ -38,6 +38,17 @@ export function mapFreshness({ consent = false, status = "off", fixAt = 0, now =
   return freshRow("stale", "Stale");
 }
 
+/**
+ * Share of the content area left for the map when the hunt sheet is collapsed.
+ * The sheet floats over the bottom edge, so the map itself stays edge to edge.
+ */
+export function huntMapShare({ contentHeight, sheetPeek = 96 } = {}) {
+  const height = Number(contentHeight) || 0;
+  if (height <= 0) return 0;
+  const peek = Math.min(height, Math.max(0, sheetPeek));
+  return (height - peek) / height;
+}
+
 const FRACTIONS = [0.42, 0.72, 0.92];
 
 /** Drag dy (px, down positive) picks the next sheet height. */

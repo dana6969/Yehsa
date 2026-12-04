@@ -45,12 +45,18 @@ export function chatPreview(contact, now = Date.now()) {
   };
 }
 
-/** The conversation fills the screen: history scrolls, the composer stays put. */
+/** The conversation fills the screen: history scrolls, the composer stays put.
+ * List chrome (Connect header, intro, compartment bar) is not part of this route.
+ * minHeight 0 is what lets the history take the leftover height on a short screen.
+ */
 export function conversationLayout() {
   return {
     history: "flex",
     composer: "pinned",
     nestedScroll: false,
-    minTargetDp: 48
+    minTargetDp: 48,
+    header: "hidden",
+    listChrome: "hidden",
+    minHeight: 0
   };
 }
