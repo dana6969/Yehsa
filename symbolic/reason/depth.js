@@ -1,21 +1,42 @@
 // How a reasoned answer is shown. It never writes a quotation: every quoted line is copied
 // from the passages the reasoner already retrieved. Concise is the default.
+// Deep mode labels direct quotations, the reading of each one, and the synthesized
+// conclusion, then says what each reasoning stage actually recorded.
 
-export const REASON_STAGES = [
-  { id: "intent", label: "Intent and conceptual recognition" },
-  { id: "retrieval", label: "Semantic retrieval across the sources on this phone" },
-  { id: "interpretation", label: "Contextual interpretation of each source" },
-  { id: "relationships", label: "Conceptual relationships" },
-  { id: "comparison", label: "Agreements, contradictions, and differences" },
-  { id: "synthesis", label: "Evidence-grounded synthesis" },
-  { id: "practical", label: "Practical interpretation" },
-  { id: "attribution", label: "Source attribution and uncertainty" }
-];
+import { REASON_STAGES, stageTrace } from "./stages.js";
+
+export { REASON_STAGES };
 
 export const REASON_DEPTHS = ["concise", "detailed", "deep"];
 
 function section(result, title) {
   return (result?.sections || []).find((item) => item.title === title)?.text || "";
+}
+
+function deepText(trace) {
+  const quotes = trace.quotations.length
+    ? trace.quotations.map((q) => `[${q.n}] "${q.text}" — ${q.title}${q.where ? `, ${q.where}` : ""}`).join("\n")
+    : "None retrieved.";
+  const readings = trace.interpretations.length
+    ? trace.interpretations.map((item) => `[${item.n}] ${item.title || "Source"}: ${item.text}`).join("\n")
+    : "No source was interpreted.";
+  const stages = trace.stages.map((stage) => `${stage.label}: ${stage.did}`).join("\n");
+  return [
+    "Direct quotations",
+    quotes,
+    "",
+    "Contextual interpretation",
+    readings,
+    "",
+    "Synthesized conclusion",
+    trace.conclusion,
+    "",
+    "Practical interpretation",
+    trace.practical.text,
+    "",
+    "Stages",
+    stages
+  ].join("\n");
 }
 
 /**
@@ -24,36 +45,32 @@ function section(result, title) {
  */
 export function shapeReason(result, depth = "concise") {
   const mode = REASON_DEPTHS.includes(depth) ? depth : "concise";
-  const passages = Array.isArray(result?.passages) ? result.passages : [];
-  const quotes = passages.map((p, i) => ({
-    n: p.n || i + 1,
-    role: "quotation",
-    text: String(p.text || ""),
-    title: p.title || "",
-    where: p.where || ""
-  })).filter((p) => p.text);
+  const trace = stageTrace(result);
+  const quotes = trace.quotations;
   const interpretation = section(result, "Yehsa's analysis (my reading of the numbered quotes, not a verdict any text states)");
   const missing = section(result, "What I couldn't find");
   const thin = section(result, "Not enough evidence in your library");
   const sure = section(result, "How sure");
-  const synthesis = [sure, missing, thin].filter(Boolean).join("\n");
+  const synthesis = [trace.conclusion, sure, missing, thin].filter(Boolean).join("\n");
   const detailed = String(result?.display || result?.text || "");
   const conciseParts = [];
   if (interpretation) conciseParts.push(interpretation.split("\n").slice(0, 2).join(" "));
+  else if (trace.interpretations.some((item) => !item.text.startsWith("No separate reading"))) {
+    conciseParts.push(trace.interpretations.find((item) => !item.text.startsWith("No separate reading")).text.split("\n").slice(0, 2).join(" "));
+  }
   if (sure) conciseParts.push(sure.split("\n")[0]);
   if (quotes.length) conciseParts.push(`${quotes.length} quotation${quotes.length === 1 ? "" : "s"} below, quoted as written.`);
   if (!conciseParts.length) conciseParts.push(detailed.split("\n").slice(0, 3).join(" "));
-  const stageLines = REASON_STAGES.map((stage) => `${stage.label}.`).join(" ");
-  const deep = `${detailed}\n\nStages:\n${stageLines}\n\nQuotations are the passages below. The analysis is a reading of those quotations, not a line any source states.`;
-  const text = mode === "deep" ? deep : mode === "detailed" ? detailed : conciseParts.filter(Boolean).join("\n");
+  const text = mode === "deep" ? deepText(trace) : mode === "detailed" ? detailed : conciseParts.filter(Boolean).join("\n");
   return {
     depth: mode,
     text,
     quotations: quotes,
-    interpretation,
+    interpretation: interpretation || trace.interpretations.map((item) => item.text).join("\n"),
     synthesis,
-    stages: REASON_STAGES.map((stage) => stage.id),
-    passages
+    stages: trace.stages,
+    explain: trace,
+    passages: Array.isArray(result?.passages) ? result.passages : []
   };
 }
 
