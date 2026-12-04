@@ -114,6 +114,8 @@ import {
 } from "../../symbolic/learned_notes.js";
 import { domainOf, mergeCompound, newThread, socialTurn, splitCompound, tripResult, voiceReply } from "../../symbolic/yehsa_voice.js";
 import { answerWeatherQuestion, weatherIntent } from "./weather_ask.js";
+import { getHunt } from "./hunt_state.js";
+import { runAskChain } from "../../symbolic/ask_tools.js";
 import { capabilitySummary, continueUtterance, isCapabilityQuestion, isFeedbackEligible, sourceChips } from "../../symbolic/chat_turn.js";
 import { isLibraryQuestion, libraryAnswer } from "../../symbolic/library_answer.js";
 import { loadAtpPack } from "./atp_pack.js";
@@ -457,7 +459,22 @@ export default function YehsaApp() {
       <View style={styles.body}>
         <View {...pane("ask")}>
           <AskPane
-            onGo={(tile) => { setTab("field"); setFieldRequest({ id: Date.now(), tile }); }}
+            onGo={(target) => {
+              if (target && typeof target === "object") {
+                if (target.sos) { go({ type: "openSos" }); return; }
+                if (target.screen) openScreen(target.screen);
+                if (target.tab) setTab(target.tab);
+                if (target.tile) { setTab(target.tab || "field"); setFieldRequest({ id: Date.now(), tile: target.tile }); }
+                if (target.request === "layers") { setTab("map"); setLayersRequest(Date.now()); }
+                if (target.request === "hunt") { setTab("map"); setHuntRequest(Date.now()); }
+                if (target.request === "pair") { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "pair" }); }
+                if (target.request === "messages") { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "list" }); }
+                if (target.request === "party") { setTab("people"); setPartyRequest(Date.now()); }
+                return;
+              }
+              setTab("field");
+              setFieldRequest({ id: Date.now(), tile: target });
+            }}
             onRoute={(intent) => { setTab("map"); setRouteRequest({ id: Date.now(), query: intent.destination, profile: intent.profile }); }}
             session={session}
             owner={owner}
@@ -1499,6 +1516,30 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     if (!here && screen === "map") {
       here = origin;
       hereLabel = "the center of this blank canvas, not a city";
+    }
+    const chainPreview = runAskChain(effective, { fix: held, now: Date.now() });
+    if (chainPreview) {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("loading");
+      const generation = ++askGen.current;
+      (async () => {
+        if (chainPreview.steps.some((step) => step.tool === "weather")) {
+          const ask = chainPreview.steps.find((step) => step.tool === "weather")?.ask || effective;
+          try { await answerWeatherQuestion(ask, { position }); } catch { /* the record stays as it is */ }
+        }
+        if (askGen.current !== generation) return;
+        const chain = runAskChain(effective, { fix: held, now: Date.now(), hunt: getHunt() });
+        setPhase("ready");
+        pushMessage({ role: "yehsa", text: chain?.text || chainPreview.text });
+        for (const step of (chain || chainPreview).steps) {
+          if (step.route) onRoute?.(step.route);
+          if (step.kind === "open" || step.kind === "confirm") onGo?.(step.go);
+        }
+      })();
+      return;
     }
     const intent = preRouteSkips(bound, "assistant") ? { kind: "talk" } : readAssistant(effective, { here, hereLabel, held, waypoints });
     stopProse();

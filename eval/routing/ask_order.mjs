@@ -15,6 +15,7 @@ import { readAssistant } from "../../symbolic/assistant_intent.js";
 import { weatherIntent } from "../../symbolic/weather_service.js";
 import { askField } from "../../symbolic/phone_field.js";
 import { libraryList } from "../../symbolic/library/library.js";
+import { runAskChain } from "../../symbolic/ask_tools.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 let passages = null;
@@ -42,6 +43,8 @@ export function routeTyped(typed, { entries = libraryList(), docs = [], thread =
   const wantsDoc = documentIntent(effective);
   if (bound?.family === "document" && !wantsDoc) return { handler: "doc-clarify", bound };
   if (wantsDoc) return { handler: "doc-find", detail: { ...wantsDoc, sent: documentQuery(wantsDoc) }, bound };
+  const chain = runAskChain(effective, {});
+  if (chain) return { handler: chain.handler, detail: chain, bound };
   const intent = preRouteSkips(bound, "assistant") ? { kind: "talk" } : readAssistant(effective, { here: null, hereLabel: "", held: null, waypoints: [] });
   if (intent.kind !== "talk" && intent.type !== "ask-model") return { handler: `assistant:${intent.type || intent.kind}`, bound };
   if (bound?.family === "weather" || (!preRouteSkips(bound, "weather") && weatherIntent(effective))) return { handler: "weather", bound };
