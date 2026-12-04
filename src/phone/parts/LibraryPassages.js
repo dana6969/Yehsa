@@ -2,12 +2,13 @@
 // this phone that speak to the question, each quoted as written with its book and page, and an
 // Open button when the reader has that book. Yehsa adds no words of its own here. R17: a reasoned
 // answer shows its numbered quotes here too (kicker "From the sources, quoted as written").
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { themedStyles } from "../ui.js";
 
 export default function LibraryPassages({ passages, lead = true, onOpen, kicker = null, numbered = false, startOpen = true }) {
   const [open, setOpen] = useState(startOpen);
+  useEffect(() => { setOpen(startOpen); }, [startOpen]);
   if (!passages?.length) return null;
   const title = kicker || (lead ? "Also in your library" : "Not in my field notes. Your library has this, quoted as written");
   return (
