@@ -79,7 +79,7 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
 function HudCard({ label, value, sub, onPress, active }) {
   const display = useDisplay();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${sub}`} onPress={onPress} style={[styles.card, { borderColor: active ? colors.brass : display.line }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${sub}`} onPress={onPress} style={[styles.card, active && { backgroundColor: colors.field }]}>
       <Text style={[styles.cardLabel, { color: display.muted }]}>{label.toUpperCase()}</Text>
       <Text style={[styles.cardValue, { fontSize: display.size(16) }]}>{value}</Text>
       <Text style={[styles.cardSub, { color: display.muted, fontSize: display.size(12) }]}>{sub}</Text>
@@ -89,8 +89,8 @@ function HudCard({ label, value, sub, onPress, active }) {
 
 const styles = themedStyles((c) => ({
   hud: { gap: 8, marginBottom: 8 },
-  row: { flexDirection: "row", gap: 8 },
-  card: { flex: 1, minHeight: 84, borderWidth: 1, borderRadius: 14, backgroundColor: c.surface, padding: 10, gap: 2 },
+  row: { flexDirection: "row", borderRadius: 12, overflow: "hidden", backgroundColor: c.surface },
+  card: { flex: 1, minHeight: 64, padding: 8, gap: 2, borderRightWidth: 1, borderRightColor: c.line },
   cardLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8 },
   cardValue: { color: c.ink, fontWeight: "700" },
   cardSub: { lineHeight: 16 },

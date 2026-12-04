@@ -352,7 +352,7 @@ export default function YehsaApp() {
   }
 
   const stackOpen = (id) => (nav.stack.includes(id) ? true : false);
-  const chipVisible = !screen && tab !== "ask" && !(tab === "people" && peopleChat);
+  const chipVisible = !screen && tab !== "ask" && tab !== "map" && !(tab === "people" && peopleChat);
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(DISPLAY_KEY).then((raw) => {
@@ -531,6 +531,10 @@ export default function YehsaApp() {
             onEmergency={() => go({ type: "openSos" })}
             openRequest={fieldRequest}
             onOpenLayers={() => { setTab("map"); setLayersRequest(Date.now()); }}
+            onOpenMap={(which) => { setTab("map"); if (which === "layers") setLayersRequest(Date.now()); }}
+            onOpenHunt={() => { setTab("map"); setHuntRequest(Date.now()); }}
+            onOpenPeople={() => { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "list" }); }}
+            onOpenScan={() => { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "connection" }); }}
             onOpenWind={() => { setTab("map"); setHuntRequest(Date.now()); setWindRequest(Date.now()); }}
             onOpenScreen={(id) => (id === "people" ? setTab("people") : openScreen(id))}
             onAsk={askFromAnywhere}
@@ -782,7 +786,7 @@ export default function YehsaApp() {
           <View style={styles.sosCap} />
           <Text style={styles.sosText}>SOS</Text>
         </Pressable>
-        {TABS.map((item) => {
+        {peopleChat ? null : TABS.map((item) => {
           const selected = tab === item.id;
           return (
             <Pressable
@@ -2021,6 +2025,18 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         {messages.map((item) => (
           <View key={item.id} style={item.role === "you" ? styles.bubbleYou : styles.bubbleYehsa}>
             {item.role === "yehsa" && item.parts ? <AnswerBody parts={item.parts} /> : <Text style={styles.bubbleText}>{item.text}</Text>}
+            {item.reasoned && item.reasonResult ? (
+              <View style={styles.answerChips} accessibilityRole="radiogroup" accessibilityLabel="Answer length">
+                {[["concise", "Concise"], ["detailed", "Detailed"], ["deep", "Deep"]].map(([depth, label]) => {
+                  const on = (item.reasonDepth || "concise") === depth;
+                  return (
+                    <Pressable key={depth} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => patchMessage(item.id, reasonMessage(item.reasonResult, depth))} style={[styles.suggestChip, on && styles.suggestOn]}>
+                      <Text numberOfLines={1} style={[styles.suggestText, on && styles.suggestTextOn]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {item.pictures?.length ? (
               <View style={styles.cardRow}>
@@ -2454,17 +2470,19 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
 
   return (
     <View style={[styles.mapPane, fullScreen && { paddingHorizontal: 0, paddingBottom: 0 }]}>
-      {!fullScreen ? <ScreenHeader compact title={hunt ? "Hunt" : "Navigate"} /> : null}
-      {!fullScreen ? (
+      {!fullScreen && !hunt ? <ScreenHeader compact title="Map" /> : null}
+      {!fullScreen && !hunt ? (
       <View style={styles.mapStatus}>
         <StatusPill label={pinned ? "Position locked" : gpsStatusLabel(gps)} tone={pinned || gps.status === "locked" ? "good" : gps.status === "lost" ? "warn" : undefined} />
-        <StatusPill label={fresh.label} tone={fresh.key === "live" ? "good" : fresh.key === "stale" || fresh.key === "unavailable" ? "warn" : undefined} />
+        <View style={styles.freshRow}>
+          <Ionicons name={fresh.icon} size={16} color={colors.ink} />
+          <StatusPill label={fresh.label} tone={fresh.key === "live" ? "good" : fresh.key === "stale" || fresh.key === "unavailable" ? "warn" : undefined} />
+        </View>
         {!consented ? (
           <Action label="Turn on location" style={styles.mapGps} onPress={turnOnLocation} accessibilityHint="Asks first. This is the same switch as Settings, Location." />
         ) : null}
       </View>
       ) : null}
-      {hunt && !fullScreen ? <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} /> : null}
       {!hunt && !nav.nav?.on && !fullScreen ? <RouteSearchBar r={nav} /> : null}
       <View style={styles.mapFill}>
         {shouldMountMap(host, layers) && !mapFailed ? (
@@ -2541,9 +2559,29 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           }}
         />
         )}
+        {hunt && !fullScreen ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={styles.huntSos}>
+            <Text style={styles.huntSosText}>SOS</Text>
+          </Pressable>
+        ) : null}
+        {hunt && !fullScreen ? (
+          <View style={styles.huntOverlay} pointerEvents="box-none">
+            <View style={styles.huntBanner}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.huntKicker}>HUNT MODE</Text>
+                <View style={styles.freshRow}>
+                  <Ionicons name={fresh.icon} size={16} color={colors.ink} />
+                  <Text style={styles.huntGps}>{fresh.label}{gps.accuracyM ? ` · ${Math.round(gps.accuracyM)} m` : ""}</Text>
+                </View>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Exit hunt mode" onPress={() => setHunt(false)} style={styles.huntExit}><Text style={styles.huntExitText}>Exit</Text></Pressable>
+            </View>
+            <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} />
+          </View>
+        ) : null}
         {huntMap.overlays}
         <MapRail
-          top={nav.nav?.on && !hunt ? 132 : 10}
+          top={hunt ? 168 : nav.nav?.on ? 132 : 10}
           full={fullScreen}
           onFull={(value) => onFullScreen?.(value)}
           loc={{ state: locState, onPress: onLocationButton }}
@@ -2579,10 +2617,15 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
       ) : null}
       {hunt && !fullScreen && extras.parcelsOn && extras.parcelText ? <Text style={[styles.aboutLine, { fontSize: 12, lineHeight: 16, paddingHorizontal: 12 }]} accessibilityLiveRegion="polite">{extras.parcelText}</Text> : null}
       {hunt && !fullScreen ? (
-        <View style={styles.mapTools}>
-          <Action label={huntMap.marks.length ? `Marks (${huntMap.marks.length})` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
-          <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
-          <Action label="Before you go" tone="quiet" style={styles.mapToolButton} onPress={onBefore} />
+        <View style={styles.fieldSheet}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.huntKicker}>FIELD CONTROLS</Text>
+          <View style={styles.mapTools}>
+            <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
+            <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
+            <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
+            <Action label="Packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map pack downloads and storage. Overlay toggles stay on Layers." />
+          </View>
         </View>
       ) : null}
       {huntMap.sheets}
@@ -2858,17 +2901,17 @@ function AskChip({ summary, onPress }) {
     ? "An action is waiting for Approve in Ask"
     : summary?.busy
       ? "Looking through the notes…"
-      : "Ask or go";
+      : "Ask Yehsa anything...";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={summary?.pending ? "Open Ask. An action is waiting for Approve." : "Ask or go"}
+      accessibilityLabel={summary?.pending ? "Open Ask. An action is waiting for Approve." : "Ask Yehsa anything"}
       onPress={onPress}
       style={({ pressed }) => [styles.askChip, webPointer, summary?.pending && styles.askChipPending, pressed && styles.sosPressed]}
     >
-      <Ionicons name={summary?.pending ? "alert-circle-outline" : "chatbubble-ellipses-outline"} size={18} color={colors.brass} />
+      <Ionicons name={summary?.pending ? "alert-circle-outline" : "chatbubble-ellipses-outline"} size={18} color={colors.ink} />
       <Text numberOfLines={1} style={styles.askChipText}>{line}</Text>
-      <Text style={styles.askChipGo}>{summary?.pending ? "Open" : "Go"}</Text>
+      {summary?.pending ? <Text style={styles.askChipGo}>Open</Text> : <Ionicons name="mic-outline" size={20} color={colors.muted} />}
     </Pressable>
   );
 }
@@ -3304,6 +3347,17 @@ const styles = themedStyles((colors) => ({
   },
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: "700", textAlign: "center" },
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
+  freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  huntOverlay: { position: "absolute", left: 12, right: 76, top: 12, gap: 6 },
+  huntSos: { position: "absolute", left: 12, bottom: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
+  huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
+  fieldSheet: { minHeight: 96, marginTop: 8, paddingHorizontal: 12, paddingBottom: 8, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, gap: 4 },
+  sheetHandle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
+  huntBanner: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
+  huntKicker: { color: colors.brassText, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
+  huntGps: { flex: 1, color: colors.ink, fontSize: 13 },
+  huntExit: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
+  huntExitText: { color: colors.ink, fontSize: 15, fontWeight: "600" },
   mapFill: {
     flex: 1,
     minHeight: 140,
@@ -3689,7 +3743,9 @@ const styles = themedStyles((colors) => ({
   foldRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   foldText: { color: colors.brassText, fontSize: 15, fontWeight: "600" },
   suggestChip: { minHeight: 40, maxWidth: "100%", justifyContent: "center", paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, marginTop: 6, marginRight: 6 },
+  suggestOn: { backgroundColor: colors.brass, borderColor: colors.brass },
   suggestText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
+  suggestTextOn: { color: colors.brassInk },
   answerChips: { flexDirection: "row", flexWrap: "wrap", marginTop: 2 },
   thumb: { width: 88, height: 66, borderRadius: 10, backgroundColor: colors.field },
   info: { position: "absolute", right: 4, bottom: 4 },
@@ -3733,7 +3789,7 @@ const styles = themedStyles((colors) => ({
   },
   tabText: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.2
   },

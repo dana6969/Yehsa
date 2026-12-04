@@ -12,15 +12,15 @@ export const MAP_STYLES = [
   { id: "night", label: "Night" }
 ];
 
-const NIGHT_TINT = { red: "#7a0c0c", amber: "#7a5200" };
+const NIGHT_TINT = { red: "#100606", amber: "#100a04" };
 
 // Land and water fills for the World overview (country outlines), so it is never outlines on black.
 const LAND = {
   standard: { water: "#9dbfd9", land: "#e6e1c8", border: "#8b8a7a", line: "#9a6b1f" },
   simple: { water: "#7fb0d8", land: "#f4efd6", border: "#4a4a40", line: "#6b4310" },
-  night: { water: "#1a2530", land: "#2c2b23", border: "#5c5a4a", line: "#a9876a" },
-  nightRed: { water: "#2a0f0f", land: "#3d1c16", border: "#7a4a3e", line: "#c97a62" },
-  nightAmber: { water: "#2a1d08", land: "#3d2c10", border: "#7a6030", line: "#d9a35a" }
+  night: { water: "#1c1610", land: "#100a04", border: "#6a5430", line: "#8a7048", waterDash: [4, 2], trailDash: [1, 2] },
+  nightRed: { water: "#1a1212", land: "#100606", border: "#6a4038", line: "#8a6858", waterDash: [4, 2], trailDash: [1, 2] },
+  nightAmber: { water: "#1c1610", land: "#100a04", border: "#6a5430", line: "#8a7048", waterDash: [4, 2], trailDash: [1, 2] }
 };
 
 export function landStyleFor({ style = "standard", mode = "field", night = "red" } = {}) {
@@ -41,7 +41,7 @@ export function rasterPaintFor({ style = "standard", mode = "field", night = "re
   if (mode === "night" || style === "night") {
     return {
       paint: { ...NEUTRAL, rasterSaturation: -0.9, rasterBrightnessMax: 0.5, rasterContrast: shading === false ? -0.3 : 0.05 },
-      tint: { color: NIGHT_TINT[night] || NIGHT_TINT.red, opacity: 0.32 },
+      tint: { color: NIGHT_TINT[night] || NIGHT_TINT.red, opacity: 0.55 },
       label: "Night"
     };
   }

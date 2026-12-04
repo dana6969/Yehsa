@@ -9,7 +9,7 @@ import * as nav from "./src/phone/nav_model.js";
 
 const FIELD_GROUPS = [
   { id: "everyday", label: "Everyday", tiles: [{ id: "pictures", label: "Pictures" }, { id: "weather", label: "Weather" }, { id: "radio", label: "Radio" }, { id: "calculator", label: "Calculator" }] },
-  { id: "hunt", label: "Hunt", tiles: [{ id: "before", label: "Before" }, { id: "sightings", label: "Sightings" }, { id: "ballistics", label: "Ballistics" }, { id: "wind", label: "Wind" }] },
+  { id: "hunt-wild", label: "Hunt", tiles: [{ id: "before", label: "Before" }, { id: "sightings", label: "Sightings" }, { id: "ballistics", label: "Ballistics" }, { id: "wind", label: "Wind" }] },
   { id: "more", label: "More", tiles: [{ id: "identify", label: "Identify" }, { id: "compass", label: "Compass" }] },
   { id: "safety", label: "Safety", tiles: [{ id: "first-aid", label: "First aid" }, { id: "kit", label: "Kit" }, { id: "sos", label: "SOS" }] }
 ];
@@ -41,7 +41,7 @@ test("activity profiles reorder shortcuts and do not drop tools", () => {
   assert.equal(ACTIVITY_PROFILES.length, 6);
   const all = arrangeField({ groups: FIELD_GROUPS, profileId: "everyday" });
   const hunt = arrangeField({ groups: FIELD_GROUPS, profileId: "hunting" });
-  assert.equal(hunt.sections[0].id, "hunt");
+  assert.equal(hunt.sections[0].id, "hunt-wild");
   assert.equal(hunt.toolCount, all.toolCount);
   assert.ok(hunt.favorites.some((tile) => tile.id === "before"));
   const custom = arrangeField({ groups: FIELD_GROUPS, profileId: "custom", favorites: ["kit"] });
@@ -61,6 +61,8 @@ test("map freshness words and a draggable sheet", () => {
   assert.equal(mapFreshness({ consent: false, tilesReady: false }).key, "unavailable");
   assert.equal(mapFreshness({ consent: false, tilesReady: true }).key, "cached");
   assert.equal(mapFreshness({ consent: true, status: "locked", fixAt: now, now, tilesReady: true }).key, "live");
+  assert.equal(mapFreshness({ consent: true, status: "locked", fixAt: now, now, tilesReady: true }).icon, "radio-button-on-outline");
+  assert.ok(mapFreshness({ consent: false, tilesReady: false }).icon);
   assert.equal(mapFreshness({ consent: true, status: "locked", fixAt: now - LIVE_MS - 1000, now, tilesReady: true }).key, "cached");
   assert.equal(mapFreshness({ consent: true, status: "locked", fixAt: now - 60 * 60 * 1000, now, tilesReady: true }).key, "stale");
   assert.equal(mapFreshness({ mapFailed: true, consent: true, status: "locked", fixAt: now, now }).key, "unavailable");
@@ -70,7 +72,7 @@ test("map freshness words and a draggable sheet", () => {
 });
 
 test("the shell nav is Ask, Navigate, Field, Connect, Library, and SOS stays global", () => {
-  assert.deepEqual(nav.TABS.map((item) => item.label), ["Ask", "Navigate", "Field", "Connect", "Library"]);
+  assert.deepEqual(nav.TABS.map((item) => item.label), ["Ask", "Map", "Field", "Connect", "Library"]);
   assert.ok(nav.TAB_IDS.includes("library"));
   assert.equal(nav.DESTINATIONS.find((item) => item.id === "library").target, "library");
   const home = fs.readFileSync("src/phone/YehsaApp.js", "utf8");
@@ -78,7 +80,7 @@ test("the shell nav is Ask, Navigate, Field, Connect, Library, and SOS stays glo
   assert.match(home, /pane\("library"\)/);
   assert.match(home, /mapFreshness/);
   assert.match(home, /nextSheetFraction/);
-  assert.match(home, /title=\{hunt \? "Hunt" : "Navigate"\}/);
+  assert.match(home, /title="Map"/);
   const field = fs.readFileSync("src/phone/FieldPane.js", "utf8");
   assert.match(field, /arrangeField/);
   assert.match(field, /ACTIVITY_PROFILES/);

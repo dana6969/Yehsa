@@ -8,7 +8,7 @@ export const TAB_IDS = ["ask", "map", "field", "people", "library"];
 
 export const TABS = [
   { id: "ask", label: "Ask", icon: "chatbubble-ellipses" },
-  { id: "map", label: "Navigate", icon: "map" },
+  { id: "map", label: "Map", icon: "map" },
   { id: "field", label: "Field", icon: "compass" },
   { id: "people", label: "Connect", icon: "people" },
   { id: "library", label: "Library", icon: "library" }

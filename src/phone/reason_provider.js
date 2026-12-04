@@ -5,6 +5,7 @@
 // routed to reasoning; never at launch, never on getMappedAction's path, nothing touches the network.
 import booksIndex from "../../symbolic_memory/books_index.json";
 import { runReasoning } from "../../symbolic/reason/run.js";
+import { shapeReason } from "../../symbolic/reason/depth.js";
 import { bookSource, domainOf, LIBRARY_IDS, notesSource, verseSources } from "../../symbolic/reason/sources.js";
 import { getVector, putVector } from "../../symbolic/meaning/vector_cache.js";
 import { docSource, savedDocs } from "./reasoning_sources.js";
@@ -87,13 +88,16 @@ export async function reasonOnPhone(question, plan, { budgetMs = REASON_BUDGET_M
 }
 
 /** A chat message for a reasoned result: Yehsa's labeled analysis as text, the quotes with Open buttons. */
-export function reasonMessage(result) {
+export function reasonMessage(result, depth = "concise") {
+  const shaped = shapeReason(result, depth);
   return {
-    text: result.display,
+    text: shaped.text,
     source: result.source,
     reader: null,
     reasoned: true,
-    libraryPassages: result.passages.map((p) => ({ ...p, title: p.title, where: p.where })),
+    reasonDepth: shaped.depth,
+    reasonResult: result,
+    libraryPassages: shaped.passages.map((p) => ({ ...p, title: p.title, where: p.where })),
     libraryLead: true,
     libraryKicker: "From the sources, quoted as written",
     libraryNumbered: true,

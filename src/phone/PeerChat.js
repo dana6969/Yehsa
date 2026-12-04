@@ -233,6 +233,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
 
   // Settings > Connectivity opens People on the contact list (Online, Nearby) or on Pair.
   useEffect(() => {
+    if (viewRequest?.view === "connection") { setCompartment("connection"); go("list"); return; }
     if (viewRequest?.view === "list") setCompartment("chats");
     if (viewRequest?.view === "list" || viewRequest?.view === "pair") go(viewRequest.view);
   }, [viewRequest?.id]);
@@ -431,8 +432,8 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
   const ping = contact?.lastPing;
 
   return (
-    <View style={styles.screen}>
-      {header}
+    <View style={[styles.screen, view === "chat" && styles.threadScreen]}>
+      {view === "chat" ? null : header}
       <View style={styles.top}>
         {header ? <View /> : <Text style={styles.title}>People</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="About this chat" onPress={() => setAbout((value) => !value)} style={styles.info}>
@@ -470,8 +471,6 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           {COMPARTMENTS.map((item) => (
             <Action key={item.id} label={item.label} tone={view === "list" && compartment === item.id ? "brass" : "quiet"} onPress={() => { setCompartment(item.id); setView("list"); setMenu(false); }} />
           ))}
-          <Action label="Pair" tone={view === "pair" ? "brass" : "quiet"} onPress={() => go("pair")} />
-          {toolbar}
         </View>
       )}
       {note ? <Quiet live>{note}</Quiet> : null}
@@ -524,6 +523,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
             <Switch accessibilityLabel="Nearby Bluetooth messages" value={nearOn} onValueChange={toggleNearby} disabled={near.supported === false} />
           </View>
           {nearInfo.next ? <Quiet>{nearInfo.next}</Quiet> : null}
+          {toolbar}
           <Text style={styles.step}>Connection diagnostics</Text>
           <Quiet>Stage, outcome, and timing only. Message text, keys, and names are not written here.</Quiet>
           {((channel && channel.diagnostics && channel.diagnostics()) || []).length === 0 ? <Quiet>Nothing has moved yet this session.</Quiet> : null}
@@ -539,7 +539,8 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
         </ScrollView>
       ) : view === "list" ? (
         <ScrollView contentContainerStyle={styles.pair}>
-          {compartment === "contacts" ? <Quiet>People you have paired. Open a name for the chat, or tap Pair to add someone.</Quiet> : <Quiet>Chats on this phone. A line here is the latest message, not a delivery claim.</Quiet>}
+          {compartment === "contacts" ? <Action label="Pair" onPress={() => go("pair")} accessibilityHint="Show your code and add theirs." /> : null}
+          {compartment === "contacts" ? <Quiet>People you have paired. Pair is here.</Quiet> : <Quiet>Chats on this phone. A line here is the latest message, not a delivery claim.</Quiet>}
           {contacts.length === 0 && compartment === "contacts" ? <Quiet>No one paired yet. Tap Pair to show your code and add theirs.</Quiet> : null}
           {compartment === "chats" ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Practice contact, on this phone only" onPress={() => go("chat", PRACTICE_ID)} style={styles.person}>
@@ -659,6 +660,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
 
 const styles = themedStyles((colors) => ({
   screen: { flex: 1, paddingTop: 12, paddingHorizontal: 16, gap: 8 },
+  threadScreen: { paddingTop: 0 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: colors.ink, fontSize: 28, fontWeight: "600" },
   info: { padding: 6 },

@@ -9,22 +9,33 @@ export const STALE_MS = 30 * 60 * 1000;
  * tilesReady: a pack or a local tile server is on this phone.
  * fixAt: when the current fix was observed (ms). 0 means there is no timestamp.
  */
+const FRESH_ICON = {
+  live: "radio-button-on-outline",
+  cached: "time-outline",
+  stale: "hourglass-outline",
+  unavailable: "cloud-offline-outline"
+};
+
+function freshRow(key, label) {
+  return { key, label, icon: FRESH_ICON[key] };
+}
+
 export function mapFreshness({ consent = false, status = "off", fixAt = 0, now = Date.now(), tilesReady = false, mapFailed = false } = {}) {
-  if (mapFailed) return { key: "unavailable", label: "Map unavailable" };
+  if (mapFailed) return freshRow("unavailable", "Map unavailable");
   if (consent !== true) {
     return tilesReady
-      ? { key: "cached", label: "Map cached" }
-      : { key: "unavailable", label: "Location unavailable" };
+      ? freshRow("cached", "Map cached")
+      : freshRow("unavailable", "Location unavailable");
   }
   if (status !== "locked" || !fixAt) {
     return tilesReady
-      ? { key: "cached", label: "Map cached" }
-      : { key: "unavailable", label: "Position unavailable" };
+      ? freshRow("cached", "Map cached")
+      : freshRow("unavailable", "Position unavailable");
   }
   const age = Math.max(0, now - fixAt);
-  if (age <= LIVE_MS) return { key: "live", label: "Live" };
-  if (age <= STALE_MS) return { key: "cached", label: "Cached" };
-  return tilesReady ? { key: "stale", label: "Stale" } : { key: "stale", label: "Stale" };
+  if (age <= LIVE_MS) return freshRow("live", "Live");
+  if (age <= STALE_MS) return freshRow("cached", "Cached");
+  return freshRow("stale", "Stale");
 }
 
 const FRACTIONS = [0.42, 0.72, 0.92];

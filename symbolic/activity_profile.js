@@ -2,11 +2,11 @@
 // not a display mode (Field / Sunlight / Night stays separate).
 
 export const ACTIVITY_PROFILES = [
-  { id: "everyday", label: "Everyday", leadGroup: "everyday", suggest: ["pictures", "weather", "radio", "calculator"] },
-  { id: "hunting", label: "Hunting", leadGroup: "hunt", suggest: ["before", "sightings", "ballistics", "wind"] },
-  { id: "hiking", label: "Hiking", leadGroup: "everyday", suggest: ["compass", "sun", "weather", "before"] },
-  { id: "survival", label: "Survival", leadGroup: "safety", suggest: ["first-aid", "kit", "sos", "radio"] },
-  { id: "research", label: "Research", leadGroup: "more", suggest: ["identify", "pictures", "calculator", "compass"] },
+  { id: "everyday", label: "Everyday", leadGroup: "nav-env", suggest: ["identify", "weather", "radio", "calculator"] },
+  { id: "hunting", label: "Hunting", leadGroup: "hunt-wild", suggest: ["wind", "sightings", "ballistics", "before"] },
+  { id: "hiking", label: "Hiking", leadGroup: "nav-env", suggest: ["compass", "weather", "packs", "first-aid"] },
+  { id: "survival", label: "Survival", leadGroup: "survival", suggest: ["first-aid", "identify", "weather", "radio"] },
+  { id: "research", label: "Research", leadGroup: "instruments", suggest: ["pictures", "calculator", "learned", "compass"] },
   { id: "custom", label: "Custom", leadGroup: null, suggest: [] }
 ];
 
