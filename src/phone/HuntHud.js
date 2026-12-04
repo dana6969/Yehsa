@@ -1,7 +1,9 @@
 // The Hunt view's three cards: Legal light, Wind, Deer. Each one is real and tappable.
 import React, { useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Action, Quiet, themedStyles, useDisplay, colors } from "./ui.js";
+import { lightFreshness, windFreshness } from "../../symbolic/map_chrome.js";
 import { Chips, Line, SourceTag } from "./hunt_ui.js";
 import { setHunt, useHunt } from "./hunt_state.js";
 import { conditionsFor, hudCards } from "../../symbolic/hunt/conditions.js";
@@ -23,8 +25,8 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
   return (
     <View style={styles.hud} accessibilityLabel="Hunt view">
       <View style={styles.row}>
-        <HudCard label="Legal light" value={cards.legal.value} sub={cards.legal.sub} onPress={() => toggle("legal")} active={open === "legal"} />
-        <HudCard label="Wind" value={cards.wind.value} sub={cards.wind.sub} onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} />
+        <HudCard label="Legal light" value={cards.legal.value} sub={cards.legal.sub} fresh={lightFreshness(light)} onPress={() => toggle("legal")} active={open === "legal"} />
+        <HudCard label="Wind" value={cards.wind.value} sub={cards.wind.sub} fresh={windFreshness(cond.wind)} onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} />
         <HudCard label="Deer" value={cards.deer.value} sub={cards.deer.sub} onPress={() => toggle("deer")} active={open === "deer"} />
       </View>
       {open === "legal" ? (
@@ -76,13 +78,16 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
   );
 }
 
-function HudCard({ label, value, sub, onPress, active }) {
+function HudCard({ label, value, sub, fresh, onPress, active }) {
   const display = useDisplay();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${sub}`} onPress={onPress} style={[styles.card, active && { backgroundColor: colors.field }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${fresh ? `${fresh.label}. ` : ""}${sub}`} onPress={onPress} style={[styles.card, active && { backgroundColor: colors.field }]}>
       <Text style={[styles.cardLabel, { color: display.muted }]}>{label.toUpperCase()}</Text>
       <Text style={[styles.cardValue, { fontSize: display.size(16) }]}>{value}</Text>
-      <Text style={[styles.cardSub, { color: display.muted, fontSize: display.size(12) }]}>{sub}</Text>
+      <View style={styles.fresh}>
+        {fresh ? <Ionicons name={fresh.icon} size={12} color={colors.ink} /> : null}
+        <Text numberOfLines={1} style={[styles.cardSub, { color: display.muted, fontSize: display.size(12) }]}>{fresh ? `${fresh.label} · ${sub}` : sub}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -93,7 +98,8 @@ const styles = themedStyles((c) => ({
   card: { flex: 1, minHeight: 64, padding: 8, gap: 2, borderRightWidth: 1, borderRightColor: c.line },
   cardLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8 },
   cardValue: { color: c.ink, fontWeight: "700" },
-  cardSub: { lineHeight: 16 },
+  cardSub: { lineHeight: 16, flexShrink: 1 },
+  fresh: { flexDirection: "row", alignItems: "center", gap: 4 },
   sheet: { maxHeight: 220, borderWidth: 1, borderRadius: 14, backgroundColor: c.surface, padding: 12 },
   group: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1, marginTop: 6, marginBottom: 6 },
   level: { color: c.ink, fontSize: 20, fontWeight: "700" },

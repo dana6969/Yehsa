@@ -73,6 +73,43 @@ function tone(key) {
   return undefined;
 }
 
+function listHelp(compartment) {
+  if (compartment === "contacts") return "Pair is in this list. It shows your code and adds theirs.";
+  if (compartment === "chats") return "A line here is the latest message, not a delivery claim.";
+  if (compartment === "groups") return "A hunt party is people you already verified. Updates go out sealed, once a minute, only while Yehsa is open.";
+  return "Diagnostics show stage, outcome, and timing only. Message text, keys, and names are not written here.";
+}
+
+function ChatHead({ name, status, onBack, onSettings, onInfo, onSos, sosDisabled }) {
+  const display = useDisplay();
+  return (
+    <View style={styles.chatHead}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={styles.iconBtn}>
+        <Ionicons name="chevron-back" size={22} color={colors.ink} />
+      </Pressable>
+      <View style={styles.chatName}>
+        <Text numberOfLines={1} style={[styles.personName, { fontSize: display.size(16) }]}>{name}</Text>
+        <Text numberOfLines={1} style={styles.meta}>{status}</Text>
+      </View>
+      {onInfo ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="About this chat" onPress={onInfo} style={styles.iconBtn}>
+          <Ionicons name="information-circle-outline" size={22} color={colors.brass} />
+        </Pressable>
+      ) : null}
+      {onSettings ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Contact settings" onPress={onSettings} style={styles.iconBtn}>
+          <Ionicons name="settings-outline" size={22} color={colors.ink} />
+        </Pressable>
+      ) : null}
+      {onSos ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="SOS" accessibilityHint="Sends SOS to this contact. Nothing is called." onPress={onSos} disabled={sosDisabled} style={[styles.sosBtn, sosDisabled && { opacity: 0.5 }]}>
+          <Text style={styles.sosBtnText}>SOS</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function when(ms) {
   if (!ms) return "";
   const minutes = Math.round((Date.now() - ms) / 60000);
@@ -460,16 +497,8 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           restartOnline();
         }} />
       ) : null}
-      {inChat ? null : about ? <Quiet>{PEER_CHAT_PLAIN} Safety numbers check keys; they do not connect phones by themselves.</Quiet> : null}
-      {view === "chat" ? (
-        <View style={styles.row}>
-          <Action label="Back" tone="quiet" onPress={() => go("list")} />
-          {!isPractice && contact ? <Action label="Contact settings" tone="quiet" onPress={() => setMenu((value) => !value)} /> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="SOS" accessibilityHint="Sends SOS to this contact. Nothing is called." onPress={sos} disabled={!canSend} style={[styles.sosBtn, !canSend && { opacity: 0.5 }]}>
-            <Text style={styles.sosBtnText}>SOS</Text>
-          </Pressable>
-        </View>
-      ) : (
+      {inChat ? null : about ? <Quiet>{`${listHelp(compartment)} ${PEER_CHAT_PLAIN} Safety numbers check keys; they do not connect phones by themselves.`}</Quiet> : null}
+      {inChat ? null : (
         <View style={styles.row}>
           {COMPARTMENTS.map((item) => (
             <Action key={item.id} label={item.label} tone={view === "list" && compartment === item.id ? "brass" : "quiet"} onPress={() => { setCompartment(item.id); setView("list"); setMenu(false); }} />
@@ -485,7 +514,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
       ) : view === "pair" ? (
         <ScrollView contentContainerStyle={styles.pair} keyboardShouldPersistTaps="handled">
           <Text style={styles.step}>1 · Your code</Text>
-          <Quiet>Let them scan this, or send them the code. It holds only your public keys, never a secret.</Quiet>
+          {about ? <Quiet>Let them scan this, or send them the code. It holds only your public keys, never a secret.</Quiet> : null}
           {cells.length ? (
             <View accessibilityLabel="Your pairing code as a QR code" style={styles.qr}>
               {cells.map((row, y) => (
@@ -506,7 +535,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           <TextInput accessibilityLabel="Their pairing code" value={code} onChangeText={setCode} placeholder="Or paste their code (YEHSA1-…)" placeholderTextColor={colors.muted} style={[styles.input, styles.multi]} multiline autoCapitalize="none" autoCorrect={false} />
           <Action label="Add from pasted code" tone="quiet" onPress={() => addFrom(code)} disabled={!channel || !code.trim()} />
           <Text style={styles.step}>3 · Both phones</Text>
-          <Quiet>Each phone adds the other. Then turn on Online on both, open the contact, and tap Test link. A safety number alone does not connect two phones.</Quiet>
+          {about ? <Quiet>Each phone adds the other. Then turn on Online on both, open the contact, and tap Test link. A safety number alone does not connect two phones.</Quiet> : null}
         </ScrollView>
       ) : view === "list" && compartment === "connection" ? (
         <ScrollView contentContainerStyle={styles.pair}>
@@ -528,7 +557,6 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           {nearInfo.next ? <Quiet>{nearInfo.next}</Quiet> : null}
           {toolbar}
           <Text style={styles.step}>Connection diagnostics</Text>
-          <Quiet>Stage, outcome, and timing only. Message text, keys, and names are not written here.</Quiet>
           {((channel && channel.diagnostics && channel.diagnostics()) || []).length === 0 ? <Quiet>Nothing has moved yet this session.</Quiet> : null}
           {((channel && channel.diagnostics && channel.diagnostics()) || []).slice(-12).reverse().map((row, index) => (
             <Text key={`${row.at}-${index}`} style={styles.meta}>{`${row.stage} · ${row.outcome}${row.idHash ? ` · ${row.idHash}` : ""} · ${row.dt} ms`}</Text>
@@ -537,14 +565,12 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
       ) : view === "list" && compartment === "groups" ? (
         <ScrollView contentContainerStyle={styles.pair}>
           <Text style={styles.step}>Hunt parties</Text>
-          <Quiet>A hunt party is the group of people you already verified. Updates go out sealed, once a minute, only while Yehsa is open.</Quiet>
           <Action label="Open hunt party" onPress={() => onOpenParty?.()} disabled={!onOpenParty} />
         </ScrollView>
       ) : view === "list" ? (
         <ScrollView contentContainerStyle={styles.pair}>
           {compartment === "contacts" ? <Action label="Pair" onPress={() => go("pair")} accessibilityHint="Show your code and add theirs." /> : null}
-          {compartment === "contacts" ? <Quiet>People you have paired. Pair is here.</Quiet> : <Quiet>Chats on this phone. A line here is the latest message, not a delivery claim.</Quiet>}
-          {contacts.length === 0 && compartment === "contacts" ? <Quiet>No one paired yet. Tap Pair to show your code and add theirs.</Quiet> : null}
+          {contacts.length === 0 && compartment === "contacts" ? <Quiet>No one paired yet.</Quiet> : null}
           {compartment === "chats" ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Practice contact, on this phone only" onPress={() => go("chat", PRACTICE_ID)} style={styles.person}>
               <Ionicons name="school-outline" size={16} color={colors.brass} />
@@ -570,12 +596,9 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
         </ScrollView>
       ) : isPractice ? (
         <View style={[styles.chat, { flex: layout.history === "flex" ? 1 : undefined }]}>
-          <View style={styles.row}>
-            <Text style={styles.personName}>Practice contact</Text>
-            <StatusPill label="Local practice" />
-          </View>
+          <ChatHead name="Practice contact" status="Local practice · on this phone" onBack={() => go("list")} onInfo={() => setAbout((value) => !value)} onSos={sos} sosDisabled={!practiceReady} />
+          {about ? <Quiet>Try sealing and opening a message. Both keys are on this phone. Nothing is sent and nothing here is ever counted as delivered.</Quiet> : null}
           <ScrollView ref={threadRef} style={styles.history} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onScroll={onThreadScroll} scrollEventThrottle={32}>
-            <Quiet>Try sealing and opening a message. Both keys are on this phone. Nothing is sent and nothing here is ever counted as delivered.</Quiet>
             {sweepExpired(practiceMessages, Date.now()).filter((m) => m.peerId === PRACTICE_ID || !m.peerId).map((message) => (
               <View key={message.id} style={[styles.bubble, message.mine && styles.mine]}>
                 <Text style={[styles.body, { fontSize: display.size(16) }]}>{message.text}</Text>
@@ -596,12 +619,14 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
         </View>
       ) : contact ? (
         <View style={[styles.chat, { flex: layout.history === "flex" ? 1 : undefined }]}>
-          <View style={styles.chatHead}>
-            <Text numberOfLines={1} style={[styles.personName, styles.chatName, { fontSize: display.size(16) }]}>{contact.name}</Text>
-            <StatusPill label={trust.label} tone={tone(trust.key)} />
-            <StatusPill label={reach.label} tone={tone(reach.key)} />
-            <StatusPill label={enabled ? (online.link?.connected ? "Online" : "Online, waiting") : nearRunning ? "Nearby" : "No link"} tone={online.link?.connected || nearRunning ? "good" : undefined} />
-          </View>
+          <ChatHead
+            name={contact.name}
+            status={`${trust.label} · ${reach.label} · ${enabled ? (online.link?.connected ? "Online" : "Online, waiting") : nearRunning ? "Nearby" : "No link"}`}
+            onBack={() => go("list")}
+            onSettings={() => setMenu((value) => !value)}
+            onSos={sos}
+            sosDisabled={!canSend}
+          />
           {menu ? (
             <ScrollView style={styles.history} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
               <Text style={styles.label}>Safety number and identity verification</Text>
@@ -672,8 +697,9 @@ const styles = themedStyles((colors) => ({
   pair: { gap: 8, paddingBottom: 160 },
   step: { color: colors.ink, fontSize: 16, fontWeight: "700", marginTop: 8 },
   label: { color: colors.muted, fontSize: 13 },
-  chatHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },
-  chatName: { flex: 1 },
+  chatHead: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 48 },
+  chatName: { flex: 1, minWidth: 0 },
+  iconBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   chat: { flex: 1, minHeight: 0, gap: 8 },
   history: { flex: 1, minHeight: 0 },
   person: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

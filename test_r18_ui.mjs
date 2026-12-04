@@ -4,7 +4,7 @@ import test from "node:test";
 import fs from "node:fs";
 import { COMPARTMENTS, chatPreview, confirmCopy, conversationLayout } from "./symbolic/connect_view.js";
 import { ACTIVITY_PROFILES, arrangeField, toggleFavorite, toggleCollapsed } from "./symbolic/activity_profile.js";
-import { mapFreshness, nextSheetFraction, huntMapShare, LIVE_MS } from "./symbolic/map_chrome.js";
+import { mapFreshness, nextSheetFraction, huntMapShare, huntCoverageAt, huntTopChrome, windFreshness, lightFreshness, LIVE_MS } from "./symbolic/map_chrome.js";
 import * as nav from "./src/phone/nav_model.js";
 
 const FIELD_GROUPS = [
@@ -72,9 +72,24 @@ test("map freshness words and a draggable sheet", () => {
   assert.equal(mapFreshness({ mapFailed: true, consent: true, status: "locked", fixAt: now, now }).key, "unavailable");
   assert.equal(nextSheetFraction(0.72, -40), 0.92);
   assert.equal(nextSheetFraction(0.72, 40), 0.42);
+  const top = huntTopChrome();
   const share = huntMapShare({ contentHeight: 560, sheetPeek: 96 });
-  assert.ok(share >= 0.7 && share <= 0.85, share);
-  assert.ok(huntMapShare({ contentHeight: 400, sheetPeek: 96 }) >= 0.7);
+  assert.equal(share, (560 - top - 96) / 560);
+  assert.ok(top > 96, "the banner and status strip are part of the figure");
+  assert.notEqual(share, (560 - 96) / 560);
+  const phones = [
+    huntCoverageAt(360, 640),
+    huntCoverageAt(360, 800),
+    huntCoverageAt(412, 915)
+  ];
+  assert.deepEqual(phones.map((row) => row.height), [640, 800, 915]);
+  for (const row of phones) assert.ok(row.unobscured > 0 && row.share < 1, JSON.stringify(row));
+  assert.equal(windFreshness({ ok: false }).key, "unavailable");
+  assert.equal(windFreshness({ ok: true, source: "manual", enteredAt: 1_000_000 }, 1_000_000).key, "live");
+  assert.equal(windFreshness({ ok: true, source: "saved forecast", stale: true }).key, "stale");
+  assert.equal(windFreshness({ ok: true, source: "saved forecast" }).icon, "time-outline");
+  assert.equal(lightFreshness({ ok: false }).key, "unavailable");
+  assert.equal(lightFreshness({ ok: true, source: { read: "2026-11-17" } }).key, "cached");
   assert.equal(JSON.stringify(mapFreshness({ consent: true, status: "locked", fixAt: now, now })).includes("45."), false);
 });
 
@@ -91,4 +106,16 @@ test("the shell nav is Ask, Navigate, Field, Connect, Library, and SOS stays glo
   const field = fs.readFileSync("src/phone/FieldPane.js", "utf8");
   assert.match(field, /arrangeField/);
   assert.match(field, /ACTIVITY_PROFILES/);
+  const tile = field.slice(field.indexOf("function Tile("), field.indexOf("function ManualBearing"));
+  assert.match(tile, /onFavorite \?/);
+  const rail = fs.readFileSync("src/phone/MapRail.js", "utf8");
+  assert.match(rail, /hunt \? null : <RailButton icon="compass-outline" word="North"/);
+  assert.match(rail, /North up/);
+  assert.match(rail, /Lock position/);
+  assert.match(rail, /Full screen/);
+  const chat = fs.readFileSync("src/phone/PeerChat.js", "utf8");
+  assert.match(chat, /accessibilityLabel="Contact settings"/);
+  assert.match(chat, /accessibilityLabel="Back"/);
+  assert.doesNotMatch(chat, /People you have paired/);
+  assert.doesNotMatch(chat, /label="Contact settings"/);
 });

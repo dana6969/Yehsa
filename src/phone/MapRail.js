@@ -89,11 +89,11 @@ export default function MapRail({
           <RailButton icon={locIcon} word={locState.label} label={locState.label} hint={locState.hint} on={locState.id === "following"} onPress={loc?.onPress} />
           {hunt ? <RailButton icon="pin-outline" word={marksCount ? `Marks ${marksCount}` : "Marks"} label="Marks" hint="Your stands, trails, bedding and sightings." onPress={onMarks} /> : null}
           {hunt ? <RailButton icon="flag-outline" word="Wind" label="Wind and scent cone" hint="Set the wind. The scent cone on this map follows it." onPress={onWind} /> : null}
-          {canPin || pinned ? (
+          {hunt ? null : (canPin || pinned ? (
             <RailButton icon={pinned ? "lock-closed" : "lock-open-outline"} word={pinned ? "Locked" : "Lock"} label={pinned ? "Unlock position" : "Lock position here"} hint={pinned ? "GPS moves your dot again." : "Holds your current fix as your place. GPS stops moving it until you unlock."} on={pinned} onPress={onPin} />
-          ) : null}
-          <RailButton icon="compass-outline" word="North" label="North up" hint="Turns the map so north is up." rotate={-heading} onPress={onNorth} />
-          <RailButton icon={full ? "contract-outline" : "expand-outline"} word={full ? "Exit" : "Full"} label={full ? "Exit full screen" : "Full screen map"} hint={full ? "Shows the tabs again." : "Hides the tabs. SOS stays on the screen."} onPress={() => onFull?.(!full)} />
+          ) : null)}
+          {hunt ? null : <RailButton icon="compass-outline" word="North" label="North up" hint="Turns the map so north is up." rotate={-heading} onPress={onNorth} />}
+          {hunt ? null : <RailButton icon={full ? "contract-outline" : "expand-outline"} word={full ? "Exit" : "Full"} label={full ? "Exit full screen" : "Full screen map"} hint={full ? "Shows the tabs again." : "Hides the tabs. SOS stays on the screen."} onPress={() => onFull?.(!full)} />}
         </ScrollView>
       </View>
       {panel ? (
@@ -106,6 +106,22 @@ export default function MapRail({
           </View>
           <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled">
             {layerRows.map((row) => <ToggleRow key={row.id} row={row} />)}
+            {hunt ? (
+              <View>
+                <Text style={styles.rowState}>Map view</Text>
+                {canPin || pinned ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={pinned ? "Unlock position" : "Lock position here"} onPress={onPin} style={styles.more}>
+                    <Text style={styles.moreText}>{pinned ? "Unlock position" : "Lock position"}</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable accessibilityRole="button" accessibilityLabel="North up" onPress={() => { setPanel(false); onNorth?.(); }} style={styles.more}>
+                  <Text style={styles.moreText}>North up</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={full ? "Exit full screen" : "Full screen map"} onPress={() => { setPanel(false); onFull?.(!full); }} style={styles.more}>
+                  <Text style={styles.moreText}>{full ? "Exit full screen" : "Full screen"}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {onMoreLayers ? (
               <Pressable accessibilityRole="button" onPress={() => { setPanel(false); onMoreLayers(); }} style={styles.more}>
                 <Text style={styles.moreText}>Packs, styles and downloads</Text>
