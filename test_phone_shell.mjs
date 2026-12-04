@@ -520,9 +520,9 @@ test("the SOS bumper opens an emergency screen that asks before calling or sendi
   assert.match(held.spoken, /69\.20000 degrees west/);
 });
 
-test("four tabs: Ask, Map, Field, People, with settings under More", async () => {
+test("tabs: Ask, Navigate, Field, Connect, Library, with settings under More", async () => {
   const nav = await import("./src/phone/nav_model.js");
-  assert.deepEqual(nav.TABS.map((item) => item.label), ["Ask", "Map", "Field", "People"]);
+  assert.deepEqual(nav.TABS.map((item) => item.label), ["Ask", "Navigate", "Field", "Connect", "Library"]);
   assert.equal(nav.TABS.some((item) => /^(Me|Mesh|Guide|Chat)$/.test(item.label)), false, "the Me tab is gone");
   for (const id of ["location", "actions", "models", "learned", "keys", "about"]) {
     assert.ok(nav.MORE_ITEMS.some((item) => item.id === id), `${id} lives under More`);
@@ -640,7 +640,7 @@ test("Ask or go, onboarding, Trust, Hunt view, grouped Field, and the revised Mo
   const home = fs.readFileSync("src/phone/YehsaApp.js", "utf8");
   assert.match(home, /\{onboarding \? <Onboarding onDone=\{finishOnboarding\} \/> : null\}\n      <\/View>/, "onboarding sits above the body so the SOS bumper stays live");
   assert.match(home, /<CommandSheet/);
-  assert.match(home, /title=\{hunt \? "Hunt" : "Map"\}/);
+  assert.match(home, /title=\{hunt \? "Hunt" : "Navigate"\}/);
   assert.match(fs.readFileSync("src/phone/HuntHud.js", "utf8"), /Moon: context only, never counted/);
   assert.match(fs.readFileSync("src/phone/ui.js", "utf8"), /<ModeChips/, "modes are one tap on every tab header, as three explicit chips");
   assert.match(home, /title="What Yehsa did"/);

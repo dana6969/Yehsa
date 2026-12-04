@@ -172,6 +172,8 @@ export function linkState({ enabled, connected, open = 0, total = 0, held = 0, e
 /** Delivery state of one outgoing message. */
 export function deliveryState(message) {
   switch (message?.status) {
+    case "read":
+      return { key: "read", label: "Read", next: "Their phone showed the message and sent a read receipt." };
     case "delivered":
       return { key: "delivered", label: "Delivered", next: "" };
     case "sent":
@@ -185,8 +187,11 @@ export function deliveryState(message) {
       return { key: "received", label: "Received", next: "" };
     case "practice":
       return { key: "practice", label: "Practice: stayed on this phone", next: "" };
+    case "queued":
+    case "held":
+      return { key: "queued", label: "Queued. Held on this phone", next: "Waiting for Online and a relay, or a nearby phone. It goes out on its own when one can take it." };
     default:
-      return { key: "held", label: "Held on this phone", next: "Waiting for Online and a relay. It goes out on its own when one is reachable." };
+      return { key: "queued", label: "Queued. Held on this phone", next: "Waiting for Online and a relay, or a nearby phone. It goes out on its own when one can take it." };
   }
 }
 

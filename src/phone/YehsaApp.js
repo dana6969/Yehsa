@@ -4,6 +4,7 @@ import {
   BackHandler,
   Platform,
   Pressable,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Switch,
@@ -146,6 +147,8 @@ import { mapWatchesGps, requestLocation, turnLocationOff } from "../../symbolic/
 import { confirmLocation } from "./location_prompt.js";
 import MapRail from "./MapRail.js";
 import PeerChat from "./PeerChat.js";
+import LibraryScreen from "./LibraryScreen.js";
+import { mapFreshness, nextSheetFraction } from "../../symbolic/map_chrome.js";
 import PeerSecurity from "./PeerSecurity.js";
 import EmergencyScreen from "./EmergencyScreen.js";
 import ReaderScreen from "./ReaderScreen.js";
@@ -396,8 +399,7 @@ export default function YehsaApp() {
   }
 
   function openFieldLibrary() {
-    setTab("field");
-    setFieldRequest({ id: Date.now(), tile: "library" });
+    setTab("library");
   }
 
   // The reader's "Library" closes the book and opens Field > Library (one Library, not two lists).
@@ -528,6 +530,9 @@ export default function YehsaApp() {
             partyRequest={partyRequest}
             viewRequest={peopleViewRequest}
           />
+        </View>
+        <View {...pane("library")}>
+          <LibraryScreen onOpenScreen={openScreen} onAsk={askFromAnywhere} />
         </View>
         {stackOpen("more") ? (
           <View {...pane("more")}>
@@ -773,7 +778,7 @@ export default function YehsaApp() {
             >
               <View style={[styles.tabMark, selected && styles.tabMarkOn]} />
               <Ionicons name={selected ? item.icon : `${item.icon}-outline`} size={22} color={selected ? colors.brassText : colors.muted} />
-              <Text style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
+              <Text numberOfLines={1} style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
             </Pressable>
           );
         })}
@@ -2204,6 +2209,12 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const [declination, setDeclination] = useState("0");
   const [importNote, setImportNote] = useState("");
   const [mapFailed, setMapFailed] = useState(false);
+  const [fixAt, setFixAt] = useState(0);
+  const [sheetFrac, setSheetFrac] = useState(0.72);
+  const sheetPan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 8,
+    onPanResponderRelease: (_, gesture) => setSheetFrac((current) => nextSheetFraction(current, gesture.dy))
+  })).current;
   const [tilePort, setTilePort] = useState(null);
   const [elevNote, setElevNote] = useState("");
   const [mapStyle, setMapStyle] = useState("standard");
@@ -2248,6 +2259,9 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const gpsWanted = mapWatchesGps({ consent: consented, active, navOn: Boolean(nav.nav?.on), background: backgroundGps, pinned: Boolean(pinned) });
   const turnOnLocation = () => requestLocation({ position, confirm: confirmLocation, onConsent });
   const locState = recenterState({ consent: consented, fix: held, follow: gps.follow, pinned: Boolean(pinned), navOn: Boolean(nav.nav?.on) });
+  const fixKey = held ? `${Number(held.latitude).toFixed(4)},${Number(held.longitude).toFixed(4)}` : "";
+  useEffect(() => { if (fixKey) setFixAt(Date.now()); }, [fixKey]);
+  const fresh = mapFreshness({ consent: consented, status: pinned ? "locked" : (gps.status || position?.status), fixAt, now: Date.now(), tilesReady: Boolean(tilePort), mapFailed });
   function onLocationButton() {
     if (!consented) {
       turnOnLocation();
@@ -2399,10 +2413,11 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
 
   return (
     <View style={[styles.mapPane, fullScreen && { paddingHorizontal: 0, paddingBottom: 0 }]}>
-      {!fullScreen ? <ScreenHeader compact title={hunt ? "Hunt" : "Map"} /> : null}
+      {!fullScreen ? <ScreenHeader compact title={hunt ? "Hunt" : "Navigate"} /> : null}
       {!fullScreen ? (
       <View style={styles.mapStatus}>
         <StatusPill label={pinned ? "Position locked" : gpsStatusLabel(gps)} tone={pinned || gps.status === "locked" ? "good" : gps.status === "lost" ? "warn" : undefined} />
+        <StatusPill label={fresh.label} tone={fresh.key === "live" ? "good" : fresh.key === "stale" || fresh.key === "unavailable" ? "warn" : undefined} />
         {!consented ? (
           <Action label="Turn on location" style={styles.mapGps} onPress={turnOnLocation} accessibilityHint="Asks first. This is the same switch as Settings, Location." />
         ) : null}
@@ -2546,7 +2561,10 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         </View>
       ) : null}
       {layersOpen ? (
-        <View style={styles.sheet} accessibilityViewIsModal>
+        <View style={[styles.sheet, { maxHeight: `${Math.round(sheetFrac * 100)}%` }]} accessibilityViewIsModal>
+          <View {...sheetPan.panHandlers} style={styles.sheetGrabRow}>
+            <View style={styles.sheetGrab} accessibilityLabel="Drag to resize the sheet" />
+          </View>
           <View style={styles.sheetHead}>
             <Text accessibilityRole="header" style={styles.sheetTitle}>Layers and packs</Text>
             <Action label="Close" tone="quiet" style={styles.sheetClose} onPress={() => setLayersOpen(false)} />
@@ -3140,7 +3158,8 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
         <PeerChat
           includeLocation={position?.consent === true && position.status === "locked"}
           fix={position?.consent === true && position.status === "locked" ? position.fix : null}
-          header={<ScreenHeader compact title="People" lead="Private chat with phones you trust." />}
+          header={<ScreenHeader compact title="Connect" lead="Chats, contacts, hunt parties, and the link." />}
+          onOpenParty={() => setParty(true)}
           onView={setChatView}
           viewRequest={viewRequest}
           toolbar={(
@@ -3205,16 +3224,26 @@ const styles = themedStyles((colors) => ({
   mapPane: {
     flex: 1,
     overflow: "hidden",
-    paddingTop: Platform.OS === "ios" ? 52 : 22,
-    paddingHorizontal: 16,
-    paddingBottom: 8
+    paddingTop: Platform.OS === "ios" ? 52 : 8,
+    paddingHorizontal: 0,
+    paddingBottom: 0
   },
   mapStatus: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
     gap: 10,
-    marginBottom: 10
+    marginBottom: 10,
+    paddingHorizontal: 16
+  },
+  sheetGrabRow: { alignItems: "center", paddingTop: 8, minHeight: 48, justifyContent: "center" },
+  sheetGrab: {
+    alignSelf: "center",
+    width: 48,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.lineStrong,
+    marginBottom: 8
   },
   mapGps: {
     marginBottom: 0,

@@ -533,7 +533,7 @@ const styles = themedStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    minHeight: 36,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,

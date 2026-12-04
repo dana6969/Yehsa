@@ -4,13 +4,14 @@
 // emergency overlay flag, and one place that decides what the back key does.
 // None of this is on the knowledge path (getMappedAction never loads it).
 
-export const TAB_IDS = ["ask", "map", "field", "people"];
+export const TAB_IDS = ["ask", "map", "field", "people", "library"];
 
 export const TABS = [
   { id: "ask", label: "Ask", icon: "chatbubble-ellipses" },
-  { id: "map", label: "Map", icon: "map" },
+  { id: "map", label: "Navigate", icon: "map" },
   { id: "field", label: "Field", icon: "compass" },
-  { id: "people", label: "People", icon: "people" }
+  { id: "people", label: "Connect", icon: "people" },
+  { id: "library", label: "Library", icon: "library" }
 ];
 
 // Settings (the header gear): seven expandable categories. Every item says where it goes:
@@ -50,7 +51,7 @@ export const SETTINGS_CATEGORIES = [
       { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
       { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
       { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
-      { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · in Field", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "field", tile: "library" } },
+      { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · Library", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "library", tile: "library" } },
       { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
       { id: "reasoning", label: "Reasoning across books (experimental)", hint: "Quotes across your books, a verdict only from strict rules · on by default, offline", words: "reasoning across books experimental compare agree disagree verdict quotes helpers switch toggle", go: { kind: "screen", screen: "helpers" } }
     ]
@@ -256,7 +257,7 @@ export function createBackLayers() {
 // "Ask or go" destinations. Words are what a person might type.
 export const DESTINATIONS = [
   { id: "ask", label: "Ask", kind: "tab", words: "ask chat question yehsa talk" },
-  { id: "map", label: "Map", kind: "tab", words: "map gps waypoint track land terrain" },
+  { id: "map", label: "Navigate", kind: "tab", words: "map navigate gps waypoint track land terrain" },
   { id: "layers", label: "Map layers and packs", kind: "tab", target: "map", words: "layers packs elevation import declination download offline" },
   { id: "hunt", label: "Hunt view on the map", kind: "tab", target: "map", words: "hunt hunting hud legal light wind deer" },
   { id: "field", label: "Field tools", kind: "tab", words: "field tools" },
@@ -268,10 +269,10 @@ export const DESTINATIONS = [
   { id: "calculator", label: "Calculator", kind: "tab", target: "field", tile: "calculator", words: "calculator math units convert" },
   { id: "before", label: "Before you go", kind: "tab", target: "field", tile: "before", words: "before trip plan checklist" },
   { id: "first-aid", label: "First-aid pictures", kind: "tab", target: "field", tile: "first-aid", words: "first aid splint burn" },
-  { id: "people", label: "People", kind: "tab", words: "people contacts chat friends message party online nearby bluetooth disappearing practice pairing pair" },
+  { id: "people", label: "Connect", kind: "tab", words: "people connect contacts chat friends message party online nearby bluetooth disappearing practice pairing pair" },
   { id: "scan", label: "Scan and radio", kind: "tab", target: "people", words: "scan radio mesh bluetooth peers pair" },
   { id: "sos", label: "Emergency", kind: "sos", words: "sos emergency help 911 112 cpr bleeding satellite" },
-  { id: "library", label: "Library", kind: "tab", target: "field", tile: "library", words: "library books read reader scripture bible manuals documents texts find index" },
+  { id: "library", label: "Library", kind: "tab", target: "library", tile: "library", words: "library books read reader scripture bible manuals documents texts find index" },
   { id: "settings", label: "Settings", kind: "screen", screen: "more", words: "settings more preferences options" },
   { id: "display", label: "Display", kind: "screen", words: "display night sunlight red amber text size contrast dark mode" },
   { id: "privacy", label: "Privacy", kind: "screen", words: "privacy data share upload" },
