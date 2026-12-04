@@ -105,6 +105,12 @@ export function useKeyboard() {
   return snap;
 }
 
+/** System nav inset. Drop it while the keyboard is open so the composer is not lifted twice. */
+export function useBottomInset(inset) {
+  const { open } = useKeyboard();
+  return open ? 0 : inset;
+}
+
 /** R10 name, kept for callers. */
 export function useKeyboardInset() {
   return useKeyboard();

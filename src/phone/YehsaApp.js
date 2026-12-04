@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { KEYBOARD_DEBUG_KEY, KeyboardDebugOverlay, KeyboardFrame, KeyboardHidden, onKeyboardChange, setKeyboardDebug, useKeyboard, useKeyboardDebugOn } from "./keyboard_inset";
+import { KEYBOARD_DEBUG_KEY, KeyboardDebugOverlay, KeyboardFrame, KeyboardHidden, onKeyboardChange, setKeyboardDebug, useBottomInset, useKeyboardDebugOn } from "./keyboard_inset";
 import { parseSectionRef } from "../../symbolic/docs/section_ref.js";
 import { CONSTITUTION_BOOK_ID } from "../../symbolic/docs/section_answer.js";
 import books from "../../symbolic_memory/books_index.json";
@@ -207,7 +207,7 @@ export default function YehsaApp() {
   const insets = useSafeAreaInsets();
   // The root already pads for the system nav. While the keyboard is open that inset is covered,
   // so leaving it on lifts the composer by a second gap.
-  const keyboard = useKeyboard();
+  const bottomInset = useBottomInset(insets.bottom);
   const rootRef = useRef(null);
   const [display, setDisplay] = useState(defaultDisplay);
   const [onboarding, setOnboarding] = useState(false);
@@ -453,7 +453,7 @@ export default function YehsaApp() {
     <BackLayers.Provider value={layers}>
     <DisplayContext.Provider value={display}>
     <ShellContext.Provider value={shell}>
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: keyboard.open ? 0 : insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false} onTouchStart={noteInteraction} onTouchEnd={noteInteraction}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: bottomInset, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false} onTouchStart={noteInteraction} onTouchEnd={noteInteraction}>
       <StatusBar style={themeKey === "sunlight" ? "dark" : "light"} />
       {/* R12: everything sits right on the system keyboard through react-native-keyboard-controller
           (KeyboardFrame is its avoiding view); every text box is inside this frame. */}
