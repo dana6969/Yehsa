@@ -48,8 +48,52 @@ export const RUT_PHASES = [
   { id: "late", from: [12, 16], to: [1, 31], weight: 0, label: "Late season", why: "Deer conserve energy and feed in the warmest part of the day when it is cold." }
 ];
 
-export function seasonPhase(date) {
-  const { m, d } = parseDate(date);
+// States where the typical northern whitetail timing above is a fair default. Anywhere else
+// (the South especially, where the rut can fall from October to February depending on the area)
+// the season adds nothing unless the person enters the rut peak their state agency reports.
+export const NORTHERN_RUT_STATES = new Set([
+  "ME", "NH", "VT", "MA", "CT", "RI", "NY", "PA", "NJ", "OH", "MI", "IN", "IL", "WI", "MN", "IA",
+  "ND", "SD", "NE", "MT", "WY", "ID"
+]);
+export const DEFAULT_PEAK = [11, 13]; // start of "Peak breeding" in RUT_PHASES
+
+const REF_YEAR = 2025; // a non-leap year, only for turning month/day into a day count
+function dayIndex(m, d) {
+  return Math.round((Date.UTC(REF_YEAR, m - 1, d) - Date.UTC(REF_YEAR, 0, 1)) / 86400000);
+}
+function monthDayOf(index) {
+  const t = new Date(Date.UTC(REF_YEAR, 0, 1) + ((((index % 365) + 365) % 365) * 86400000));
+  return { m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+}
+
+// "MM-DD" (or "M/D") typed by the person, from their state agency's rut timing. null if not valid.
+export function parseRutPeak(text) {
+  const m = /^\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*$/.exec(String(text || ""));
+  if (!m) return null;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const check = new Date(Date.UTC(REF_YEAR, month - 1, day));
+  if (check.getUTCMonth() !== month - 1) return null;
+  return { m: month, d: day, text: `${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` };
+}
+
+// Where the season timing comes from: the person's own peak date, the northern default, or nothing.
+export function rutBasis({ state = "", lat = null, rutPeak = "" } = {}) {
+  const peak = parseRutPeak(rutPeak);
+  if (peak) {
+    const raw = dayIndex(peak.m, peak.d) - dayIndex(...DEFAULT_PEAK);
+    return { kind: "manual", peak, shiftDays: ((((raw + 182) % 365) + 365) % 365) - 182 };
+  }
+  const code = String(state || "").toUpperCase();
+  if (code && !NORTHERN_RUT_STATES.has(code)) return { kind: "unknown", why: "state" };
+  if (!code && Number.isFinite(lat) && lat < 37) return { kind: "unknown", why: "latitude" };
+  return { kind: "northern", shiftDays: 0 };
+}
+
+export function seasonPhase(date, { shiftDays = 0 } = {}) {
+  let { m, d } = parseDate(date);
+  if (shiftDays) ({ m, d } = monthDayOf(dayIndex(m, d) - shiftDays));
   const key = dayOfYearMonthDay(m, d);
   for (const phase of RUT_PHASES) {
     const from = dayOfYearMonthDay(...phase.from);
@@ -71,7 +115,8 @@ function level(total) {
  *   temp: { f, source }, pressure: { band: "steady|slowly|plain|quickly|very-rapidly", delta, source },
  *   wind: { mph, source }, precip: { kind: "none|light|heavy", source },
  *   pressureOnHunt: "high" | "normal" (manual),
- *   terrain: { reliable: true, feature: "saddle|bench|funnel|ridge-top|open", source }
+ *   terrain: { reliable: true, feature: "saddle|bench|funnel|ridge-top|open", source },
+ *   state: "ME" (two-letter, optional), rutPeak: "11-18" (optional, from the state agency)
  * }
  * Returns { level, total, factors: [{ id, label, weight, reason, source }], moon, used, of, text }.
  */
@@ -159,9 +204,18 @@ export function estimateDeer(input) {
     add("precip", "Rain or snow", 0, "No rain or snow entered, so it is left out.", "not used");
   }
 
-  // Season and rut.
-  const phase = seasonPhase(input.date);
-  add("season", `Season: ${phase.label}`, phase.weight, `${phase.why} Typical timing for the northern US. Your area and year can differ.`, "historical");
+  // Season and rut: the northern default, the peak the person entered, or left out.
+  const basis = rutBasis({ state: input.state, lat: input.lat, rutPeak: input.rutPeak });
+  if (basis.kind === "unknown") {
+    add("season", "Season: rut timing not known here", 0, basis.why === "state"
+      ? "Rut timing in your state can differ by weeks or months from the northern pattern, so the season is left out. Enter the rut peak your state wildlife agency reports for your area to use it."
+      : "South of about 37° N the rut can fall anywhere from October to February, so the season is left out. Enter the rut peak your state wildlife agency reports for your area to use it.", "not used");
+  } else {
+    const phase = seasonPhase(input.date, { shiftDays: basis.shiftDays });
+    add("season", `Season: ${phase.label}`, phase.weight, basis.kind === "manual"
+      ? `${phase.why} Timed from the rut peak you entered (${basis.peak.text}).`
+      : `${phase.why} Typical timing for the northern US. Your area and year can differ.`, basis.kind === "manual" ? "manual" : "historical");
+  }
 
   // Hunting pressure, only when the person says so.
   if (input.pressureOnHunt === "high") {

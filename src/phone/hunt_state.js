@@ -13,8 +13,9 @@ import { emptyLog as emptyBaro } from "../../symbolic/hunt/baro.js";
 import { emptyLog as emptySightings } from "../../symbolic/hunt/sightings.js";
 import { emptyKit, emptyFamily } from "../../symbolic/hunt/kit.js";
 import { emptyRoster } from "../../symbolic/hunt/party.js";
+import { emptyTrails } from "../../symbolic/hunt/blood_trail.js";
 
-const SEALED = new Set(["sightings", "family", "roster", "spots"]);
+const SEALED = new Set(["sightings", "family", "roster", "spots", "trails"]);
 
 export const DEFAULTS = {
   baro: emptyBaro(),
@@ -26,11 +27,13 @@ export const DEFAULTS = {
   ballistics: { preset: "308", grains: "150", bc: "0.294", fps: "2820", sightIn: "1.5", zeroYd: "100", windMph: "10", windClock: "3", tempF: "", altitudeFt: "" },
   legal: { state: "", species: "deer" },
   huntPressure: "normal",
+  rutPeak: "",
   kit: emptyKit(),
   sightings: emptySightings(),
   family: emptyFamily(),
   roster: emptyRoster(),
-  spots: { stands: [], avoid: [] }
+  spots: { stands: [], avoid: [] },
+  trails: emptyTrails()
 };
 
 let state = { ...DEFAULTS, loaded: false };

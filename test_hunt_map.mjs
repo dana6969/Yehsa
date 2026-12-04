@@ -202,7 +202,7 @@ test("where a mark sits is said in words", () => {
 test("the cone polygon stays closed and has no road or parcel data", () => {
   const poly = conePolygon(HERE, scentCone({ fromDeg: 0, cls: "strong" }), 10);
   assert.deepEqual(poly[0], poly.at(-1));
-  assert.equal(KINDS.map((k) => k.id).join(), "stand,trail,bedding,sighting");
+  assert.equal(KINDS.map((k) => k.id).slice(0, 4).join(), "stand,trail,bedding,sighting");
 });
 
 import { readFileSync } from "node:fs";

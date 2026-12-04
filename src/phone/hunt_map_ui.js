@@ -4,6 +4,7 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { colors, themedStyles, useDisplay } from "./ui.js";
+import { kindInfo } from "../../symbolic/hunt/marks.js";
 
 export function MarkGlyph({ kind, size = 28 }) {
   const ink = colors.ink;
@@ -13,7 +14,7 @@ export function MarkGlyph({ kind, size = 28 }) {
   else if (kind === "bedding") {
     inner = <View style={{ width: 0, height: 0, borderLeftWidth: size * 0.24, borderRightWidth: size * 0.24, borderBottomWidth: size * 0.42, borderLeftColor: "transparent", borderRightColor: "transparent", borderBottomColor: ink }} />;
   } else if (kind === "trail") inner = <View style={{ width: size * 0.6, height: 0, borderTopWidth: 3, borderStyle: "dashed", borderColor: ink }} />;
-  else inner = <Text style={{ color: ink, fontWeight: "800", fontSize: size * 0.5, lineHeight: size * 0.6 }}>S</Text>;
+  else inner = <Text style={{ color: ink, fontWeight: "800", fontSize: size * 0.5, lineHeight: size * 0.6 }}>{kindInfo(kind).letter || "S"}</Text>;
   return (
     <View style={[styles.glyph, { width: size, height: size, borderRadius: half }]} importantForAccessibility="no">
       {inner}

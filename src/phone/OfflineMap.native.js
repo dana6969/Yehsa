@@ -83,6 +83,7 @@ export default function OfflineMap({
   onMarkDragEnd,
   onAbout,
   parcels,
+  huntLayers = null,
   route = null,
   navOn = false,
   followCourse = false,
@@ -225,10 +226,29 @@ export default function OfflineMap({
             <SymbolLayer id="roads-label" minZoomLevel={roads.specs.labelMinZoom} style={roads.specs.label} />
           </ShapeSource>
         ) : null}
+        {huntLayers?.publicLand?.features?.length ? (
+          // Public land from USGS PAD-US, colored by who manages it. A see-through fill so the
+          // terrain shows; the land's name and manager are in words when you tap it.
+          <ShapeSource id="public-land" shape={huntLayers.publicLand}>
+            <FillLayer id="public-land-fill" style={{ fillColor: huntLayers.publicLandColor, fillOpacity: 0.28 }} />
+            <LineLayer id="public-land-edge" style={{ lineColor: huntLayers.publicLandColor, lineWidth: ["interpolate", ["linear"], ["zoom"], 10, 0.6, 15, 1.8], lineOpacity: 0.85 }} />
+          </ShapeSource>
+        ) : null}
         {parcels?.features?.length ? (
           // Property lines: outlines only, nothing else about the land. Approximate, not a survey.
           <ShapeSource id="parcel-lines" shape={parcels}>
             <LineLayer id="parcel-line" minZoomLevel={12} style={{ lineColor: "#f2d04b", lineWidth: ["interpolate", ["linear"], ["zoom"], 13, 0.8, 17, 2.2], lineOpacity: 0.9, lineDasharray: [3, 2] }} />
+          </ShapeSource>
+        ) : null}
+        {huntLayers?.gmu?.lines?.features?.length ? (
+          // State hunting-unit boundaries, from each state wildlife agency. Labels need the map font.
+          <ShapeSource id="gmu-lines" shape={huntLayers.gmu.lines}>
+            <LineLayer id="gmu-line" style={{ lineColor: "#f08a5d", lineWidth: ["interpolate", ["linear"], ["zoom"], 6, 1, 12, 2.4], lineOpacity: 0.9, lineDasharray: [4, 2] }} />
+          </ShapeSource>
+        ) : null}
+        {huntLayers?.gmu?.labels?.features?.length && layers?.glyphs ? (
+          <ShapeSource id="gmu-labels" shape={huntLayers.gmu.labels}>
+            <SymbolLayer id="gmu-label" minZoomLevel={6} style={{ textField: ["get", "label"], textFont: ["Noto Sans Regular"], textSize: 13, textColor: "#f08a5d", textHaloColor: "#101611", textHaloWidth: 1.6, textAllowOverlap: false }} />
           </ShapeSource>
         ) : null}
         <ShapeSource id="overlays" shape={geo.lines}>
@@ -241,6 +261,22 @@ export default function OfflineMap({
           <ShapeSource id="scent-cone" shape={coneShape}>
             <FillLayer id="scent-cone-fill" style={{ fillColor: overlay.color, fillOpacity: 0.3 }} />
             <LineLayer id="scent-cone-line" style={{ lineColor: overlay.color, lineWidth: 2, lineOpacity: 0.95 }} />
+          </ShapeSource>
+        ) : null}
+        {huntLayers?.trail?.features?.length ? (
+          // Blood trail: the line from the shot site, each point by amount, last blood ringed,
+          // and the numbered search pattern when it is shown.
+          <ShapeSource id="blood-trail" shape={huntLayers.trail}>
+            <LineLayer id="blood-trail-line" filter={["==", ["get", "part"], "trail"]} style={{ lineColor: "#d6453d", lineWidth: 3, lineOpacity: 0.95 }} />
+            <LineLayer id="blood-search-line" filter={["==", ["get", "part"], "search"]} style={{ lineColor: "#f2d04b", lineWidth: 2, lineDasharray: [2, 2], lineOpacity: 0.9 }} />
+            <CircleLayer id="blood-trail-point" filter={["==", ["get", "part"], "point"]} style={{ circleRadius: ["match", ["get", "amount"], "heavy", 7, "steady", 5, "light", 4, 4], circleColor: ["match", ["get", "kind"], "shot", "#ffffff", "sign", "#8a8f86", "#d6453d"], circleStrokeWidth: ["case", ["get", "last"], 4, 1.5], circleStrokeColor: ["case", ["get", "last"], "#f2d04b", "#141a16"] }} />
+            <CircleLayer id="blood-search-point" filter={["==", ["get", "part"], "search-point"]} style={{ circleRadius: 4, circleColor: "#f2d04b", circleStrokeWidth: 1, circleStrokeColor: "#141a16" }} />
+            {layers?.glyphs ? <SymbolLayer id="blood-search-n" filter={["==", ["get", "part"], "search-point"]} style={{ textField: ["get", "n"], textFont: ["Noto Sans Regular"], textSize: 12, textOffset: [0, -1.2], textColor: "#f2d04b", textHaloColor: "#101611", textHaloWidth: 1.4 }} /> : null}
+          </ShapeSource>
+        ) : null}
+        {huntLayers?.partyTracks?.features?.length ? (
+          <ShapeSource id="party-tracks" shape={huntLayers.partyTracks}>
+            <LineLayer id="party-track-line" style={{ lineColor: "#7fb3e0", lineWidth: 3, lineDasharray: [1.5, 1], lineOpacity: 0.95 }} />
           </ShapeSource>
         ) : null}
         {routeShape ? (
