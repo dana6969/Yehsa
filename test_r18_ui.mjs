@@ -72,18 +72,17 @@ test("map freshness words and a draggable sheet", () => {
   assert.equal(mapFreshness({ mapFailed: true, consent: true, status: "locked", fixAt: now, now }).key, "unavailable");
   assert.equal(nextSheetFraction(0.72, -40), 0.92);
   assert.equal(nextSheetFraction(0.72, 40), 0.42);
-  const top = huntTopChrome();
-  const share = huntMapShare({ contentHeight: 560, sheetPeek: 96 });
-  assert.equal(share, (560 - top - 96) / 560);
-  assert.ok(top > 96, "the banner and status strip are part of the figure");
-  assert.notEqual(share, (560 - 96) / 560);
+  assert.equal(huntTopChrome(), 48);
   const phones = [
     huntCoverageAt(360, 640),
     huntCoverageAt(360, 800),
     huntCoverageAt(412, 915)
   ];
-  assert.deepEqual(phones.map((row) => row.height), [640, 800, 915]);
-  for (const row of phones) assert.ok(row.unobscured > 0 && row.share < 1, JSON.stringify(row));
+  assert.deepEqual(phones.map((row) => [row.width, row.height]), [[360, 640], [360, 800], [412, 915]]);
+  for (const row of phones) {
+    assert.ok(row.share >= 0.7 && row.share <= 0.85, JSON.stringify(row));
+  }
+  assert.ok(Math.abs(huntMapShare({ contentHeight: phones[0].content }) - phones[0].share) < 0.001);
   assert.equal(windFreshness({ ok: false }).key, "unavailable");
   assert.equal(windFreshness({ ok: true, source: "manual", enteredAt: 1_000_000 }, 1_000_000).key, "live");
   assert.equal(windFreshness({ ok: true, source: "saved forecast", stale: true }).key, "stale");

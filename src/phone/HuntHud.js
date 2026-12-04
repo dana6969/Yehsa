@@ -22,12 +22,14 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
   const light = cond.light;
   const est = cond.estimate;
   const toggle = (id) => setOpen((current) => (current === id ? "" : id));
+  const windFresh = windFreshness(cond.wind);
+  const legalFresh = lightFreshness(light);
   return (
     <View style={styles.hud} accessibilityLabel="Hunt view">
       <View style={styles.row}>
-        <HudCard label="Legal light" value={cards.legal.value} sub={cards.legal.sub} fresh={lightFreshness(light)} onPress={() => toggle("legal")} active={open === "legal"} />
-        <HudCard label="Wind" value={cards.wind.value} sub={cards.wind.sub} fresh={windFreshness(cond.wind)} onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} />
-        <HudCard label="Deer" value={cards.deer.value} sub={cards.deer.sub} onPress={() => toggle("deer")} active={open === "deer"} />
+        <HudCard label="Legal light" value={cards.legal.value} fresh={legalFresh} onPress={() => toggle("legal")} active={open === "legal"} />
+        <HudCard label="Wind" value={cards.wind.value} fresh={windFresh} onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} />
+        <HudCard label="Deer" value={cards.deer.value} onPress={() => toggle("deer")} active={open === "deer"} />
       </View>
       {open === "legal" ? (
         <ScrollView style={[styles.sheet, { borderColor: display.line, maxHeight: sheetMax }]} nestedScrollEnabled>
@@ -78,29 +80,29 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
   );
 }
 
-function HudCard({ label, value, sub, fresh, onPress, active }) {
+function HudCard({ label, value, fresh, onPress, active }) {
   const display = useDisplay();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${fresh ? `${fresh.label}. ` : ""}${sub}`} onPress={onPress} style={[styles.card, active && { backgroundColor: colors.field }]}>
-      <Text style={[styles.cardLabel, { color: display.muted }]}>{label.toUpperCase()}</Text>
-      <Text style={[styles.cardValue, { fontSize: display.size(16) }]}>{value}</Text>
-      <View style={styles.fresh}>
-        {fresh ? <Ionicons name={fresh.icon} size={12} color={colors.ink} /> : null}
-        <Text numberOfLines={1} style={[styles.cardSub, { color: display.muted, fontSize: display.size(12) }]}>{fresh ? `${fresh.label} · ${sub}` : sub}</Text>
-      </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${fresh ? fresh.label : ""}`} onPress={onPress} style={[styles.card, active && { backgroundColor: colors.field }]}>
+      <Text numberOfLines={1} style={[styles.cardValue, { fontSize: display.size(13) }]}>{value}</Text>
+      {fresh ? (
+        <View style={styles.fresh}>
+          <Ionicons name={fresh.icon} size={12} color={colors.ink} />
+          <Text numberOfLines={1} style={[styles.cardSub, { color: display.muted, fontSize: display.size(11) }]}>{fresh.label}</Text>
+        </View>
+      ) : <Text numberOfLines={1} style={[styles.cardSub, { color: display.muted, fontSize: display.size(11) }]}>{label}</Text>}
     </Pressable>
   );
 }
 
 const styles = themedStyles((c) => ({
-  hud: { gap: 8, marginBottom: 8 },
-  row: { flexDirection: "row", borderRadius: 12, overflow: "hidden", backgroundColor: c.surface },
-  card: { flex: 1, minHeight: 64, padding: 8, gap: 2, borderRightWidth: 1, borderRightColor: c.line },
-  cardLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8 },
+  hud: { flex: 1, minHeight: 48, height: 48 },
+  row: { flex: 1, flexDirection: "row", height: 48, borderRadius: 12, overflow: "hidden", backgroundColor: c.surface },
+  card: { flex: 1, minWidth: 48, height: 48, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", borderRightWidth: 1, borderRightColor: c.line },
   cardValue: { color: c.ink, fontWeight: "700" },
-  cardSub: { lineHeight: 16, flexShrink: 1 },
-  fresh: { flexDirection: "row", alignItems: "center", gap: 4 },
-  sheet: { maxHeight: 220, borderWidth: 1, borderRadius: 14, backgroundColor: c.surface, padding: 12 },
+  cardSub: { lineHeight: 14 },
+  fresh: { flexDirection: "row", alignItems: "center", gap: 3 },
+  sheet: { position: "absolute", top: 52, left: 0, right: 0, zIndex: 8, maxHeight: 220, borderWidth: 1, borderRadius: 14, backgroundColor: c.surface, padding: 12 },
   group: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1, marginTop: 6, marginBottom: 6 },
   level: { color: c.ink, fontSize: 20, fontWeight: "700" },
   factor: { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, marginTop: 6 },

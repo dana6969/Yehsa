@@ -38,19 +38,14 @@ export function mapFreshness({ consent = false, status = "off", fixAt = 0, now =
   return freshRow("stale", "Stale");
 }
 
-// Heights of the hunt chrome that covers the map. They match the styles:
-// hunt overlay top 12, banner minHeight 48, overlay gap 6, status row minHeight 64,
-// hud marginBottom 8, field sheet peek 96. The map element is still edge to edge;
-// this is the share that is not under the banner, the status strip, or the sheet.
-export const HUNT_OVERLAY_TOP_DP = 12;
-export const HUNT_BANNER_DP = 48;
-export const HUNT_OVERLAY_GAP_DP = 6;
-export const HUNT_STATUS_DP = 64;
-export const HUNT_HUD_MARGIN_DP = 8;
+// Opaque hunt chrome when the panels are collapsed. The hunt title, GPS word, legal light,
+// wind and deer sit in one 48dp bar. The gap around that bar is open map, so it is not
+// counted. The field sheet peek is the 48dp grab plus the 48dp button row.
+export const HUNT_BAR_DP = 48;
 export const HUNT_SHEET_PEEK_DP = 96;
 
 export function huntTopChrome() {
-  return HUNT_OVERLAY_TOP_DP + HUNT_BANNER_DP + HUNT_OVERLAY_GAP_DP + HUNT_STATUS_DP + HUNT_HUD_MARGIN_DP;
+  return HUNT_BAR_DP;
 }
 
 /**

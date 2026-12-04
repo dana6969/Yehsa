@@ -2564,28 +2564,26 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         />
         )}
         {hunt && !fullScreen ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={[styles.huntSos, { bottom: fieldOpen ? 228 : 112 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={[styles.huntSos, { bottom: fieldOpen ? 228 : 104 }]}>
             <Text style={styles.huntSosText}>SOS</Text>
           </Pressable>
         ) : null}
         {hunt && !fullScreen ? (
-          <View style={styles.huntOverlay} pointerEvents="box-none">
-            <View style={styles.huntBanner}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.huntKicker}>HUNT MODE</Text>
-                <View style={styles.freshRow}>
-                  <Ionicons name={fresh.icon} size={16} color={colors.ink} />
-                  <Text style={styles.huntGps}>{fresh.label}{gps.accuracyM ? ` · ${Math.round(gps.accuracyM)} m` : ""}</Text>
-                </View>
+          <View style={styles.huntBar} pointerEvents="box-none">
+            <View style={styles.huntTitle}>
+              <Text style={styles.huntKicker}>HUNT</Text>
+              <View style={styles.freshRow}>
+                <Ionicons name={fresh.icon} size={14} color={colors.ink} />
+                <Text numberOfLines={1} style={styles.huntGps}>{fresh.label}{gps.accuracyM ? ` ${Math.round(gps.accuracyM)}m` : ""}</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Exit hunt mode" onPress={() => setHunt(false)} style={styles.huntExit}><Text style={styles.huntExitText}>Exit</Text></Pressable>
             </View>
             <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Exit hunt mode" onPress={() => setHunt(false)} style={styles.huntExit}><Text style={styles.huntExitText}>Exit</Text></Pressable>
           </View>
         ) : null}
         {huntMap.overlays}
         <MapRail
-          top={hunt ? 168 : nav.nav?.on ? 132 : 10}
+          top={hunt ? 64 : nav.nav?.on ? 132 : 10}
           full={fullScreen}
           onFull={(value) => onFullScreen?.(value)}
           loc={{ state: locState, onPress: onLocationButton }}
@@ -2610,7 +2608,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
               <View style={styles.sheetHandle} />
               <Text style={styles.huntKicker}>FIELD CONTROLS</Text>
             </Pressable>
-            <View style={styles.mapTools}>
+            <View style={styles.huntTools}>
               <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
               <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
               <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
@@ -3354,12 +3352,14 @@ const styles = themedStyles((colors) => ({
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: "700", textAlign: "center" },
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
   freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  huntOverlay: { position: "absolute", left: 12, right: 76, top: 12, gap: 6 },
+  huntBar: { position: "absolute", left: 8, right: 72, top: 8, height: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  huntTitle: { width: 72, height: 48, borderRadius: 12, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   huntSos: { position: "absolute", left: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
   huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
-  fieldSheet: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 96, paddingHorizontal: 12, paddingBottom: 8, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, gap: 4, zIndex: 7, elevation: 7 },
+  fieldSheet: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 12, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, zIndex: 7, elevation: 7 },
   fieldSheetOpen: { maxHeight: 280 },
-  sheetGrab: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+  sheetGrab: { height: 48, alignItems: "center", justifyContent: "center" },
+  huntTools: { height: 48, flexDirection: "row", alignItems: "center", gap: 8 },
   sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
   huntBanner: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
   huntKicker: { color: colors.brassText, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
