@@ -61,6 +61,9 @@ test("road styles differ by look, tracks are dashed, and labels use the bundled 
   const night = roadLayerSpecs({ mode: "night", night: "red" });
   assert.notDeepEqual(day.line.lineColor, night.line.lineColor);
   assert.deepEqual(day.track.lineDasharray, [2, 1.5]);
+  assert.deepEqual(night.track.lineDasharray, [1, 2]);
+  assert.deepEqual(night.water.lineDasharray, [4, 2]);
+  assert.deepEqual(night.service.lineDasharray, [0.4, 1.8]);
   assert.deepEqual(day.label.textFont, ["Noto Sans Regular"]);
   const shape = { type: "FeatureCollection", features: [{ type: "Feature", properties: { c: "minor" }, geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] } }] };
   assert.equal(roadsLayer({ on: false, port: 1, shape }), null);

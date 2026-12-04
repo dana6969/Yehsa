@@ -131,7 +131,12 @@ export function ensureOnline() {
         // Disappearing messages are deleted on time even if nothing else happens.
         ch.sweepExpired().catch(() => {});
         // While connected, remember when we were last listening, so the next start catches up from there.
-        if (snapshot.link.connected) ch.noteOnline().catch(() => {});
+        if (snapshot.link.connected) {
+          ch.noteOnline().catch(() => {});
+          // Tags rotate every 12 hours. A socket that stays up has to ask for the new ones,
+          // or a reply (including the delivery ack) never arrives and the message stays Sent.
+          ch.refreshSubscriptions();
+        }
         // Nearby has no "connected" signal: retry held messages while it is on.
         if (nearby.on && nearby.running && (ch.state().outbox || []).length) ch.flush().catch(() => {});
       }, 30 * 1000);

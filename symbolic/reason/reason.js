@@ -17,6 +17,7 @@ import { alignIntent } from "./align.js";
 import { verdictOf, sideStance } from "./verdict.js";
 import { NEW_RULE, OLD_RULE } from "./stance.js";
 import { synthesize, DEFAULT_REASON_MODE } from "./synthesize.js";
+import { noteForFinding } from "./stages.js";
 import { contentStems, phraseBetween } from "./claims.js";
 import { docFreq } from "./graph.js";
 
@@ -316,7 +317,7 @@ export function reasonCompose(plan, gathered, { queryVector = null, passageVecto
       scope: plan.scope,
       intents: plan.intents.map((i) => ({ kind: i.kind, text: i.text, focus: i.focus, pair: i.pair, sources: i.sources })),
       analysis: written.analysis,
-      findings: intents.map((it) => it.findings.map((f) => ({ type: f.type, evidence: f.evidence, strength: f.strength }))),
+      findings: intents.map((it) => it.findings.map((f) => ({ type: f.type, evidence: f.evidence, strength: f.strength, note: noteForFinding(f) }))),
       confidence: written.confidence,
       verdicts: intents.map((it) => it.findings.filter((f) => f.type === "verdict").map((f) => ({ verdict: f.verdict, how: f.how || null }))),
       insufficient: written.insufficient,

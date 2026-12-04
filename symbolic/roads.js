@@ -92,10 +92,12 @@ export function roadLayerSpecs(look = {}) {
     6, ["match", ["get", "c"], "motorway", 1.2, "primary", 0.8, 0.4],
     12, ["match", ["get", "c"], "motorway", 3.5, "primary", 3, "secondary", 2.5, "tertiary", 2, "track", 1.2, 1.6],
     16, ["match", ["get", "c"], "motorway", 9, "primary", 8, "secondary", 7, "tertiary", 6, "track", 2.5, "service", 3, 5]];
+  const nightLook = look.mode === "night" || look.style === "night";
   return {
     casing: { lineColor: colors.casing, lineOpacity: 0.55, lineWidth: ["interpolate", ["linear"], ["zoom"], 10, 0, 12, 2.6, 16, 9.5], lineCap: "round", lineJoin: "round" },
     line: { lineColor: byClass, lineWidth: width, lineCap: "round", lineJoin: "round" },
-    track: { lineDasharray: [2, 1.5] },
+    track: { lineDasharray: nightLook ? [1, 2] : [2, 1.5] },
+    ...(nightLook ? { service: { lineDasharray: [0.4, 1.8] }, water: { lineDasharray: [4, 2] }, contour: { lineDasharray: [1, 0] } } : {}),
     label: {
       textField: ["coalesce", ["get", "n"], ["get", "r"]],
       textFont: [ROAD_FONT],
