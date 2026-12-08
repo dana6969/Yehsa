@@ -294,25 +294,31 @@ export function ModeChips({ modes, mode, onPick }) {
   );
 }
 
-export function ScreenHeader({ title, lead, onBack, backLabel, compact, controls = true }) {
+export function ScreenHeader({ title, lead, onBack, backLabel, compact, controls = true, aside = null }) {
   const shell = useContext(ShellContext);
   const display = useDisplay();
+  const [modesOpen, setModesOpen] = useState(false);
   const showControls = controls && shell && !onBack;
+  const modeIcon = shell?.mode === "sunlight" ? "sunny-outline" : shell?.mode === "night" ? "moon-outline" : "leaf-outline";
   return (
     <View style={[styles.header, compact && styles.headerCompact]}>
       {onBack ? <BackBar label={backLabel} onPress={onBack} /> : null}
       <View style={styles.brandRow}>
         <Image source={brandMark} style={styles.brandMark} accessibilityIgnoresInvertColors accessible={false} />
-        <Text style={styles.wordmark}>Yehsa</Text>
+        <Text style={styles.wordmark}>YEHSA</Text>
         {showControls ? (
           <View style={styles.headerTools}>
+            <HeaderIcon icon={modeIcon} label={`Display mode, ${shell.mode || "field"}`} onPress={() => setModesOpen((value) => !value)} />
             {shell.openSearch ? <HeaderIcon icon="search" label="Ask or go" onPress={shell.openSearch} /> : null}
             {shell.openMore ? <HeaderIcon icon="settings-outline" label="Settings" onPress={shell.openMore} /> : null}
           </View>
         ) : null}
       </View>
-      {showControls && shell.modes ? <ModeChips modes={shell.modes} mode={shell.mode} onPick={shell.setMode} /> : null}
-      <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact, { fontSize: display.size(compact ? 22 : 26), lineHeight: display.size(compact ? 28 : 32) }]}>{title}</Text>
+      {showControls && modesOpen && shell.modes ? <ModeChips modes={shell.modes} mode={shell.mode} onPick={(id) => { shell.setMode(id); setModesOpen(false); }} /> : null}
+      <View style={styles.titleLine}>
+        <Text accessibilityRole="header" style={[styles.title, styles.titleFlex, compact && styles.titleCompact, { fontSize: display.size(compact ? 22 : 26), lineHeight: display.size(compact ? 28 : 32) }]}>{title}</Text>
+        {aside}
+      </View>
       {lead ? <Text style={[styles.lead, { color: display.muted, fontSize: display.size(16), lineHeight: display.size(24) }]}>{lead}</Text> : null}
     </View>
   );
@@ -533,7 +539,7 @@ const styles = themedStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    minHeight: 36,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
@@ -563,9 +569,9 @@ const styles = themedStyles((colors) => ({
     gap: 4
   },
   headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center"
   },
@@ -584,7 +590,7 @@ const styles = themedStyles((colors) => ({
     marginLeft: 2
   },
   wordmark: {
-    color: colors.brassText,
+    color: colors.brass,
     fontSize: 12,
     fontWeight: "600",
     letterSpacing: 2.2,
@@ -593,8 +599,16 @@ const styles = themedStyles((colors) => ({
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8
+    minHeight: 56
   },
+  titleLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    minHeight: 48
+  },
+  titleFlex: { flex: 1 },
   brandMark: {
     width: 26,
     height: 26,

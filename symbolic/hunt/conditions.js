@@ -6,6 +6,7 @@ import { trendOf } from "./baro.js";
 import { degreesToCompass } from "./nws.js";
 import { estimateDeer } from "./deer_estimate.js";
 import { legalLight } from "./legal_light.js";
+import { moonTimes } from "./moon_times.js";
 import { scentCone } from "./scent.js";
 import { weatherRecord } from "../weather_service.js";
 
@@ -44,10 +45,13 @@ export function conditionsFor(hunt, { position, now = Date.now(), offsetMinutes 
     estimate = estimateDeer({
       date, lat: place.lat, lon: place.lon, offsetMinutes, nowMinutes,
       temp, pressure, wind: wind.ok ? { mph: wind.mph, source: wind.source } : null, precip,
-      pressureOnHunt: hunt?.huntPressure === "high" ? "high" : "normal"
+      pressureOnHunt: hunt?.huntPressure === "high" ? "high" : "normal",
+      state: stateInfo,
+      rutPeak: hunt?.rutPeak || ""
     });
   }
-  return { date, nowMinutes, place, weather: record, wind, temp, precip, pressure, trend, light, estimate, cone: wind.ok ? scentCone({ fromDeg: wind.fromDeg, mph: wind.mph, swirling: wind.swirling, source: wind.source }) : null };
+  const moon = place ? moonTimes({ date, lat: place.lat, lon: place.lon, offsetMinutes }) : null;
+  return { date, nowMinutes, place, moon, weather: record, wind, temp, precip, pressure, trend, light, estimate, cone: wind.ok ? scentCone({ fromDeg: wind.fromDeg, mph: wind.mph, swirling: wind.swirling, source: wind.source }) : null };
 }
 
 export function windLabel(wind) {

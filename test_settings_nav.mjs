@@ -85,7 +85,7 @@ test("nothing from the old More list was removed: each old item has a new home",
   }
   // The old More > Library is now Field > Library, and Settings still finds it.
   assert.ok(!nav.STACK_SCREENS.includes("library"), "no second Library screen");
-  assert.match(field, /<LibraryCard onPress=\{\(\) => setOpen\("library"\)\}/);
+  assert.match(field, /open === "library"/);
   assert.equal(nav.searchSettings("library")[0].items[0].go.tile, "library");
   assert.equal(nav.filterDestinations("library")[0].tile, "library", "Ask or go reaches Field > Library");
 });
@@ -152,6 +152,12 @@ test("every Field tile opens a working tool or screen", () => {
   }
   assert.ok(tiles.some((t) => t.id === "family" && t.screen === "family"));
   assert.ok(tiles.some((t) => t.id === "satsos" && t.screen === "satsos"));
+  const ids = tiles.map((t) => t.id);
+  assert.equal(new Set(ids).size, ids.length, "each tool is in one category");
+  assert.equal(ids.includes("flashlight") || ids.includes("torch"), false);
+  for (const id of ["compass", "map", "sun", "weather", "elevation", "declination", "huntmap", "wind", "marks", "sightings", "ballistics", "legal", "deer", "blood", "dressing", "first-aid", "identify", "pictures", "sos", "satsos", "connect", "morse", "radio", "scan", "hotspot", "calculator", "timers", "learned", "before", "kit", "family", "packs", "downloads"]) {
+    assert.ok(ids.includes(id), id);
+  }
 });
 
 test("emergency tools are reachable without Settings: SOS, Field, Kit", () => {
@@ -254,6 +260,7 @@ test("Android safe areas: status bar and navigation bar never overlap the app", 
   assert.match(JSON.parse(src("package.json")).dependencies["react-native-safe-area-context"], /\d/);
   for (const f of ["App.js", "App.tsx"]) assert.match(src(f), /<SafeAreaProvider>\s*<YehsaApp \/>\s*<\/SafeAreaProvider>/, f);
   assert.match(app, /const insets = useSafeAreaInsets\(\);/);
-  assert.match(app, /paddingTop: insets\.top, paddingBottom: insets\.bottom/);
+  assert.match(app, /useBottomInset\(insets\.bottom\)/);
+  assert.match(app, /paddingTop: insets\.top, paddingBottom: bottomInset/);
   assert.match(src("src/phone/ReaderScreen.js"), /paddingTop: 8 \}/, "reader overlay no longer pads for the status bar twice");
 });

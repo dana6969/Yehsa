@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(__file__))
 from classes_spec import rows
 
-UA = {"User-Agent": "YehsaCameraID/1.0 (https://github.com/dana6969/Yehsa; offline reference set build)"}
+UA = {"User-Agent": "YehsaCameraID/1.0 (https://github.com/dana6969/yehsa-data; offline reference set build)"}
 API = "https://api.inaturalist.org/v1"
 LICENSES = "cc0,cc-by,cc-by-sa"
 NA = 97394  # North America

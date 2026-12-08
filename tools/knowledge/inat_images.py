@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 REPO = "/workspace/yehsa-r4-knowledge"
 API = "https://api.inaturalist.org/v1"
-UA = {"User-Agent": "YehsaFieldGuide/1.0 (offline field guide picture credits; github.com/dana6969/Yehsa)"}
+UA = {"User-Agent": "YehsaFieldGuide/1.0 (offline field guide picture credits; https://github.com/dana6969/yehsa-data)"}
 OK = {"cc0": ("CC0", "https://creativecommons.org/publicdomain/zero/1.0/"), "cc-by": ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")}
 
 # Taxon names for labels whose classes.json entry has no Latin name. (name, evidence) evidence: 24 organism, 25 scat, 26 track.

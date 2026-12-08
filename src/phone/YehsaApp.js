@@ -4,6 +4,7 @@ import {
   BackHandler,
   Platform,
   Pressable,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,7 +16,7 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { KEYBOARD_DEBUG_KEY, KeyboardDebugOverlay, KeyboardFrame, KeyboardHidden, onKeyboardChange, setKeyboardDebug, useKeyboardDebugOn } from "./keyboard_inset";
+import { KEYBOARD_DEBUG_KEY, KeyboardDebugOverlay, KeyboardFrame, KeyboardHidden, onKeyboardChange, setKeyboardDebug, useBottomInset, useKeyboardDebugOn } from "./keyboard_inset";
 import { parseSectionRef } from "../../symbolic/docs/section_ref.js";
 import { CONSTITUTION_BOOK_ID } from "../../symbolic/docs/section_answer.js";
 import books from "../../symbolic_memory/books_index.json";
@@ -91,7 +92,7 @@ import { outboundQuery, queryAllowed } from "../../symbolic/web/sources.js";
 import { guessState } from "./radio_data.js";
 import PictureGuide, { CorpusHealth } from "./PictureGuide.js";
 import pictureManifest from "../../assets/pictures/manifest.json";
-import { answerPictures, creditLine, friendlySource, imageHref } from "../../symbolic/picture_guide.js";
+import { answerPictures, creditLine, friendlySource, imageHref, pictureSourceName } from "../../symbolic/picture_guide.js";
 import { pictureSource } from "../../symbolic/picture_assets.js";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -113,6 +114,8 @@ import {
 } from "../../symbolic/learned_notes.js";
 import { domainOf, mergeCompound, newThread, socialTurn, splitCompound, tripResult, voiceReply } from "../../symbolic/yehsa_voice.js";
 import { answerWeatherQuestion, weatherIntent } from "./weather_ask.js";
+import { getHunt } from "./hunt_state.js";
+import { runAskChain } from "../../symbolic/ask_tools.js";
 import { capabilitySummary, continueUtterance, isCapabilityQuestion, isFeedbackEligible, sourceChips } from "../../symbolic/chat_turn.js";
 import { isLibraryQuestion, libraryAnswer } from "../../symbolic/library_answer.js";
 import { loadAtpPack } from "./atp_pack.js";
@@ -146,6 +149,8 @@ import { mapWatchesGps, requestLocation, turnLocationOff } from "../../symbolic/
 import { confirmLocation } from "./location_prompt.js";
 import MapRail from "./MapRail.js";
 import PeerChat from "./PeerChat.js";
+import LibraryScreen from "./LibraryScreen.js";
+import { mapFreshness, nextSheetFraction } from "../../symbolic/map_chrome.js";
 import PeerSecurity from "./PeerSecurity.js";
 import EmergencyScreen from "./EmergencyScreen.js";
 import ReaderScreen from "./ReaderScreen.js";
@@ -172,7 +177,7 @@ import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAct
 import FieldPane from "./FieldPane.js";
 import MorePane from "./MorePane.js";
 import { BooksPane, DownloadArea, HotspotGuide, SatSosGuide, TrustScreen } from "./screens_index.js";
-import { BuildScreen, StorageScreen } from "./SettingsScreens.js";
+import { BuildScreen, LicensesScreen, StorageScreen } from "./SettingsScreens.js";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CommandSheet from "./CommandSheet.js";
 import DownloadedBooksPane from "./DownloadedBooksPane.js";
@@ -200,6 +205,9 @@ export default function YehsaApp() {
   // Edge-to-edge Android: the status bar and the system navigation bar overlay the app. Every
   // screen, overlay and the tab bar sit inside these insets, so nothing draws under them.
   const insets = useSafeAreaInsets();
+  // The root already pads for the system nav. While the keyboard is open that inset is covered,
+  // so leaving it on lifts the composer by a second gap.
+  const bottomInset = useBottomInset(insets.bottom);
   const rootRef = useRef(null);
   const [display, setDisplay] = useState(defaultDisplay);
   const [onboarding, setOnboarding] = useState(false);
@@ -347,7 +355,7 @@ export default function YehsaApp() {
   }
 
   const stackOpen = (id) => (nav.stack.includes(id) ? true : false);
-  const chipVisible = !screen && tab !== "ask" && !(tab === "people" && peopleChat);
+  const chipVisible = !screen && tab !== "ask" && tab !== "map" && !(tab === "people" && peopleChat);
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(DISPLAY_KEY).then((raw) => {
@@ -396,8 +404,7 @@ export default function YehsaApp() {
   }
 
   function openFieldLibrary() {
-    setTab("field");
-    setFieldRequest({ id: Date.now(), tile: "library" });
+    setTab("library");
   }
 
   // The reader's "Library" closes the book and opens Field > Library (one Library, not two lists).
@@ -446,7 +453,7 @@ export default function YehsaApp() {
     <BackLayers.Provider value={layers}>
     <DisplayContext.Provider value={display}>
     <ShellContext.Provider value={shell}>
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false} onTouchStart={noteInteraction} onTouchEnd={noteInteraction}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: bottomInset, paddingLeft: insets.left, paddingRight: insets.right }]} ref={rootRef} collapsable={false} onTouchStart={noteInteraction} onTouchEnd={noteInteraction}>
       <StatusBar style={themeKey === "sunlight" ? "dark" : "light"} />
       {/* R12: everything sits right on the system keyboard through react-native-keyboard-controller
           (KeyboardFrame is its avoiding view); every text box is inside this frame. */}
@@ -455,7 +462,22 @@ export default function YehsaApp() {
       <View style={styles.body}>
         <View {...pane("ask")}>
           <AskPane
-            onGo={(tile) => { setTab("field"); setFieldRequest({ id: Date.now(), tile }); }}
+            onGo={(target) => {
+              if (target && typeof target === "object") {
+                if (target.sos) { go({ type: "openSos" }); return; }
+                if (target.screen) openScreen(target.screen);
+                if (target.tab) setTab(target.tab);
+                if (target.tile) { setTab(target.tab || "field"); setFieldRequest({ id: Date.now(), tile: target.tile }); }
+                if (target.request === "layers") { setTab("map"); setLayersRequest(Date.now()); }
+                if (target.request === "hunt") { setTab("map"); setHuntRequest(Date.now()); }
+                if (target.request === "pair") { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "pair" }); }
+                if (target.request === "messages") { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "list" }); }
+                if (target.request === "party") { setTab("people"); setPartyRequest(Date.now()); }
+                return;
+              }
+              setTab("field");
+              setFieldRequest({ id: Date.now(), tile: target });
+            }}
             onRoute={(intent) => { setTab("map"); setRouteRequest({ id: Date.now(), query: intent.destination, profile: intent.profile }); }}
             session={session}
             owner={owner}
@@ -512,6 +534,10 @@ export default function YehsaApp() {
             onEmergency={() => go({ type: "openSos" })}
             openRequest={fieldRequest}
             onOpenLayers={() => { setTab("map"); setLayersRequest(Date.now()); }}
+            onOpenMap={(which) => { setTab("map"); if (which === "layers") setLayersRequest(Date.now()); }}
+            onOpenHunt={() => { setTab("map"); setHuntRequest(Date.now()); }}
+            onOpenPeople={() => { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "list" }); }}
+            onOpenScan={() => { setTab("people"); setPeopleViewRequest({ id: Date.now(), view: "connection" }); }}
             onOpenWind={() => { setTab("map"); setHuntRequest(Date.now()); setWindRequest(Date.now()); }}
             onOpenScreen={(id) => (id === "people" ? setTab("people") : openScreen(id))}
             onAsk={askFromAnywhere}
@@ -528,6 +554,9 @@ export default function YehsaApp() {
             partyRequest={partyRequest}
             viewRequest={peopleViewRequest}
           />
+        </View>
+        <View {...pane("library")}>
+          <LibraryScreen onOpenScreen={openScreen} onAsk={askFromAnywhere} />
         </View>
         {stackOpen("more") ? (
           <View {...pane("more")}>
@@ -638,6 +667,11 @@ export default function YehsaApp() {
         {stackOpen("build") ? (
           <View {...pane("build")}>
             <BuildScreen onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
+        {stackOpen("licenses") ? (
+          <View {...pane("licenses")}>
+            <LicensesScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         {stackOpen("downloads") ? (
@@ -760,7 +794,7 @@ export default function YehsaApp() {
           <View style={styles.sosCap} />
           <Text style={styles.sosText}>SOS</Text>
         </Pressable>
-        {TABS.map((item) => {
+        {peopleChat ? null : TABS.map((item) => {
           const selected = tab === item.id;
           return (
             <Pressable
@@ -773,7 +807,7 @@ export default function YehsaApp() {
             >
               <View style={[styles.tabMark, selected && styles.tabMarkOn]} />
               <Ionicons name={selected ? item.icon : `${item.icon}-outline`} size={22} color={selected ? colors.brassText : colors.muted} />
-              <Text style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
+              <Text numberOfLines={1} style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
             </Pressable>
           );
         })}
@@ -1495,6 +1529,30 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       here = origin;
       hereLabel = "the center of this blank canvas, not a city";
     }
+    const chainPreview = runAskChain(effective, { fix: held, now: Date.now() });
+    if (chainPreview) {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: typed });
+      setPhase("loading");
+      const generation = ++askGen.current;
+      (async () => {
+        if (chainPreview.steps.some((step) => step.tool === "weather")) {
+          const ask = chainPreview.steps.find((step) => step.tool === "weather")?.ask || effective;
+          try { await answerWeatherQuestion(ask, { position }); } catch { /* the record stays as it is */ }
+        }
+        if (askGen.current !== generation) return;
+        const chain = runAskChain(effective, { fix: held, now: Date.now(), hunt: getHunt() });
+        setPhase("ready");
+        pushMessage({ role: "yehsa", text: chain?.text || chainPreview.text });
+        for (const step of (chain || chainPreview).steps) {
+          if (step.route) onRoute?.(step.route);
+          if (step.kind === "open" || step.kind === "confirm") onGo?.(step.go);
+        }
+      })();
+      return;
+    }
     const intent = preRouteSkips(bound, "assistant") ? { kind: "talk" } : readAssistant(effective, { here, hereLabel, held, waypoints });
     stopProse();
     setQuestion("");
@@ -1656,6 +1714,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
               id: image.id,
               href: imageHref(image.file),
               attribution: creditLine(image),
+              sourceName: pictureSourceName(image),
+              sourceUrl: image.sourceUrl || "",
+              licenseUrl: image.licenseUrl || "",
               warning: image.warning
             })),
             card: proposed.card,
@@ -1702,6 +1763,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             id: image.id,
             href: imageHref(image.file),
             attribution: creditLine(image),
+            sourceName: pictureSourceName(image),
+            sourceUrl: image.sourceUrl || "",
+            licenseUrl: image.licenseUrl || "",
             warning: image.warning
           })),
           question: text,
@@ -1975,6 +2039,18 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         {messages.map((item) => (
           <View key={item.id} style={item.role === "you" ? styles.bubbleYou : styles.bubbleYehsa}>
             {item.role === "yehsa" && item.parts ? <AnswerBody parts={item.parts} /> : <Text style={styles.bubbleText}>{item.text}</Text>}
+            {item.reasoned && item.reasonResult ? (
+              <View style={styles.answerChips} accessibilityRole="radiogroup" accessibilityLabel="Answer length">
+                {[["concise", "Concise"], ["detailed", "Detailed"], ["deep", "Deep"]].map(([depth, label]) => {
+                  const on = (item.reasonDepth || "concise") === depth;
+                  return (
+                    <Pressable key={depth} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => patchMessage(item.id, reasonMessage(item.reasonResult, depth))} style={[styles.suggestChip, on && styles.suggestOn]}>
+                      <Text numberOfLines={1} style={[styles.suggestText, on && styles.suggestTextOn]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {item.pictures?.length ? (
               <View style={styles.cardRow}>
@@ -1997,7 +2073,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
                 ))}
               </View>
             ) : null}
-            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} kicker={item.libraryKicker || null} numbered={Boolean(item.libraryNumbered)} onOpen={openReader} /> : null}
+            {item.role === "yehsa" && item.libraryPassages?.length ? <LibraryPassages passages={item.libraryPassages} lead={item.libraryLead !== false} kicker={item.libraryKicker || null} numbered={Boolean(item.libraryNumbered)} startOpen={item.reasonDepth !== "concise"} onOpen={openReader} /> : null}
             {item.role === "yehsa" ? <SourcesFold source={item.source ? `Source: ${item.source}` : ""} chips={item.chips} label={friendlySource} /> : (item.chips?.length ? <SourcesFold chips={item.chips} label={friendlySource} /> : null)}
             {item.role === "yehsa" && item.feedbackEligible === true ? (
               <FeedbackNote
@@ -2099,7 +2175,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       {credits ? (
         <View style={styles.credits}>
           <Text style={styles.bubbleText}>{credits.attribution}</Text>
-          <Quiet>{credits.warning || "Picture credit. Source: Wikimedia Commons."}</Quiet>
+          <Quiet>{credits.warning || `Picture credit. Source: ${credits.sourceName || "see the picture's source page"}. Resized and converted to WebP for this app.`}</Quiet>
+          {credits.licenseUrl ? <Quiet>{`License: ${credits.licenseUrl}`}</Quiet> : null}
+          {credits.sourceUrl ? <Quiet>{`Original: ${credits.sourceUrl}`}</Quiet> : null}
           <Action label="Close" tone="quiet" onPress={() => setCredits(null)} />
         </View>
       ) : null}
@@ -2192,6 +2270,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const [layersOpen, setLayersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [hunt, setHunt] = useState(false);
+  const [fieldOpen, setFieldOpen] = useState(false);
   useBackLayer(hunt, () => setHunt(false));
   useBackLayer(layersOpen, () => setLayersOpen(false));
   useBackLayer(aboutOpen, () => setAboutOpen(false));
@@ -2204,6 +2283,12 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const [declination, setDeclination] = useState("0");
   const [importNote, setImportNote] = useState("");
   const [mapFailed, setMapFailed] = useState(false);
+  const [fixAt, setFixAt] = useState(0);
+  const [sheetFrac, setSheetFrac] = useState(0.72);
+  const sheetPan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 8,
+    onPanResponderRelease: (_, gesture) => setSheetFrac((current) => nextSheetFraction(current, gesture.dy))
+  })).current;
   const [tilePort, setTilePort] = useState(null);
   const [elevNote, setElevNote] = useState("");
   const [mapStyle, setMapStyle] = useState("standard");
@@ -2248,6 +2333,9 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const gpsWanted = mapWatchesGps({ consent: consented, active, navOn: Boolean(nav.nav?.on), background: backgroundGps, pinned: Boolean(pinned) });
   const turnOnLocation = () => requestLocation({ position, confirm: confirmLocation, onConsent });
   const locState = recenterState({ consent: consented, fix: held, follow: gps.follow, pinned: Boolean(pinned), navOn: Boolean(nav.nav?.on) });
+  const fixKey = held ? `${Number(held.latitude).toFixed(4)},${Number(held.longitude).toFixed(4)}` : "";
+  useEffect(() => { if (fixKey) setFixAt(Date.now()); }, [fixKey]);
+  const fresh = mapFreshness({ consent: consented, status: pinned ? "locked" : (gps.status || position?.status), fixAt, now: Date.now(), tilesReady: Boolean(tilePort), mapFailed });
   function onLocationButton() {
     if (!consented) {
       turnOnLocation();
@@ -2399,16 +2487,19 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
 
   return (
     <View style={[styles.mapPane, fullScreen && { paddingHorizontal: 0, paddingBottom: 0 }]}>
-      {!fullScreen ? <ScreenHeader compact title={hunt ? "Hunt" : "Map"} /> : null}
-      {!fullScreen ? (
+      {!fullScreen && !hunt ? <ScreenHeader compact title="Map" /> : null}
+      {!fullScreen && !hunt ? (
       <View style={styles.mapStatus}>
         <StatusPill label={pinned ? "Position locked" : gpsStatusLabel(gps)} tone={pinned || gps.status === "locked" ? "good" : gps.status === "lost" ? "warn" : undefined} />
+        <View style={styles.freshRow}>
+          <Ionicons name={fresh.icon} size={16} color={colors.ink} />
+          <StatusPill label={fresh.label} tone={fresh.key === "live" ? "good" : fresh.key === "stale" || fresh.key === "unavailable" ? "warn" : undefined} />
+        </View>
         {!consented ? (
           <Action label="Turn on location" style={styles.mapGps} onPress={turnOnLocation} accessibilityHint="Asks first. This is the same switch as Settings, Location." />
         ) : null}
       </View>
       ) : null}
-      {hunt && !fullScreen ? <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} /> : null}
       {!hunt && !nav.nav?.on && !fullScreen ? <RouteSearchBar r={nav} /> : null}
       <View style={styles.mapFill}>
         {shouldMountMap(host, layers) && !mapFailed ? (
@@ -2485,9 +2576,27 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           }}
         />
         )}
+        {hunt && !fullScreen ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={[styles.huntSos, { bottom: fieldOpen ? 228 : 104 }]}>
+            <Text style={styles.huntSosText}>SOS</Text>
+          </Pressable>
+        ) : null}
+        {hunt && !fullScreen ? (
+          <View style={styles.huntBar} pointerEvents="box-none">
+            <View style={styles.huntTitle}>
+              <Text style={styles.huntKicker}>HUNT</Text>
+              <View style={styles.freshRow}>
+                <Ionicons name={fresh.icon} size={14} color={colors.ink} />
+                <Text numberOfLines={1} style={styles.huntGps}>{fresh.label}{gps.accuracyM ? ` ${Math.round(gps.accuracyM)}m` : ""}</Text>
+              </View>
+            </View>
+            <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Exit hunt mode" onPress={() => setHunt(false)} style={styles.huntExit}><Text style={styles.huntExitText}>Exit</Text></Pressable>
+          </View>
+        ) : null}
         {huntMap.overlays}
         <MapRail
-          top={nav.nav?.on && !hunt ? 132 : 10}
+          top={hunt ? 64 : nav.nav?.on ? 132 : 10}
           full={fullScreen}
           onFull={(value) => onFullScreen?.(value)}
           loc={{ state: locState, onPress: onLocationButton }}
@@ -2506,6 +2615,21 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         />
         {!hunt ? <NavBanner r={nav} onRecenter={onLocationButton} /> : null}
         {!hunt ? <RouteResults r={nav} /> : null}
+        {hunt && !fullScreen ? (
+          <View style={[styles.fieldSheet, fieldOpen && styles.fieldSheetOpen]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Field controls" accessibilityState={{ expanded: fieldOpen }} onPress={() => setFieldOpen((value) => !value)} style={styles.sheetGrab}>
+              <View style={styles.sheetHandle} />
+              <Text style={styles.huntKicker}>FIELD CONTROLS</Text>
+            </Pressable>
+            <View style={styles.huntTools}>
+              <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
+              <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
+              <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
+              <Action label="Packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map pack downloads and storage. Overlay toggles stay on Layers." />
+            </View>
+            {fieldOpen && extras.parcelsOn && extras.parcelText ? <Text style={styles.aboutLine}>{extras.parcelText}</Text> : null}
+          </View>
+        ) : null}
       </View>
       {!hunt && !nav.nav?.on ? (
         <RouteCard
@@ -2515,19 +2639,11 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           onShowSteps={() => setStepsOpen(true)}
         />
       ) : null}
-      {!fullScreen ? (
+      {!fullScreen && !hunt ? (
       <View style={styles.mapTools}>
         <Action label="Layers and packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map packs, elevation, declination, waypoints, and import." />
-        <Action label={hunt ? "Hunt on" : "Hunt"} tone={hunt ? "brass" : "quiet"} style={styles.mapToolSmall} onPress={() => setHunt((value) => !value)} accessibilityHint="Shows the hunt view on the map. Nothing is shared." />
+        <Action label="Hunt" tone="quiet" style={styles.mapToolSmall} onPress={() => setHunt(true)} accessibilityHint="Shows the hunt view on the map. Nothing is shared." />
       </View>
-      ) : null}
-      {hunt && !fullScreen && extras.parcelsOn && extras.parcelText ? <Text style={[styles.aboutLine, { fontSize: 12, lineHeight: 16, paddingHorizontal: 12 }]} accessibilityLiveRegion="polite">{extras.parcelText}</Text> : null}
-      {hunt && !fullScreen ? (
-        <View style={styles.mapTools}>
-          <Action label={huntMap.marks.length ? `Marks (${huntMap.marks.length})` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
-          <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
-          <Action label="Before you go" tone="quiet" style={styles.mapToolButton} onPress={onBefore} />
-        </View>
       ) : null}
       {huntMap.sheets}
       {stepsOpen && !hunt ? <StepsSheet route={nav.route} onClose={() => setStepsOpen(false)} /> : null}
@@ -2546,7 +2662,10 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         </View>
       ) : null}
       {layersOpen ? (
-        <View style={styles.sheet} accessibilityViewIsModal>
+        <View style={[styles.sheet, { maxHeight: `${Math.round(sheetFrac * 100)}%` }]} accessibilityViewIsModal>
+          <View {...sheetPan.panHandlers} style={styles.sheetGrabRow}>
+            <View style={styles.sheetGrab} accessibilityLabel="Drag to resize the sheet" />
+          </View>
           <View style={styles.sheetHead}>
             <Text accessibilityRole="header" style={styles.sheetTitle}>Layers and packs</Text>
             <Action label="Close" tone="quiet" style={styles.sheetClose} onPress={() => setLayersOpen(false)} />
@@ -2799,17 +2918,17 @@ function AskChip({ summary, onPress }) {
     ? "An action is waiting for Approve in Ask"
     : summary?.busy
       ? "Looking through the notes…"
-      : "Ask or go";
+      : "Ask Yehsa anything...";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={summary?.pending ? "Open Ask. An action is waiting for Approve." : "Ask or go"}
+      accessibilityLabel={summary?.pending ? "Open Ask. An action is waiting for Approve." : "Ask Yehsa anything"}
       onPress={onPress}
       style={({ pressed }) => [styles.askChip, webPointer, summary?.pending && styles.askChipPending, pressed && styles.sosPressed]}
     >
-      <Ionicons name={summary?.pending ? "alert-circle-outline" : "chatbubble-ellipses-outline"} size={18} color={colors.brass} />
+      <Ionicons name={summary?.pending ? "alert-circle-outline" : "chatbubble-ellipses-outline"} size={18} color={colors.ink} />
       <Text numberOfLines={1} style={styles.askChipText}>{line}</Text>
-      <Text style={styles.askChipGo}>{summary?.pending ? "Open" : "Go"}</Text>
+      {summary?.pending ? <Text style={styles.askChipGo}>Open</Text> : <Ionicons name="mic-outline" size={20} color={colors.muted} />}
     </Pressable>
   );
 }
@@ -3140,7 +3259,8 @@ function PeoplePane({ mesh, setMesh, owner, position, onChatView, scanRequest, p
         <PeerChat
           includeLocation={position?.consent === true && position.status === "locked"}
           fix={position?.consent === true && position.status === "locked" ? position.fix : null}
-          header={<ScreenHeader compact title="People" lead="Private chat with phones you trust." />}
+          header={<ScreenHeader compact title="Connect" />}
+          onOpenParty={() => setParty(true)}
           onView={setChatView}
           viewRequest={viewRequest}
           toolbar={(
@@ -3205,16 +3325,26 @@ const styles = themedStyles((colors) => ({
   mapPane: {
     flex: 1,
     overflow: "hidden",
-    paddingTop: Platform.OS === "ios" ? 52 : 22,
-    paddingHorizontal: 16,
-    paddingBottom: 8
+    paddingTop: Platform.OS === "ios" ? 52 : 8,
+    paddingHorizontal: 0,
+    paddingBottom: 0
   },
   mapStatus: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
     gap: 10,
-    marginBottom: 10
+    marginBottom: 10,
+    paddingHorizontal: 16
+  },
+  sheetGrabRow: { alignItems: "center", paddingTop: 8, minHeight: 48, justifyContent: "center" },
+  sheetGrab: {
+    alignSelf: "center",
+    width: 48,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.lineStrong,
+    marginBottom: 8
   },
   mapGps: {
     marginBottom: 0,
@@ -3234,6 +3364,21 @@ const styles = themedStyles((colors) => ({
   },
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: "700", textAlign: "center" },
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
+  freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  huntBar: { position: "absolute", left: 8, right: 72, top: 8, height: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  huntTitle: { width: 72, height: 48, borderRadius: 12, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
+  huntSos: { position: "absolute", left: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
+  huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
+  fieldSheet: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 12, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, zIndex: 7, elevation: 7 },
+  fieldSheetOpen: { maxHeight: 280 },
+  sheetGrab: { height: 48, alignItems: "center", justifyContent: "center" },
+  huntTools: { height: 48, flexDirection: "row", alignItems: "center", gap: 8 },
+  sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
+  huntBanner: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
+  huntKicker: { color: colors.brassText, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
+  huntGps: { flex: 1, color: colors.ink, fontSize: 13 },
+  huntExit: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
+  huntExitText: { color: colors.ink, fontSize: 15, fontWeight: "600" },
   mapFill: {
     flex: 1,
     minHeight: 140,
@@ -3619,7 +3764,9 @@ const styles = themedStyles((colors) => ({
   foldRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   foldText: { color: colors.brassText, fontSize: 15, fontWeight: "600" },
   suggestChip: { minHeight: 40, maxWidth: "100%", justifyContent: "center", paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, marginTop: 6, marginRight: 6 },
+  suggestOn: { backgroundColor: colors.brass, borderColor: colors.brass },
   suggestText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
+  suggestTextOn: { color: colors.brassInk },
   answerChips: { flexDirection: "row", flexWrap: "wrap", marginTop: 2 },
   thumb: { width: 88, height: 66, borderRadius: 10, backgroundColor: colors.field },
   info: { position: "absolute", right: 4, bottom: 4 },
@@ -3663,7 +3810,7 @@ const styles = themedStyles((colors) => ({
   },
   tabText: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.2
   },

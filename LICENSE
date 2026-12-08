@@ -1,1 +1,55 @@
-© 2025 Dana Ashey. All rights reserved. This software is proprietary and confidential. Unauthorized use, distribution, or modification is strictly prohibited.
+DRAFT FOR ATTORNEY REVIEW. This is not legal advice and has not been reviewed by a lawyer.
+
+Yehsa (also "Axi0net") Proprietary License
+Copyright (c) 2025-2026 Dana Ashey. All rights reserved.
+
+1. What this license covers ("the Software")
+   "The Software" means the original source code, original documentation, original
+   user-interface text and original visual design authored by or for Dana Ashey in this
+   repository (github.com/dana6969/Yehsa), and any build of it, EXCEPT the Third-Party
+   Components listed in section 4. Dana Ashey owns the Software.
+
+2. No license granted
+   Except for viewing on GitHub as allowed by the GitHub Terms of Service, no right to use,
+   copy, modify, merge, publish, distribute, sublicense, sell, or create derivative works of
+   the Software is granted. Making this repository visible to the public does not license it.
+   Any other use needs prior written permission from Dana Ashey.
+
+3. Contributions
+   Anything submitted to this repository (pull requests, patches, issues with code) is
+   accepted only under a written contributor agreement that assigns or licenses the
+   contribution to Dana Ashey. Code produced by AI tools at Dana Ashey's direction is
+   treated as Dana Ashey's work to the fullest extent the law allows.
+
+4. Third-Party Components are NOT covered by this license
+   The following stay under their own licenses, which control over this file for those parts.
+   See THIRD_PARTY_NOTICES.md for the full list, credits and license texts.
+   a. Open-source software packages (npm, Python) under their own licenses (MIT, BSD,
+      Apache-2.0, ISC, MPL-2.0 and others).
+   b. OpenStreetMap-derived data: assets/routing/*.yrg, assets/routing/*_places.ypl, the
+      offline map packs (map-packs-* releases) and any data fetched from OSM services.
+      © OpenStreetMap contributors. Made available under the Open Database License (ODbL) 1.0,
+      see assets/routing/LICENSE-ODbL.md. Dana Ashey's code that reads this data is not
+      covered by the ODbL.
+   c. Photographs in assets/pictures/ and public/pictures/files/: each under the license
+      listed for it in assets/pictures/manifest.json (CC BY, CC BY-SA, CC0 or public domain).
+   d. Machine-learning models: assets/meaning/bge-small-en-v1.5-int8.onnx (MIT, BAAI) and
+      assets/camera_id/dinov2_small_w8.onnx (Apache-2.0, Meta Platforms).
+   e. Public-domain texts and US-government works (books in assets/books/, symbolic_books/,
+      Army publications, NOAA, USGS, CDC and other federal material), which no one owns.
+   f. Fonts: Noto Sans glyphs (SIL Open Font License 1.1, docs/fonts-OFL.txt).
+   g. Government geodata (hunting units, parcels, public land) under each agency's terms.
+   Dana Ashey claims copyright only in his own selection, arrangement, code and original
+   text around these components, not in the components themselves.
+
+5. Trademarks
+   "Yehsa", "Axi0net" and the Yehsa logo are trademarks of Dana Ashey. No trademark rights
+   are granted.
+
+6. No warranty; limitation of liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IN NO EVENT SHALL DANA
+   ASHEY BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS
+   USE. Survival, medical, navigation, hunting and property-line information is for
+   reference only and is not professional, medical or legal advice.
+
+7. Contact: dman6969@proton.me (permissions and licensing requests).

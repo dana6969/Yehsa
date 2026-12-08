@@ -240,9 +240,10 @@ test("the packaged dictionary matches ask and the full corpora stay", () => {
   assert.ok(fs.statSync("symbolic_memory/webster_raw.json").size > 1000000);
   assert.ok(fs.statSync("symbolic_memory/full_dictionary.json").size > 1000000);
   assert.ok(fs.statSync("symbolic_memory/dictionary_memory.json").size > 1000000);
-  assert.ok(fs.statSync("symbolic_memory/medical_terms_only.txt").size > 100000);
-  assert.ok(fs.statSync("codesante_en.txt").size > 1000000);
-  assert.ok(fs.statSync("glutanimate.txt").size > 100000);
+  assert.ok(fs.statSync("symbolic_memory/mesh_descriptors.txt").size > 100000);
+  assert.equal(fs.existsSync("codesante_en.txt"), false);
+  assert.equal(fs.existsSync("glutanimate.txt"), false);
+  assert.equal(fs.existsSync("symbolic_memory/medical_terms_only.txt"), false);
   for (const term of ["tourniquet", "iodine", "willow", "water"]) {
     assert.deepEqual(lookupPhoneMedical(term), lookupMedical(term), term);
   }
@@ -520,9 +521,9 @@ test("the SOS bumper opens an emergency screen that asks before calling or sendi
   assert.match(held.spoken, /69\.20000 degrees west/);
 });
 
-test("four tabs: Ask, Map, Field, People, with settings under More", async () => {
+test("tabs: Ask, Navigate, Field, Connect, Library, with settings under More", async () => {
   const nav = await import("./src/phone/nav_model.js");
-  assert.deepEqual(nav.TABS.map((item) => item.label), ["Ask", "Map", "Field", "People"]);
+  assert.deepEqual(nav.TABS.map((item) => item.label), ["Ask", "Map", "Field", "Connect", "Library"]);
   assert.equal(nav.TABS.some((item) => /^(Me|Mesh|Guide|Chat)$/.test(item.label)), false, "the Me tab is gone");
   for (const id of ["location", "actions", "models", "learned", "keys", "about"]) {
     assert.ok(nav.MORE_ITEMS.some((item) => item.id === id), `${id} lives under More`);
@@ -537,9 +538,9 @@ test("four tabs: Ask, Map, Field, People, with settings under More", async () =>
   const people = home.slice(home.indexOf("function PeoplePane"), home.indexOf("const styles = StyleSheet.create"));
   assert.match(people, /<PeerChat/, "People opens on chat");
   assert.match(people, /Scan and radio/);
-  assert.match(home, /chipVisible = !screen && tab !== "ask" && !\(tab === "people" && peopleChat\)/, "no chip inside an open peer conversation");
+  assert.match(home, /chipVisible = !screen && tab !== "ask" && tab !== "map" && !\(tab === "people" && peopleChat\)/, "no chip on Map, Hunt, or inside a conversation");
   const field = fs.readFileSync("src/phone/FieldPane.js", "utf8");
-  assert.match(field, /id: "pictures", label: "Pictures"/);
+  assert.match(field, /id: "pictures", label: "Pictures guide"/);
   assert.ok(field.indexOf('"pictures"') < field.indexOf('"course"'), "Pictures is the first tile");
   const ui = fs.readFileSync("src/phone/ui.js", "utf8");
   assert.match(ui, /icon="settings-outline" label="Settings"/);
@@ -612,7 +613,7 @@ test("display modes: Field default, Sunlight, Night red by default, saved on the
   const sosStyle = home.slice(home.indexOf("  sos: {"), home.indexOf("  sosCap"));
   assert.match(sosStyle, /backgroundColor: colors\.sos/);
   assert.match(sosStyle, /borderColor: colors\.ink/);
-  assert.ok(home.indexOf('accessibilityLabel="SOS emergency"') < home.indexOf("{TABS.map((item) =>"), "SOS sits at the left edge, before the tabs");
+  assert.ok(home.indexOf('accessibilityLabel="SOS emergency"') < home.indexOf("TABS.map((item) =>"), "SOS sits at the left edge, before the tabs");
   const manifest = JSON.parse(fs.readFileSync("app.json", "utf8"));
   assert.equal(String(manifest.expo.splash?.backgroundColor || "").toUpperCase(), "#0D0A07");
   for (const file of ["YehsaApp.js", "FieldPane.js", "MorePane.js", "CommandSheet.js", "Onboarding.js", "EmergencyScreen.js"]) {
@@ -640,7 +641,7 @@ test("Ask or go, onboarding, Trust, Hunt view, grouped Field, and the revised Mo
   const home = fs.readFileSync("src/phone/YehsaApp.js", "utf8");
   assert.match(home, /\{onboarding \? <Onboarding onDone=\{finishOnboarding\} \/> : null\}\n      <\/View>/, "onboarding sits above the body so the SOS bumper stays live");
   assert.match(home, /<CommandSheet/);
-  assert.match(home, /title=\{hunt \? "Hunt" : "Map"\}/);
+  assert.match(home, /title="Map"/);
   assert.match(fs.readFileSync("src/phone/HuntHud.js", "utf8"), /Moon: context only, never counted/);
   assert.match(fs.readFileSync("src/phone/ui.js", "utf8"), /<ModeChips/, "modes are one tap on every tab header, as three explicit chips");
   assert.match(home, /title="What Yehsa did"/);
@@ -653,9 +654,9 @@ test("Ask or go, onboarding, Trust, Hunt view, grouped Field, and the revised Mo
   assert.match(trust.TRUST_EVAL.summary, new RegExp(`${results.unnecessaryRefusal} needless refusals`));
 
   const src = fs.readFileSync("src/phone/FieldPane.js", "utf8");
-  assert.match(src, /label: "Everyday"/);
-  assert.match(src, /label: "Hunt"/);
-  assert.match(src, /label: "More tools"/);
+  assert.match(src, /label: "Navigation & environment"/);
+  assert.match(src, /label: "Hunting & wildlife"/);
+  assert.match(src, /label: "Planning & preparation"/);
   assert.match(src, /label: "Before you go"/);
   assert.match(src, /label: "Morse"/);
 });

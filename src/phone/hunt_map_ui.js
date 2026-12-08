@@ -4,6 +4,8 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { colors, themedStyles, useDisplay } from "./ui.js";
+import { kindInfo } from "../../symbolic/hunt/marks.js";
+import { DEM_ATTRIBUTION_SHORT } from "../../symbolic/dem_tiles.js";
 
 export function MarkGlyph({ kind, size = 28 }) {
   const ink = colors.ink;
@@ -13,7 +15,7 @@ export function MarkGlyph({ kind, size = 28 }) {
   else if (kind === "bedding") {
     inner = <View style={{ width: 0, height: 0, borderLeftWidth: size * 0.24, borderRightWidth: size * 0.24, borderBottomWidth: size * 0.42, borderLeftColor: "transparent", borderRightColor: "transparent", borderBottomColor: ink }} />;
   } else if (kind === "trail") inner = <View style={{ width: size * 0.6, height: 0, borderTopWidth: 3, borderStyle: "dashed", borderColor: ink }} />;
-  else inner = <Text style={{ color: ink, fontWeight: "800", fontSize: size * 0.5, lineHeight: size * 0.6 }}>S</Text>;
+  else inner = <Text style={{ color: ink, fontWeight: "800", fontSize: size * 0.5, lineHeight: size * 0.6 }}>{kindInfo(kind).letter || "S"}</Text>;
   return (
     <View style={[styles.glyph, { width: size, height: size, borderRadius: half }]} importantForAccessibility="no">
       {inner}
@@ -67,18 +69,28 @@ export function ConePill({ text }) {
   );
 }
 
-// The only credit under the map: a brass link that opens the About this map sheet.
-export function AboutMapLink({ onPress }) {
+// Always-visible credit under every map (OSM attribution guideline: visible without a tap),
+// plus the short terrain credit, then the brass link that opens the full About this map sheet.
+export const MAP_OSM_CREDIT = "© OpenStreetMap contributors";
+export const MAP_SHORT_CREDIT = `${MAP_OSM_CREDIT}. ${DEM_ATTRIBUTION_SHORT}`;
+export function AboutMapLink({ onPress, credit = MAP_OSM_CREDIT, elevation = DEM_ATTRIBUTION_SHORT }) {
   const display = useDisplay();
+  const label = [credit, elevation].filter(Boolean).join(". ");
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel="About this map. Pack names and map credits." hitSlop={10} onPress={onPress} style={styles.aboutLink}>
-      <Text style={[styles.aboutText, { fontSize: display.size(14) }]}>About this map</Text>
-    </Pressable>
+    <View style={styles.creditRow}>
+      <Text accessibilityLabel={`Map data ${label}`} style={[styles.creditText, { fontSize: display.size(12) }]}>{credit}</Text>
+      {elevation ? <Text style={[styles.creditText, { fontSize: display.size(12) }]}>{elevation}</Text> : null}
+      <Pressable accessibilityRole="link" accessibilityLabel="About this map. Pack names and map credits." hitSlop={10} onPress={onPress} style={styles.aboutLink}>
+        <Text style={[styles.aboutText, { fontSize: display.size(14) }]}>About this map</Text>
+      </Pressable>
+    </View>
   );
 }
 
 export const styles = themedStyles((c) => ({
-  aboutLink: { alignSelf: "flex-start", minHeight: 32, justifyContent: "center", marginTop: 4 },
+  creditRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, marginTop: 4 },
+  creditText: { color: c.muted },
+  aboutLink: { alignSelf: "flex-start", minHeight: 32, justifyContent: "center" },
   aboutText: { color: c.brassText, fontWeight: "700", textDecorationLine: "underline" },
   glyph: { backgroundColor: c.surface, borderWidth: 2, borderColor: c.ink, alignItems: "center", justifyContent: "center" },
   ringWrap: { padding: 2, borderRadius: 20, borderWidth: 2, borderColor: "transparent" },

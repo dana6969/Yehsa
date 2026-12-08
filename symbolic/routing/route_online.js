@@ -6,7 +6,7 @@
 import { stepText, tidyRoadName, compassWord } from "./steps.js";
 import { distanceM } from "./geo.js";
 
-export const USER_AGENT = "Yehsa/1.0 (offline survival app; +https://github.com/dana6969/Yehsa)";
+export const USER_AGENT = "Yehsa/1.0 (offline survival app; +https://github.com/dana6969/yehsa-data)";
 
 export const ROUTE_ENDPOINTS = {
   drive: "https://routing.openstreetmap.de/routed-car",
@@ -119,9 +119,10 @@ let lastRequestAt = 0;
 /** Fetch a route online, at most one request per second. fetchImpl is injectable for tests. */
 export async function fetchOnlineRoute(from, to, { profile = "drive", endpoints, fetchImpl = globalThis.fetch, now = () => Date.now(), timeoutMs = 12000 } = {}) {
   if (typeof fetchImpl !== "function") return { ok: false, reason: "No network on this device." };
-  const wait = lastRequestAt + 1100 - now();
+  const slot = Math.max(now(), lastRequestAt + 1100);
+  lastRequestAt = slot; // reserve before waiting so concurrent calls queue instead of colliding
+  const wait = slot - now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-  lastRequestAt = now();
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {

@@ -42,7 +42,7 @@ Output goes to `$YEHSA_PACK_OUT` (default `~/yehsa-packs`): `<id>.mbtiles` and `
 
 ## Publish
 
-The app downloads from the `map-packs-YYYY-MM` release of `dana6969/Yehsa` (the URL base is in
+The app downloads from the `map-packs-YYYY-MM` release of `dana6969/yehsa-data` (the URL base is in
 `symbolic/pack_manifest.js`). Create it as a draft, upload, check, then publish:
 
 ```

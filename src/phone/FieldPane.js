@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import PictureGuide from "./PictureGuide.js";
 import BeforeYouGoScreen from "./BeforeYouGo.js";
@@ -13,6 +14,10 @@ import RadioScreen from "./RadioScreen.js";
 import LibraryScreen from "./LibraryScreen.js";
 import { Action, Field, Quiet, ScreenHeader, colors, tokens, useDisplay, themedStyles } from "./ui.js";
 import { useBackLayer } from "./back_layers.js";
+import { ACTIVITY_KEY, ACTIVITY_PROFILES, arrangeField, toggleCollapsed, toggleFavorite } from "../../symbolic/activity_profile.js";
+
+const FAVORITES_KEY = "yehsa.field.favorites.v1";
+const COLLAPSED_KEY = "yehsa.field.collapsed.v1";
 import { courseText, declinationText, sunText } from "../../symbolic/phone_land.js";
 import { calculate } from "../../symbolic/calculator.js";
 import { GUIDE_ENTRIES } from "../../symbolic/picture_guide.js";
@@ -23,48 +28,82 @@ const GUIDE_SYMBOLS = new Set(GUIDE_ENTRIES.map((entry) => entry.symbol));
 
 const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
 
-// Grouped as in the design: Everyday, Hunt, More tools. Every tile opens a working tool.
+// One row per existing tool. Profiles reorder these groups and the Quick access row.
+// They never hide a tile. Nothing here is a new tool: jumps open Map, Hunt, Connect, or Settings.
 export const FIELD_GROUPS = [
   {
-    id: "everyday",
-    label: "Everyday",
+    id: "nav-env",
+    label: "Navigation & environment",
+    icon: "compass-outline",
     tiles: [
-      { id: "pictures", label: "Pictures", sub: "Guide and look-alikes", icon: "images-outline" },
-      { id: "compass", label: "Compass", sub: "Live heading, or a bearing", icon: "compass-outline" },
-      { id: "sun", label: "Sun times", sub: "Sunrise and sunset", icon: "sunny-outline" },
-      { id: "weather", label: "Weather", sub: "Forecast and pressure", icon: "cloud-outline" },
-      { id: "radio", label: "Radio", sub: "Weather and emergency radio", icon: "radio-outline" },
-      { id: "morse", label: "Morse", sub: "Text to code", icon: "megaphone-outline" },
-      { id: "timers", label: "Timers", sub: "Countdown", icon: "timer-outline" },
-      { id: "calculator", label: "Calculator", sub: "Units and field math", icon: "calculator-outline" }
+      { id: "compass", label: "Compass", sub: "Heading, bearing, course, and declination", icon: "compass-outline" },
+      { id: "map", label: "Map, waypoints and routes", sub: "Opens Map", icon: "map-outline" },
+      { id: "sun", label: "Sun times", sub: "Sunrise and sunset. Moon times are in Ask", icon: "sunny-outline" },
+      { id: "weather", label: "Weather", sub: "Forecast and barometer", icon: "cloud-outline" },
+      { id: "elevation", label: "Elevation and terrain", sub: "Opens Map layers", icon: "trending-up-outline" },
+      { id: "declination", label: "Declination", sub: "Magnetic to true, on the compass", icon: "magnet-outline" }
     ]
   },
   {
-    id: "hunt",
-    label: "Hunt",
+    id: "hunt-wild",
+    label: "Hunting & wildlife",
+    icon: "eye-outline",
     tiles: [
-      { id: "before", label: "Before you go", sub: "Plan, packs, check", icon: "checkbox-outline" },
-      { id: "ballistics", label: "Ballistics", sub: "Drop and wind you enter", icon: "analytics-outline" },
+      { id: "huntmap", label: "Hunt map", sub: "Opens Map in Hunt view", icon: "map-outline" },
+      { id: "wind", label: "Wind", sub: "Scent cone on the Hunt map", icon: "flag-outline" },
+      { id: "marks", label: "Marks", sub: "Stands, trails, bedding on the Hunt map", icon: "pin-outline" },
       { id: "sightings", label: "Sightings", sub: "Private log", icon: "eye-outline" },
-      { id: "wind", label: "Wind", sub: "Scent cone on the Hunt map", icon: "flag-outline" }
+      { id: "ballistics", label: "Ballistics", sub: "Drop and wind you enter", icon: "analytics-outline" },
+      { id: "legal", label: "Legal light", sub: "On the Hunt map", icon: "sunny-outline" },
+      { id: "deer", label: "Deer movement estimate", sub: "On the Hunt map", icon: "paw-outline" },
+      { id: "blood", label: "Blood trail", sub: "Opens the Hunt map. Untested.", icon: "git-commit-outline" },
+      { id: "dressing", label: "Field dressing", sub: "Pictures guide, hunting domain", icon: "images-outline" }
     ]
   },
   {
-    id: "more",
-    label: "More tools",
+    id: "survival",
+    label: "Survival & medical",
+    icon: "medkit-outline",
     tiles: [
       { id: "first-aid", label: "First aid", sub: "Pictures and steps", icon: "medkit-outline" },
-      { id: "kit", label: "Kit", sub: "Pack list and expiry", icon: "bag-outline" },
-      { id: "identify", label: "Identify", sub: "Photo hints, never a verdict", icon: "camera-outline" }
+      { id: "identify", label: "Identify", sub: "Photo hints, never a verdict", icon: "camera-outline" },
+      { id: "pictures", label: "Pictures guide", sub: "Look-alikes and how-to pictures", icon: "images-outline" },
+      { id: "sos", label: "Emergency", sub: "Same as the SOS button", icon: "warning-outline" },
+      { id: "satsos", label: "Satellite SOS", sub: "How it works, which phones", icon: "planet-outline", screen: "satsos" }
     ]
   },
   {
-    id: "safety",
-    label: "Safety",
+    id: "signals",
+    label: "Communication & signals",
+    icon: "radio-outline",
     tiles: [
-      { id: "sos", label: "Emergency", sub: "Same as the SOS button", icon: "warning-outline" },
+      { id: "connect", label: "Connect", sub: "Messages", icon: "chatbubbles-outline" },
+      { id: "morse", label: "Morse", sub: "Text, sound, and flashlight light mode", icon: "megaphone-outline" },
+      { id: "radio", label: "Radio", sub: "Weather and emergency radio", icon: "radio-outline" },
+      { id: "scan", label: "Scan and pairing", sub: "Connect, Connections", icon: "bluetooth-outline" },
+      { id: "hotspot", label: "Hotspot and mesh", sub: "Settings for this phone's link", icon: "git-network-outline", screen: "hotspot" }
+    ]
+  },
+  {
+    id: "instruments",
+    label: "Instruments & utilities",
+    icon: "calculator-outline",
+    tiles: [
+      { id: "calculator", label: "Calculator", sub: "Units and field math", icon: "calculator-outline" },
+      { id: "timers", label: "Timers", sub: "Countdown", icon: "timer-outline" },
+      { id: "learned", label: "Learned notes", sub: "Notes this phone has kept", icon: "document-text-outline", screen: "learned" }
+    ]
+  },
+  {
+    id: "planning",
+    label: "Planning & preparation",
+    icon: "checkbox-outline",
+    tiles: [
+      { id: "before", label: "Before you go", sub: "Plan, packs, check", icon: "checkbox-outline" },
+      { id: "kit", label: "Kit", sub: "Pack list and expiry", icon: "bag-outline" },
       { id: "family", label: "Family card", sub: "ICE contacts and medicines", icon: "people-circle-outline", screen: "family" },
-      { id: "satsos", label: "Satellite SOS", sub: "How it works, which phones", icon: "planet-outline", screen: "satsos" }
+      { id: "packs", label: "Map packs and areas", sub: "Opens Map layers", icon: "layers-outline" },
+      { id: "downloads", label: "Downloads", sub: "Books already on this phone", icon: "download-outline", screen: "downloads" }
     ]
   }
 ];
@@ -85,16 +124,36 @@ function heldPair(position) {
   return `${position.fix.latitude.toFixed(5)}, ${position.fix.longitude.toFixed(5)}`;
 }
 
-export default function FieldPane({ position, mapPacks, waypoints, onEmergency, openRequest, onOpenLayers, onOpenScreen, onOpenWind, onAsk }) {
+export default function FieldPane({ position, mapPacks, waypoints, onEmergency, openRequest, onOpenLayers, onOpenScreen, onOpenWind, onOpenMap, onOpenHunt, onOpenPeople, onOpenScan, onAsk }) {
   const [open, setOpenRaw] = useState(null);
+  const [guideDomain, setGuideDomain] = useState("");
   // Wind is not a Field screen any more. It is a sheet on the Hunt map, with the cone on it.
   const setOpen = (id) => {
-    if (id === "wind" && onOpenWind) { onOpenWind(); setOpenRaw(null); return; }
-    if (id === "sos" && onEmergency) { onEmergency(); setOpenRaw(null); return; }
+    const open = id;
+    if (open === "wind" && onOpenWind) { onOpenWind(); setOpenRaw(null); return; }
+    if (open === "sos" && onEmergency) { onEmergency(); setOpenRaw(null); return; }
+    if (open === "map") { (onOpenMap || onOpenLayers)?.("map"); setOpenRaw(null); return; }
+    if (open === "elevation" || open === "packs") { (onOpenMap || onOpenLayers)?.("layers"); setOpenRaw(null); return; }
+    if (open === "huntmap" || open === "marks" || open === "legal" || open === "deer" || open === "blood") { onOpenHunt?.(); setOpenRaw(null); return; }
+    if (open === "connect") { onOpenPeople?.(); setOpenRaw(null); return; }
+    if (open === "scan") { onOpenScan?.(); setOpenRaw(null); return; }
+    if (open === "dressing") { setGuideDomain("hunting"); setOpenRaw("pictures"); return; }
     if (SCREEN_TILES[id] && onOpenScreen) { onOpenScreen(SCREEN_TILES[id]); setOpenRaw(null); return; }
+    if (open === "pictures" || open === "first-aid") setGuideDomain("");
     setOpenRaw(id);
   };
   const [guideSymbol, setGuideSymbol] = useState("");
+  const [profileId, setProfileId] = useState("everyday");
+  const [favorites, setFavorites] = useState([]);
+  const [collapsed, setCollapsed] = useState({});
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [editingFav, setEditingFav] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(ACTIVITY_KEY).then((raw) => { if (raw) setProfileId(raw); }).catch(() => {});
+    AsyncStorage.getItem(FAVORITES_KEY).then((raw) => { if (raw) setFavorites(JSON.parse(raw)); }).catch(() => {});
+    AsyncStorage.getItem(COLLAPSED_KEY).then((raw) => { if (raw) setCollapsed(JSON.parse(raw)); }).catch(() => {});
+  }, []);
+  const home = arrangeField({ groups: FIELD_GROUPS, profileId, favorites, collapsed });
   // A sighting mark on the Hunt map opens Sightings with its spot and time filled in.
   const [sightingPrefill, setSightingPrefill] = useState(null);
   useEffect(() => {
@@ -107,15 +166,16 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
   const close = () => {
     setOpen(null);
     setGuideSymbol("");
+    setGuideDomain("");
   };
 
   if (open === "pictures" || open === "first-aid") {
     return (
       <PictureGuide
-        key={`${open}-${guideSymbol}`}
+        key={`${open}-${guideSymbol}-${guideDomain}`}
         onBack={close}
         backLabel="Field"
-        initialDomain={open === "first-aid" ? "first-aid" : ""}
+        initialDomain={open === "first-aid" ? "first-aid" : guideDomain}
         initialSymbol={guideSymbol}
       />
     );
@@ -166,23 +226,71 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
   if (open === "sightings") return <SightingsScreen key={sightingPrefill?.requestId || "log"} position={position} prefill={sightingPrefill} onBack={() => { setSightingPrefill(null); close(); }} />;
   if (open === "kit") return <KitScreen onBack={close} onOpenFamily={() => onOpenScreen?.("family")} />;
   if (open === "library") return <LibraryScreen onBack={close} backLabel="Field" onOpenScreen={onOpenScreen} onAsk={onAsk ? (text) => { close(); onAsk(text); } : null} />;
+  if (typeof open === "string" && open.startsWith("cat:")) {
+    const group = FIELD_GROUPS.find((item) => item.id === open.slice(4));
+    if (!group) return null;
+    return (
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <ScreenHeader title={group.label} onBack={close} backLabel="Field" />
+        <View style={styles.catList}>
+          {group.tiles.map((tile) => (
+            <Pressable key={tile.id} accessibilityRole="button" accessibilityLabel={tile.label} accessibilityHint={tile.sub} onPress={() => setOpen(tile.id)} style={styles.toolRow}>
+              <Ionicons name={tile.icon} size={22} color={colors.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.catLabel}>{tile.label}</Text>
+                <Text style={styles.toolSub}>{tile.sub}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+    );
+  }
 
+  const profile = ACTIVITY_PROFILES.find((item) => item.id === profileId) || ACTIVITY_PROFILES[0];
+  const profilePill = (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Activity, ${profile.label}`} accessibilityHint="One list of Everyday, Hunting, Hiking, Survival, Research, and Custom. It does not turn tools off." onPress={() => setProfileOpen((value) => !value)} style={styles.dropdown}>
+      <Text style={styles.dropdownText}>{profile.label}</Text>
+      <Ionicons name={profileOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.brass} />
+    </Pressable>
+  );
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
-      <ScreenHeader title="Field" lead="Tools that work with no signal." />
-      {/* The Library lives here: every book, manual, and document, with Find and indexing. */}
-      <LibraryCard onPress={() => setOpen("library")} />
-      {FIELD_GROUPS.map((group) => (
-        <View key={group.id} style={styles.group}>
-          <Text accessibilityRole="header" style={styles.groupLabel}>{group.label.toUpperCase()}</Text>
-          <View style={styles.grid}>
-            {group.tiles.map((tile) => (
-              <Tile key={tile.id} tile={tile} onPress={() => setOpen(tile.id)} />
-            ))}
-          </View>
+      <ScreenHeader title="Field" aside={profilePill} />
+      {profileOpen ? (
+        <View accessibilityRole="menu" style={styles.menu}>
+          {ACTIVITY_PROFILES.map((item) => (
+            <Pressable key={item.id} accessibilityRole="menuitem" accessibilityState={{ selected: item.id === profileId }} onPress={() => { setProfileId(item.id); setProfileOpen(false); AsyncStorage.setItem(ACTIVITY_KEY, item.id).catch(() => {}); }} style={styles.menuRow}>
+              <Text style={[styles.menuText, item.id === profileId && { color: colors.brass }]}>{item.label}</Text>
+            </Pressable>
+          ))}
         </View>
+      ) : null}
+      <Quiet>Offline tools available</Quiet>
+      <View style={styles.titleRow}>
+        <Text accessibilityRole="header" style={styles.quickTitle}>Quick access</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit favorites" onPress={() => setEditingFav((value) => !value)} style={styles.editFav}>
+          <Text style={styles.editFavText}>{editingFav ? "Done" : "Edit favorites"}</Text>
+        </Pressable>
+      </View>
+      <View style={styles.grid}>
+        {home.favorites.slice(0, 4).map((tile) => (
+          <Tile key={tile.id} tile={tile} onPress={() => setOpen(tile.id)} onFavorite={editingFav ? () => {
+            const next = toggleFavorite(favorites.length ? favorites : home.favorites.map((item) => item.id), tile.id);
+            setFavorites(next);
+            AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(next)).catch(() => {});
+          } : null} favorite={favorites.includes(tile.id)} />
+        ))}
+      </View>
+      <Text style={styles.groupLabel}>TOOL CATEGORIES</Text>
+      {home.sections.map((group) => (
+        <Pressable key={group.id} accessibilityRole="button" accessibilityLabel={group.label} onPress={() => setOpen(`cat:${group.id}`)} style={styles.catRow}>
+          <Ionicons name={group.icon} size={22} color={colors.brass} />
+          <Text style={styles.catLabel}>{group.label}</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
       ))}
-      <Quiet>A picture is not a safe identification. Position stays off unless you turned it on.</Quiet>
     </ScrollView>
   );
 }
@@ -207,7 +315,7 @@ function LibraryCard({ onPress }) {
   );
 }
 
-function Tile({ tile, onPress }) {
+function Tile({ tile, onPress, favorite = false, onFavorite }) {
   const display = useDisplay();
   return (
     <Pressable
@@ -218,10 +326,14 @@ function Tile({ tile, onPress }) {
       style={({ pressed }) => [styles.tile, webPointer, { borderColor: display.line }, pressed && styles.pressed]}
     >
       <View style={styles.tileTop}>
-        <Ionicons name={tile.icon} size={22} color={colors.brassText} />
+        <Ionicons name={tile.icon} size={24} color={colors.ink} />
+        {onFavorite ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={favorite ? `Remove ${tile.label} from favorites` : `Add ${tile.label} to favorites`} onPress={onFavorite} hitSlop={8} style={styles.star}>
+            <Ionicons name={favorite ? "star" : "star-outline"} size={18} color={colors.brassText} />
+          </Pressable>
+        ) : null}
       </View>
-      <Text style={[styles.tileLabel, { fontSize: display.size(16) }]}>{tile.label}</Text>
-      <Text style={[styles.tileSub, { color: display.muted, fontSize: display.size(13) }]}>{tile.sub}</Text>
+      <Text numberOfLines={2} style={[styles.tileLabel, { fontSize: display.size(13), textAlign: "center" }]}>{tile.label}</Text>
     </Pressable>
   );
 }
@@ -343,8 +455,30 @@ const styles = themedStyles((colors) => ({
     paddingHorizontal: tokens.space.xl,
     paddingBottom: 180
   },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, gap: 8 },
+  pageTitle: { color: colors.ink, fontSize: 22, fontWeight: "700" },
+  quickTitle: { color: colors.ink, fontSize: 18, fontWeight: "700" },
+  dropdown: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  dropdownText: { color: colors.brass, fontSize: 15, fontWeight: "600" },
+  menu: { backgroundColor: colors.surface, borderRadius: 12, overflow: "hidden" },
+  menuRow: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
+  menuText: { color: colors.ink, fontSize: 16 },
+  editFav: { minHeight: 48, justifyContent: "center", paddingHorizontal: 8 },
+  editFavText: { color: colors.brassText, fontSize: 15, fontWeight: "600" },
+  catList: { gap: 8 },
+  toolRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
+  toolSub: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  catRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, marginBottom: 8, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
+  catLabel: { flex: 1, color: colors.ink, fontSize: 17, fontWeight: "600" },
   group: { marginBottom: 6 },
+  groupHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
   groupLabel: { color: colors.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginBottom: 8, marginTop: 8 },
+  profileRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  profileChip: { minHeight: 48, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, alignItems: "center", justifyContent: "center" },
+  profileChipOn: { backgroundColor: colors.brass, borderColor: colors.brass },
+  profileText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
+  profileTextOn: { color: colors.brassInk },
+  star: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
   tileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   morseCard: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.lineStrong, borderRadius: 16, padding: 14, gap: 6 },
   morseExplain: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, marginTop: 8 },
@@ -361,14 +495,16 @@ const styles = themedStyles((colors) => ({
     marginBottom: 16
   },
   tile: {
-    flexBasis: "47%",
+    flexBasis: "22%",
     flexGrow: 1,
-    minHeight: 96,
-    borderWidth: 1,
+    minWidth: 72,
+    minHeight: 72,
     borderRadius: tokens.radius.lg,
     backgroundColor: colors.surface,
-    padding: 14,
-    gap: 6
+    padding: 8,
+    gap: 4,
+    alignItems: "center",
+    justifyContent: "center"
   },
   tileLabel: {
     color: colors.ink,

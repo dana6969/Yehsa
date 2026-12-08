@@ -9,8 +9,10 @@ import { splitSentences } from "../web/answer_builder.js";
 
 export const PAGE_CHARS = 2200;
 
-// Public-domain books bundled in the app (assets/books/<file>.ybk, the Project Gutenberg or
-// Internet Archive text as published, license included).
+// Public-domain books bundled in the app (assets/books/<file>.ybk). Redistributed copies
+// omit the Project Gutenberg trademark and license; the book text is kept. Internet Archive
+// scans are included as published. An imported file that still contains that license is
+// still split out by gutenbergParts.
 export const BUNDLED_BOOKS = [
   { id: "book:tao", file: "tao_te_ching", title: "Tao Te Ching (Tao Teh King)", author: "Lao-tzu, tr. James Legge", aliases: ["tao te ching", "tao teh king", "tao"], headings: "tao" },
   { id: "book:kybalion", file: "the_kybalion", title: "The Kybalion", author: "Three Initiates", aliases: ["kybalion"] },

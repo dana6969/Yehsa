@@ -126,10 +126,10 @@ test("no user-facing source says Later, Coming in a later update, or Corpus heal
   assert.match(app, /const \[on, setOn\] = useState\(false\)/);
 });
 
-test("layout fixes from the handoff: chip gap 16, tab labels 14, explicit mode chips", () => {
+test("layout fixes from the handoff: chip gap 16, tab labels 12, explicit mode chips", () => {
   const app = fs.readFileSync("src/phone/YehsaApp.js", "utf8");
   assert.match(app, /askChip: \{[^}]*marginBottom: 16/s);
-  assert.match(app, /tabText: \{[^}]*fontSize: 14/s);
+  assert.match(app, /tabText: \{[^}]*fontSize: 12/s);
   const ui = fs.readFileSync("src/phone/ui.js", "utf8");
   assert.match(ui, /function ModeChips/);
   assert.doesNotMatch(ui, /nextMode/);

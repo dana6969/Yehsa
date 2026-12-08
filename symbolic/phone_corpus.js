@@ -6,9 +6,7 @@ import { PHONE_LEXICAL_PACK, PHONE_LEXICAL_META } from "../symbolic_memory/phone
 import { PHONE_MEDICAL_PACK, PHONE_MEDICAL_META } from "../symbolic_memory/phone_medical.js";
 
 const MEDICAL_LABEL = {
-  m: ["medical_terms_only", "symbolic_memory/medical_terms_only.txt"],
-  c: ["codesante_en", "codesante_en.txt"],
-  g: ["glutanimate", "glutanimate.txt"]
+  h: ["mesh", "symbolic_memory/mesh_descriptors.txt"]
 };
 
 const NAME_TEXT = "Listed name in ";

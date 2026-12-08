@@ -13,6 +13,7 @@ import { DEFAULT_RELAYS, KIND, packetOf, tagOf, validateRelayUrl, wrapPacket, MA
 import { canSend, decrypt, encrypt, initiate, parsePacket, respond, MAX_BODY_BYTES } from "./ratchet.js";
 import { safetyNumber, sameNumber } from "./safety.js";
 import { conversationKey, epochOf, tagFor, tagsToWatch, MAX_CATCH_UP_DAYS } from "./tags.js";
+import { createTrace } from "./diagnostics.js";
 
 export const HELD_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const LOCATION_MAX_AGE_MS = 5 * 60 * 1000;
@@ -21,6 +22,13 @@ export const MAX_SESSIONS = 3;
 export const MAX_SEEN = 1000;
 export const MAX_MESSAGES = 200;
 export const MAX_TEXT = 3000;
+// A contact's clock can be ahead of this phone. An authenticated message is still shown
+// inside this window. Beyond it, the text is not stored (the id is remembered so it is
+// not retried forever). 10 minutes was too tight: a Maine phone and a Florida phone
+// whose clocks differed by more than that decrypted the message and then threw the
+// plaintext away, so the sender showed Sent and the recipient had nothing to read.
+export const FUTURE_SKEW_MS = 48 * 60 * 60 * 1000;
+export const CLOCK_NOTE_MS = 10 * 60 * 1000;
 // Disappearing messages: the sender sets the timer inside the sealed message. Both phones delete
 // their copy when it runs out. A modified app on the other phone could ignore it; this is not DRM.
 export const DISAPPEAR_OPTIONS_MS = [5 * 60 * 1000, 60 * 60 * 1000, 24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000];
@@ -98,6 +106,11 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
   }
   let chain = Promise.resolve();
   const keyCache = new Map();
+  const trace = createTrace();
+
+  function diag(stage, outcome, messageId, at = now()) {
+    trace.add({ stage, outcome, messageId, at });
+  }
 
   function locked(task) {
     const run = chain.then(task, task);
@@ -131,10 +144,11 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
   function setStatus(contactId, messageId, status, via = null) {
     const contact = state.contacts[contactId];
     const found = contact?.messages?.find((m) => m.id === messageId);
-    if (found && !(found.status === "delivered")) {
-      found.status = status;
-      if (via) found.via = via;
-    }
+    if (!found || found.status === "read") return;
+    // Delivered only moves forward to read. A later "sent" must not wipe an ack.
+    if (found.status === "delivered" && status !== "read") return;
+    found.status = status;
+    if (via) found.via = via;
   }
 
   // Either carrier counts: Online (relays) when the person turned it on, or Nearby (Bluetooth).
@@ -204,20 +218,28 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         if (!item.packet) {
           try {
             item.packet = sealFor(contact, item.body);
+            if (item.messageId) diag("encrypted", "ok", item.messageId);
           } catch {
             state.outbox = state.outbox.filter((x) => x !== item);
             setStatus(item.contactId, item.messageId, "failed");
+            if (item.messageId) diag("encrypted", "failed", item.messageId);
             continue;
           }
           await save();
         }
         const result = await publishPacket(contact, item.packet);
+        const via = Array.isArray(result.via) ? result.via.join("+") : "online";
         if (result.accepted > 0) {
           state.outbox = state.outbox.filter((x) => x !== item);
-          setStatus(item.contactId, item.messageId, "sent", Array.isArray(result.via) ? result.via.join("+") : "online");
+          setStatus(item.contactId, item.messageId, "sent", via);
           if (item.body?.t === "ping" && contact.lastPing?.id === item.body.id && contact.lastPing.status === "held") contact.lastPing.status = "sent";
+          if (item.messageId) {
+            diag("transmitted", "ok", item.messageId);
+            diag("relayed", via.includes("nearby") && !via.includes("online") ? "nearby" : "accepted", item.messageId);
+          }
           sent += 1;
         } else {
+          if (item.messageId) diag("relayed", "rejected", item.messageId);
           break;
         }
       }
@@ -226,21 +248,49 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     return { sent, held: state.outbox.length, connected };
   }
 
+  // The same window the relay subscription uses. A shorter map (the old 36 hours) dropped
+  // events the relay still delivered, marked them seen, and the text was never decrypted.
+  function listenSince(contact, t) {
+    const floor = t - MAX_CATCH_UP_DAYS * 86400;
+    const heard = contact.lastHeard ? Math.floor(contact.lastHeard / 1000) : floor;
+    return Math.max(floor, Math.min(state.since || t, heard) - 3600);
+  }
+
   function watchMap() {
     const map = new Map();
     const t = nowSeconds();
     for (const contact of contactList()) {
       if (contact.revoked) continue;
-      for (const tag of tagsToWatch(keyFor(contact), me.boxPublic, t, t - 36 * 3600)) map.set(tag, contact.id);
+      for (const tag of tagsToWatch(keyFor(contact), me.boxPublic, t, listenSince(contact, t))) map.set(tag, contact.id);
     }
     return map;
+  }
+
+  function openPacket(contact, packet, parsed) {
+    let opened = null;
+    let which = -1;
+    for (let i = 0; i < (contact.sessions || []).length && !opened; i += 1) {
+      const result = decrypt(contact.sessions[i], packet);
+      if (result.ok) {
+        opened = result;
+        which = i;
+      }
+    }
+    if (!opened && parsed.init) {
+      const result = decrypt(respond(me, contact), packet);
+      if (result.ok) {
+        opened = result;
+        which = -1;
+      }
+    }
+    return { opened, which };
   }
 
   function handleBody(contact, body) {
     const t = now();
     if (body.t === "msg") {
       if (typeof body.text !== "string" || body.text.length > MAX_TEXT || typeof body.id !== "string") return "bad";
-      if (!Number.isFinite(body.ts) || t - body.ts > MESSAGE_MAX_AGE_MS || body.ts - t > 10 * 60 * 1000) return "stale";
+      if (!Number.isFinite(body.ts) || t - body.ts > MESSAGE_MAX_AGE_MS || body.ts - t > FUTURE_SKEW_MS) return "stale";
       if (contact.messages?.some((m) => m.id === body.id)) return "dup";
       let expireAt = null;
       if (body.exp !== undefined && body.exp !== null) {
@@ -264,9 +314,19 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       if (contact.lastPing && contact.lastPing.id === String(body.id)) {
         contact.lastPing = { ...contact.lastPing, status: "delivered", answeredAt: t };
       }
-      setStatus(contact.id, String(body.id), "delivered");
-      const found = contact.messages?.find((m) => m.id === body.id);
-      if (found) found.status = "delivered";
+      const found = contact.messages?.find((m) => m.id === body.id && m.mine);
+      // A read receipt already proved they opened it. Do not walk that back to delivered.
+      if (found && found.status !== "read") {
+        found.status = "delivered";
+        found.ackedAt = t;
+      }
+      return "ok";
+    }
+    if (body.t === "read") {
+      // Optional. Only a decrypted read receipt from this contact moves a message to read.
+      if (typeof body.id !== "string" || body.id.length > 40) return "bad";
+      const found = contact.messages?.find((m) => m.id === body.id && m.mine);
+      if (found && (found.status === "sent" || found.status === "delivered")) found.status = "read";
       return "ok";
     }
     if (body.t === "loc") {
@@ -324,34 +384,61 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     contact.location = null;
   }
 
+  function remember(eventId) {
+    if (!eventId || state.seen.includes(eventId)) return;
+    state.seen = [...state.seen, eventId].slice(-MAX_SEEN);
+  }
+
   async function receiveInner(event) {
     if (!event || state.seen.includes(event.id)) return { ok: false, reason: "seen" };
-    const contact = state.contacts[watchMap().get(tagOf(event))];
-    state.seen = [...state.seen, event.id].slice(-MAX_SEEN);
-    if (!contact) return { ok: false, reason: "not-for-us" };
+    const at = now();
+    diag("received", "event", null, at);
     const packet = packetOf(event);
     const parsed = packet ? parsePacket(packet) : null;
-    if (!parsed) return { ok: false, reason: "malformed" };
+    if (!parsed) {
+      remember(event.id);
+      diag("decrypted", "malformed", null, at);
+      await save();
+      return { ok: false, reason: "malformed" };
+    }
+    let contact = state.contacts[watchMap().get(tagOf(event))] || null;
+    let lookup = contact ? "tag" : "miss";
     let opened = null;
     let which = -1;
-    for (let i = 0; i < (contact.sessions || []).length && !opened; i += 1) {
-      const result = decrypt(contact.sessions[i], packet);
-      if (result.ok) {
-        opened = result;
-        which = i;
-      }
+    if (contact) {
+      const got = openPacket(contact, packet, parsed);
+      opened = got.opened;
+      which = got.which;
     }
-    if (!opened && parsed.init) {
-      const result = decrypt(respond(me, contact), packet);
-      if (result.ok) {
-        opened = result;
-        which = -1;
-      }
-    }
+    // The tag is a rotating label, not a sender id. If it misses (clocks in different
+    // epochs, or a window that had not caught up), try each contact's keys. A packet
+    // opens for only the person who sealed it.
     if (!opened) {
-      await save();
-      return { ok: false, reason: "refused" };
+      for (const candidate of contactList()) {
+        if (candidate.revoked || candidate === contact) continue;
+        const got = openPacket(candidate, packet, parsed);
+        if (got.opened) {
+          contact = candidate;
+          opened = got.opened;
+          which = got.which;
+          lookup = "sender-session";
+          break;
+        }
+      }
     }
+    if (!contact || !opened) {
+      const haveContacts = contactList().some((item) => !item.revoked);
+      if (haveContacts) {
+        remember(event.id);
+        await save();
+      }
+      diag("conversation", contact ? "refused" : "not-for-us", null, at);
+      diag("decrypted", "refused", null, at);
+      return { ok: false, reason: contact ? "refused" : "not-for-us" };
+    }
+    remember(event.id);
+    diag("conversation", lookup, null, at);
+    diag("decrypted", "ok", null, at);
     if (which === -1) contact.sessions = [opened.state, ...(contact.sessions || [])].slice(0, MAX_SESSIONS);
     else {
       const rest = contact.sessions.filter((_, i) => i !== which);
@@ -361,14 +448,27 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     try {
       body = JSON.parse(fromUtf8(opened.body));
     } catch {
+      diag("stored", "malformed", null, at);
       await save();
       return { ok: false, reason: "malformed" };
     }
-    // The packet opened with this contact's keys, so it came from them: the two-way link works.
-    contact.lastHeard = now();
     const outcome = handleBody(contact, body);
+    const messageId = typeof body.id === "string" ? body.id : null;
+    if (outcome === "ok" || outcome === "rotated" || outcome === "revoked" || outcome === "dup") contact.lastHeard = at;
+    if (outcome === "stale" || outcome === "bad" || outcome === "expired") {
+      diag("stored", outcome, messageId, at);
+    } else if (body.t === "msg" && outcome === "ok") {
+      const skew = Math.abs(at - Number(body.ts)) > CLOCK_NOTE_MS;
+      diag("stored", skew ? "clock-skew" : "ok", messageId, at);
+      diag("conversation", "updated", messageId, at);
+    }
     const answer = outcome === "ok" && (body.t === "msg" || body.t === "ping");
-    if (answer) queueBody(contact, { t: "ack", id: body.id, ts: now() }, { maxAge: HELD_MAX_AGE_MS, messageId: null });
+    if (answer) {
+      queueBody(contact, { t: "ack", id: body.id, ts: at }, { maxAge: HELD_MAX_AGE_MS, messageId: null });
+      diag("acked", "ack-queued", messageId, at);
+    }
+    if (body.t === "ack" && outcome === "ok") diag("acked", "delivered", messageId, at);
+    if (body.t === "read" && outcome === "ok") diag("acked", "read", messageId, at);
     await save();
     if (answer) await flushInner();
     return { ok: outcome === "ok" || outcome === "rotated" || outcome === "revoked", reason: outcome, type: body.t };
@@ -392,9 +492,7 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       // R15: a contact we have never heard from gets the full catch-up window. Before, a new
       // contact only looked back about two hours, so a message they sent before we added them
       // (or while this phone was off) was never fetched and stayed "sent" on their side forever.
-      const floor = t - MAX_CATCH_UP_DAYS * 86400;
-      const last = contact.lastHeard ? Math.floor(contact.lastHeard / 1000) : floor;
-      const since = Math.max(floor, Math.min(state.since || t, last) - 3600);
+      const since = listenSince(contact, t);
       pool.subscribe(id, [{ kinds: [KIND], "#p": tagsToWatch(keyFor(contact), me.boxPublic, t, since), since: Math.max(0, since - 3600) }]);
     }
     for (const id of activeSubs) if (!wanted.has(id)) pool.unsubscribe(id);
@@ -521,8 +619,10 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
           body.exp = expireAt;
         }
         addMessage(contact, { id: messageId, mine: true, text: clean, ts: body.ts, status: "held", transport: "online", expireAt });
+        diag("created", "ok", messageId, body.ts);
         queueBody(contact, body, { maxAge: HELD_MAX_AGE_MS, messageId });
         await save();
+        diag("persisted", "ok", messageId, body.ts);
         const result = await flushInner();
         const status = contact.messages.find((m) => m.id === messageId)?.status || "held";
         return { ok: true, status, held: result.held, message: status === "held" ? TEXT.waiting : "" };
@@ -573,6 +673,32 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     },
     onEvent(event) {
       return locked(() => receiveInner(event));
+    },
+    /** Read receipts for messages this phone is showing. Delivered stays the decrypt ack. */
+    markRead(id, messageIds) {
+      return locked(async () => {
+        const contact = state.contacts[id];
+        const gate = usable(contact);
+        if (!gate.ok) return { ok: false, reason: gate.reason };
+        const want = new Set((messageIds || []).map(String));
+        const pending = (contact.messages || []).filter((m) => !m.mine && want.has(m.id) && !m.readSent).slice(-20);
+        if (!pending.length) {
+          diag("rendered", "shown", messageIds?.[0]);
+          return { ok: true, sent: 0 };
+        }
+        const at = now();
+        for (const message of pending) {
+          message.readSent = true;
+          queueBody(contact, { t: "read", id: message.id, ts: at }, { maxAge: HELD_MAX_AGE_MS, messageId: null });
+          diag("rendered", "shown", message.id, at);
+        }
+        await save();
+        await flushInner();
+        return { ok: true, sent: pending.length };
+      });
+    },
+    diagnostics() {
+      return trace.list();
     },
     refreshSubscriptions() {
       refreshSubs();

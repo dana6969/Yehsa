@@ -9,8 +9,19 @@ export const KINDS = [
   { id: "stand", label: "Stand", glyph: "■" },
   { id: "trail", label: "Trail", glyph: "┅" },
   { id: "bedding", label: "Bedding", glyph: "▲" },
-  { id: "sighting", label: "Sighting", glyph: "S" }
+  { id: "sighting", label: "Sighting", glyph: "S" },
+  // Hunting-mode waypoints (Jeff's item 3). Shape plus letter, never color alone.
+  { id: "blind", label: "Blind", glyph: "B", letter: "B" },
+  { id: "camera", label: "Trail camera", glyph: "C", letter: "C" },
+  { id: "scrape", label: "Scrape", glyph: "X", letter: "X" },
+  { id: "rub", label: "Rub", glyph: "R", letter: "R" },
+  { id: "shot", label: "Shot site", glyph: "+", letter: "+" },
+  { id: "recovery", label: "Recovered", glyph: "✓", letter: "✓" },
+  { id: "parking", label: "Parking", glyph: "P", letter: "P" }
 ];
+
+// The first four are the scent-cone marks; the rest are plain waypoints.
+export const CONE_KINDS = ["stand", "trail", "bedding", "sighting"];
 
 export const MAX_MARKS = 300;
 export const NAME_MAX = 40;
