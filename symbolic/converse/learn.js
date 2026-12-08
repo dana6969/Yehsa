@@ -2,8 +2,6 @@
 // A user statement stays user-provided or unresolved. It is not promoted to
 // verified on its own. Revisions stay on the record so the owner can roll back.
 
-import fs from "node:fs";
-import path from "node:path";
 import { contentTokens, overlap } from "./text.js";
 import { limitsOf } from "./limits.js";
 
@@ -134,25 +132,6 @@ export function rollbackRecord(state, id) {
   state.memory.deleted = state.memory.deleted.filter((item) => item.id !== record.id);
   indexAdd(state.memory.index, record.id, record.concepts);
   return { ok: true, record };
-}
-
-export function fileMemory(dir) {
-  const file = path.join(dir, "converse.json");
-  return {
-    load() {
-      try {
-        return JSON.parse(fs.readFileSync(file, "utf8"));
-      } catch {
-        return null;
-      }
-    },
-    save(data) {
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(data));
-      fs.renameSync(tmp, file);
-    }
-  };
 }
 
 export function inductiveHints(state, minCount) {

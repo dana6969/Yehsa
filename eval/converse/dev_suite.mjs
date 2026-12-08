@@ -14,7 +14,8 @@ import {
   searchHistory,
   serializeConverse
 } from "../../symbolic/converse/turn.js";
-import { fileMemory, retrieveMemory } from "../../symbolic/converse/learn.js";
+import { retrieveMemory } from "../../symbolic/converse/learn.js";
+import { fileMemory } from "../../symbolic/converse/file_memory.js";
 import { addEdge, direct, emptyRelations, walk } from "../../symbolic/converse/relations.js";
 import fs from "node:fs";
 import os from "node:os";
