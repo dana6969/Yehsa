@@ -16,6 +16,10 @@ import { onIndexProgress } from "./imported_books.js";
 import { indexContext } from "./LibraryScreen.js";
 import { freeBytes, loadAreas } from "./area_store";
 import { Action, Quiet, ScreenHeader, colors, tokens, themedStyles } from "./ui.js";
+import { THIRD_PARTY_NOTICES } from "../../symbolic/third_party_notices.js";
+import { DEM_ATTRIBUTION } from "../../symbolic/dem_tiles.js";
+import { COLORADO_PARCEL_CREDIT } from "../../symbolic/parcels.js";
+import { MAP_OSM_CREDIT } from "./hunt_map_ui.js";
 
 export function StorageScreen({ onBack, backLabel, mapPacks, learned, onOpenScreen, onOpenMapPacks, onOpenLibrary }) {
   const docs = useDocuments();
@@ -87,6 +91,23 @@ export function BuildScreen({ onBack, backLabel }) {
   );
 }
 
+export function LicensesScreen({ onBack, backLabel }) {
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <ScreenHeader title="Licenses" lead="Third-party notices and data credits for what is in this app. The proprietary license is a draft and still needs attorney review." onBack={onBack} backLabel={backLabel} />
+      <Text style={styles.sub}>Data credits</Text>
+      <Quiet>{MAP_OSM_CREDIT}. Map data © OpenStreetMap contributors, ODbL.</Quiet>
+      <Quiet>{DEM_ATTRIBUTION}</Quiet>
+      <Quiet>Land cover: NLCD 2021, U.S. Geological Survey / Multi-Resolution Land Characteristics Consortium. Public domain.</Quiet>
+      <Quiet>{COLORADO_PARCEL_CREDIT}</Quiet>
+      <Quiet>Other property-line sources and their terms are listed under Layers and packs, and in the notices below.</Quiet>
+      <Quiet>Photographs keep the author, license, and source page on each picture. Medical names are NLM MeSH 2026 descriptors and entry terms, a U.S. government work.</Quiet>
+      <Text style={styles.sub}>Third-party notices</Text>
+      <Text selectable style={styles.notice}>{THIRD_PARTY_NOTICES}</Text>
+    </ScrollView>
+  );
+}
+
 const styles = themedStyles((c) => ({
   scroll: { paddingTop: 22, paddingHorizontal: tokens.space.xl, paddingBottom: 120, gap: 8 },
   total: { color: c.ink, fontSize: 18, fontWeight: "700" },
@@ -94,5 +115,6 @@ const styles = themedStyles((c) => ({
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line },
   label: { color: c.ink, fontSize: 16, fontWeight: "600" },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
-  value: { flexShrink: 1, textAlign: "right", maxWidth: "60%" }
+  value: { flexShrink: 1, textAlign: "right", maxWidth: "60%" },
+  notice: { color: c.ink, fontSize: 13, lineHeight: 18 }
 }));

@@ -221,19 +221,27 @@ test("geocodeOnline: User-Agent, cache, Nominatim fallback, 1 request per second
     return { ok: true, json: async () => NOMINATIM_SAMPLE };
   };
   const now = () => clock;
-  const first = await geocodeOnline("Bangor", { fetchImpl, now });
+  // Nominatim is only used when the remote switch turns it on.
+  const settings = { config: { photon: { enabled: true, base: "https://photon.komoot.io" }, nominatim: { enabled: true, base: "https://nominatim.openstreetmap.org" } } };
+  const first = await geocodeOnline("Bangor", { fetchImpl, now, settings });
   assert.ok(first.ok);
   assert.equal(first.provider, "nominatim");
   assert.equal(calls.length, 2);
   assert.ok(calls.every((c) => /^Yehsa\//.test(c.ua)));
-  const again = await geocodeOnline("bangor", { fetchImpl, now });
+  const again = await geocodeOnline("bangor", { fetchImpl, now, settings });
   assert.equal(calls.length, 2, "second identical search is served from the cache");
   assert.equal(again.results[0].name, "Bangor");
   // A different search right away waits for the per-host one-second gap.
   clock += 100;
   const t = Date.now();
-  await geocodeOnline("Orono", { fetchImpl, now: () => clock });
+  await geocodeOnline("Orono", { fetchImpl, now: () => clock, settings });
   assert.ok(Date.now() - t >= 900, "waited before calling the same host again");
+  // With the default (remote switch unreachable), Nominatim is never called.
+  _resetGeocoder();
+  calls.length = 0;
+  const offByDefault = await geocodeOnline("Bangor", { fetchImpl: async (url, init) => { calls.push({ url }); return url.includes("photon") ? { ok: false, status: 503 } : { ok: false, status: 404 }; }, now });
+  assert.equal(offByDefault.ok, false);
+  assert.ok(calls.every((c) => !c.url.includes("nominatim")), "public Nominatim stays off unless the remote switch enables it");
   const none = await geocodeOnline("x", { fetchImpl, now });
   assert.equal(none.ok, false);
 });

@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-11-24T22:49:59.882Z",
-  "passageCount": 1026,
+  "passageCount": 1025,
   "sources": [
     {
       "file": "symbolic_memory/full_book_verses.json",
@@ -78,7 +78,7 @@
       "file": "symbolic_books/story_of_the_great_war_vol_v.txt",
       "status": "indexed",
       "title": "The Story of the Great War, Volume V (of 12)",
-      "passages": 180,
+      "passages": 179,
       "note": "filename does not match detected title \"The Story of the Great War, Volume V (of 12)\""
     },
     {
@@ -2254,12 +2254,6 @@
       "context": "A cut may need stitches when it gapes open, is deep, is on the face, keeps bleeding through pressure, or has something stuck in it. Cover it with clean cloth and call emergency services or a clinician. This note does not teach how to stitch.",
       "title": "reference",
       "source": "symbolic_books/medical/reference.json"
-    },
-    {
-      "symbol": "the_story_of_the_great_war_volume_v_of_12_1",
-      "context": "Note: Project Gutenberg also has an HTML version of this file which includes the original illustrations. See 23861-h.htm or 23861-h.zip: (https://www.gutenberg.org/dirs/2/3/8/6/23861/23861-h/23861-h.htm) or (https://www.gutenberg.org/dirs/2/3/8/6/23861/23861-h.zip)",
-      "title": "The Story of the Great War, Volume V (of 12)",
-      "source": "symbolic_books/story_of_the_great_war_vol_v.txt"
     },
     {
       "symbol": "the_story_of_the_great_war_volume_v_of_12_2",

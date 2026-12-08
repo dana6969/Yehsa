@@ -18,10 +18,11 @@ const book = (file) => {
 };
 const pack = JSON.parse(fs.readFileSync("assets/atp/atp_sections.json", "utf8"));
 
-test("every bundled book is in the app, keeps its license, and splits into chapters and pages", () => {
+test("every bundled book is in the app, keeps its text, and splits into chapters and pages", () => {
   for (const b of BUNDLED_BOOKS) {
     const raw = fs.readFileSync(`assets/books/${b.file}.ybk`, "utf8");
     assert.ok(raw.length > 20000, b.file);
+    assert.doesNotMatch(raw, /Project Gutenberg|gutenberg\.org/i, b.file);
     const bk = bookFromText({ ...b, raw });
     assert.ok(bk.pages.length >= 20, `${b.file} pages`);
     assert.ok(bk.chapters.length >= 3, `${b.file} chapters`);
@@ -30,7 +31,7 @@ test("every bundled book is in the app, keeps its license, and splits into chapt
   }
   const k = book("the_kybalion");
   assert.equal(k.chapters.filter((c) => /^CHAPTER /.test(c.title)).length, 15);
-  assert.ok(k.chapters.some((c) => /Gutenberg License/.test(c.title)));
+  assert.equal(k.chapters.filter((c) => /Gutenberg/i.test(c.title)).length, 0);
   assert.ok(book("tao_te_ching").chapters.filter((c) => /^Chapter \d+$/.test(c.title)).length >= 60);
 });
 

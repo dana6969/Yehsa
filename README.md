@@ -75,7 +75,7 @@ Termux and Android limits:
 Offline reference for a survival-oriented agent. It is not emergency services, not medical advice, and not a foraging or treatment guide.
 
 - Math: `symbolic_memory/math/topics.json` plus the allowlisted arithmetic parser in `symbolic/math_eval.js` (`reasonThrough`). Letters are rejected. There is no computer-algebra system.
-- Medical names already committed: `symbolic_memory/medical_terms_only.txt`, `codesante_en.txt`, `glutanimate.txt`. They are looked up as names only. `desc2023.xml.gz` and `desc2024.xml` are HTML error pages and are not indexed. Short notes live in `symbolic_books/medical/`.
+- Medical names already committed: `symbolic_memory/mesh_descriptors.txt` (NLM MeSH 2026 descriptors and entry terms, public domain). They are looked up as names only. Short notes live in `symbolic_books/medical/`.
 - Herbology cautions: `symbolic_books/herbology/`.
 - Field notes (water, shelter, fire, navigation, weather, tools, signaling, food, camp): `symbolic_books/survival/`. Signaling means being found. It is not an attack tool.
 - Landscape notes (biomes, terrain, watersheds, coasts, mountains, deserts, forests, arctic and tundra, river cues, natural landmarks, climate bands, declination, contours, map and compass): `symbolic_books/landscape/`. Natural features only. No city directory.
@@ -122,7 +122,7 @@ npm run dictionary:phone   # rebuild the Expo pack from the same merge as npm ru
 
 `dictionary:build` rewrites `full_dictionary.json`. It keeps existing keys and adds Webster entries. Run it only when you want that merge.
 
-`dictionary:phone` writes `symbolic_memory/phone_lexical.js` and `symbolic_memory/phone_medical.js`. The lexical pack is the ask merge: the WordNet stub, `dictionary_memory.json`, `full_dictionary.json`, then Webster for headwords those files do not already define. Glosses are not shortened. The medical pack is every name in `medical_terms_only.txt`, `codesante_en.txt`, and `glutanimate.txt`. Herbology, medical reference, survival, and landscape notes already ride along in `books_index.json`. The source files stay on disk.
+`dictionary:phone` writes `symbolic_memory/phone_lexical.js` and `symbolic_memory/phone_medical.js`. The lexical pack is the ask merge: the WordNet stub, `dictionary_memory.json`, `full_dictionary.json`, then Webster for headwords those files do not already define. Glosses are not shortened. The medical pack is every name in `symbolic_memory/mesh_descriptors.txt` (NLM MeSH 2026). Herbology, medical reference, survival, and landscape notes already ride along in `books_index.json`. The source files stay on disk.
 
 `yesha.js` asks the knowledge index on each trigger. A full question is parsed first (`symbolic/ask.js`, `npm run ask -- "your question"`), which prints the answer as plain prose. `recallKnowledge` still gathers herbology, survival, landscape, medical, math, and dictionary evidence, then `reasonAnswer` deduces one reply: the use or care step first, then the limit. When the question includes coordinates, or a consented position lock and a from-here course, `ask` adds one sentence from the offline landscape tools. An exterior caller does not get that sentence. A care question that names a plant, a bite, or both joins those notes instead of listing ranked glosses. An incidental dictionary headword does not become the answer. `getMappedAction` stays a single map read and does not search these corpora. The trainer file and the learning queue are left in place.
 

@@ -2,6 +2,7 @@
   "name": "Axi0net",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Yehsa / Axi0net experimental offline symbolic agent in an Expo React Native shell. Root package is CommonJS so require() scripts load. ESM stays in .mjs files and in symbolic/ and yesha_modules/.",
   "main": "index.js",
   "scripts": {

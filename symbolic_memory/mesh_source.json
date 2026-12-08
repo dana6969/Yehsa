@@ -1,0 +1,12 @@
+{
+  "source": "NLM MeSH descriptors",
+  "year": 2026,
+  "file": "desc2026.gz",
+  "url": "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/desc2026.gz",
+  "retrieved": "2026-12-08",
+  "nlmLastModified": "2026-08-12",
+  "license": "Public domain (United States government work, National Library of Medicine)",
+  "descriptors": 31110,
+  "terms": 267006,
+  "note": "Descriptor names and entry terms. Qualifier names are not included. MeSH 2027 was not published under MESH_FILES on 2026-12-08; desc2026.gz is the current descriptor file. The lines diabetes, fracture, and concussion are the everyday names of the descriptors Diabetes Mellitus, Fractures, Bone, and Brain Concussion."
+}

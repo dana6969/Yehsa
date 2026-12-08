@@ -138,31 +138,31 @@
   "url": "https://www.fws.gov/program/hunter-education"
  },
  "kjv": {
-  "name": "King James Bible, Project Gutenberg eBook 10",
+  "name": "King James Bible, public-domain eBook 10",
   "short": "King James Bible",
   "license": "Public domain",
   "url": "https://www.gutenberg.org/ebooks/10"
  },
  "tao": {
-  "name": "Tao Te Ching, James Legge, Project Gutenberg eBook 216",
+  "name": "Tao Te Ching, James Legge, public-domain eBook 216",
   "short": "Tao Te Ching (Legge)",
   "license": "Public domain",
   "url": "https://www.gutenberg.org/ebooks/216"
  },
  "gita": {
-  "name": "The Song Celestial (Bhagavad Gita), Edwin Arnold, Project Gutenberg eBook 2388",
+  "name": "The Song Celestial (Bhagavad Gita), Edwin Arnold, public-domain eBook 2388",
   "short": "Bhagavad Gita (Arnold)",
   "license": "Public domain",
   "url": "https://www.gutenberg.org/ebooks/2388"
  },
  "dhammapada": {
-  "name": "The Dhammapada, F. Max Mueller, Project Gutenberg eBook 2017",
+  "name": "The Dhammapada, F. Max Mueller, public-domain eBook 2017",
   "short": "Dhammapada (Mueller)",
   "license": "Public domain",
   "url": "https://www.gutenberg.org/ebooks/2017"
  },
  "kybalion": {
-  "name": "The Kybalion, Three Initiates, Project Gutenberg eBook 14209",
+  "name": "The Kybalion, Three Initiates, public-domain eBook 14209",
   "short": "The Kybalion",
   "license": "Public domain",
   "url": "https://www.gutenberg.org/ebooks/14209"
@@ -180,7 +180,7 @@
   "url": "https://archive.org/details/barddasoracolle00willgoog"
  },
  "meditations": {
-  "name": "Meditations of Marcus Aurelius, George Long translation, Project Gutenberg eBook 2680",
+  "name": "Meditations of Marcus Aurelius, George Long translation, public-domain eBook 2680",
   "short": "Marcus Aurelius, Meditations (Long)",
   "license": "Public domain",
   "url": "https://www.gutenberg.org/ebooks/2680"

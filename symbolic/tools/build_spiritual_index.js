@@ -321,12 +321,12 @@ export function buildPassages() {
 }
 
 const sources = [
-  { file: "symbolic_books/spiritual/tao_te_ching.txt", title: "Tao Te Ching", translator: "James Legge", origin: "Project Gutenberg eBook 216" },
-  { file: "symbolic_books/spiritual/bhagavad_gita.txt", title: "Bhagavad Gita (The Song Celestial)", translator: "Edwin Arnold", origin: "Project Gutenberg eBook 2388" },
-  { file: "symbolic_books/spiritual/dhammapada.txt", title: "Dhammapada", translator: "F. Max Muller", origin: "Project Gutenberg eBook 2017" },
-  { file: "symbolic_books/spiritual/kybalion.txt", title: "The Kybalion", translator: "Three Initiates", origin: "Project Gutenberg eBook 14209" },
-  { file: "symbolic_books/spiritual/kjv.txt", title: "Bible, King James Version", translator: "", origin: "Project Gutenberg eBook 10" },
-  { file: "symbolic_books/spiritual/hermetica_mead_vol2.txt", title: "Thrice-Greatest Hermes, Volume II", translator: "G. R. S. Mead", origin: "London: Theosophical Publishing Society, 1906. OCR from Internet Archive MeadGRSThriceGreatestHermesVolII1906. Not a Project Gutenberg file." },
+  { file: "symbolic_books/spiritual/tao_te_ching.txt", title: "Tao Te Ching", translator: "James Legge", origin: "Public-domain text, eBook 216 (United States)" },
+  { file: "symbolic_books/spiritual/bhagavad_gita.txt", title: "Bhagavad Gita (The Song Celestial)", translator: "Edwin Arnold", origin: "Public-domain text, eBook 2388 (United States)" },
+  { file: "symbolic_books/spiritual/dhammapada.txt", title: "Dhammapada", translator: "F. Max Muller", origin: "Public-domain text, eBook 2017 (United States)" },
+  { file: "symbolic_books/spiritual/kybalion.txt", title: "The Kybalion", translator: "Three Initiates", origin: "Public-domain text, eBook 14209 (United States)" },
+  { file: "symbolic_books/spiritual/kjv.txt", title: "Bible, King James Version", translator: "", origin: "Public-domain text, eBook 10 (United States)" },
+  { file: "symbolic_books/spiritual/hermetica_mead_vol2.txt", title: "Thrice-Greatest Hermes, Volume II", translator: "G. R. S. Mead", origin: "London: Theosophical Publishing Society, 1906. OCR from Internet Archive MeadGRSThriceGreatestHermesVolII1906." },
   { file: "symbolic_books/spiritual/barddas.txt", title: "Barddas", translator: "J. Williams Ab Ithel, from Iolo Morganwg", origin: "London: Welsh Manuscript Society, 1862. OCR from Internet Archive barddasoracolle00willgoog. Iolo's papers are not a verified ancient druid liturgy." }
 ];
 
