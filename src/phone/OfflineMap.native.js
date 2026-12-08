@@ -237,7 +237,7 @@ export default function OfflineMap({
         {parcels?.features?.length ? (
           // Property lines: outlines only, nothing else about the land. Approximate, not a survey.
           <ShapeSource id="parcel-lines" shape={parcels}>
-            <LineLayer id="parcel-line" minZoomLevel={12} style={{ lineColor: "#f2d04b", lineWidth: ["interpolate", ["linear"], ["zoom"], 13, 0.8, 17, 2.2], lineOpacity: 0.9, lineDasharray: [3, 2] }} />
+            <LineLayer id="parcel-line" minZoomLevel={12} style={{ lineColor: "#ffe56a", lineWidth: ["interpolate", ["linear"], ["zoom"], 12, 1.6, 16, 3.2], lineOpacity: 1, lineHaloColor: "#101611", lineHaloWidth: 1.2 }} />
           </ShapeSource>
         ) : null}
         {huntLayers?.gmu?.lines?.features?.length ? (

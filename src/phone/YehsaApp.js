@@ -27,7 +27,7 @@ import { routesToSpiritual } from "../../symbolic/spiritual_route.js";
 import { loadScriptureIndex } from "./scripture_index";
 import { prepareMeaning } from "./meaning_provider";
 import { quoteSpiritual } from "../../symbolic/spiritual_quote.js";
-import { phoneCorpusMeta } from "../../symbolic/phone_corpus.js";
+import { phoneCorpusMeta, phoneLexical, phoneMedicalSize } from "../../symbolic/phone_corpus.js";
 import { courseText, saveSessionWaypoint } from "../../symbolic/phone_land.js";
 import {
   applyConnect,
@@ -86,6 +86,8 @@ import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
 import ConverseMemoryScreen from "./ConverseMemoryScreen.js";
 import { emptyConverseState, hydrateConverse, prepareTurn, rememberAnswer, serializeConverse } from "../../symbolic/converse/turn.js";
+import { AskTimeout, answerClock, checkDeadline, docMayOverride, structureReply } from "../../symbolic/production_ask.js";
+import { DIAGNOSTICS_KEY, logDiagnostic } from "../../symbolic/diagnostics.js";
 import { AnswerReview, LookupOffer, MISS_OFFER, liveAnswerText } from "./WebLearnCards.js";
 import { DocumentResults } from "./DocumentCards.js";
 import { documentIntent, documents, questionVector } from "./documents.js";
@@ -179,7 +181,7 @@ import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAct
 import FieldPane from "./FieldPane.js";
 import MorePane from "./MorePane.js";
 import { BooksPane, DownloadArea, HotspotGuide, SatSosGuide, TrustScreen } from "./screens_index.js";
-import { BuildScreen, LicensesScreen, StorageScreen } from "./SettingsScreens.js";
+import { BuildScreen, DiagnosticsScreen, LicensesScreen, StorageScreen } from "./SettingsScreens.js";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CommandSheet from "./CommandSheet.js";
 import DownloadedBooksPane from "./DownloadedBooksPane.js";
@@ -735,6 +737,11 @@ export default function YehsaApp() {
             <ConverseMemoryScreen state={converse} onChange={storeConverse} onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
+        {stackOpen("diagnostics") ? (
+          <View {...pane("diagnostics")}>
+            <DiagnosticsScreen onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
         <View {...pane("models")}>
           <ModelsPane
             onBack={popScreen}
@@ -1009,7 +1016,25 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     return id;
   }
 
-  function converseSnapshot() {
+  function diag(error) {
+  const row = logDiagnostic({ stage: "prepare", engine: "converse", error });
+  AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
+    const list = raw ? JSON.parse(raw) : [];
+    list.push(row);
+    return AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
+  }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
+}
+
+function noteDiagnostic(entry) {
+  const row = logDiagnostic(entry);
+  AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
+    const list = raw ? JSON.parse(raw) : [];
+    list.push(row);
+    return AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
+  }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
+}
+
+function converseSnapshot() {
     const provider = selectedProvider(models);
     return {
       models: { loaded: [], bundled: ["bge-small-en-v1.5-int8"], enabledProvider: provider?.name || null },
@@ -1244,7 +1269,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     try {
       prep = prepareTurn(said, converseRef.current, { snapshot: converseSnapshot() });
       commitConverse(prep.state);
-    } catch { prep = null; }
+    } catch (e) { diag(e); prep = null; }
     asideRef.current = prep?.action === "reply" ? "" : (prep?.aside || "");
     if (prep?.action === "reply") {
       stopProse(); setQuestion(""); setNotice(null); setPhase("ready");
@@ -1653,7 +1678,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           }
         }
         if (isCapabilityQuestion(text)) {
-          return { answered: true, text: capabilitySummary(phoneCorpusMeta), kind: "about", symbol: "capabilities" };
+          return { answered: true, text: capabilitySummary({ ...phoneCorpusMeta, countedHeadwords: phoneLexical().size, countedMedical: phoneMedicalSize(), lookUpEnabled: web?.enabled === true, permissions: gateRef.current?.settings || {} }), kind: "about", symbol: "capabilities", engine: "ask" };
         }
         // "What do you have for army manuals?" lists the library. It is never matched to a field note.
         if (isLibraryQuestion(text)) {
@@ -1677,7 +1702,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             spiritual,
             loadScripturePassages: loadScriptureIndex
           });
-        } catch {
+        } catch (err) {
+          noteDiagnostic({ stage: "meaning", engine: "ask", error: err });
           meaning = null;
         }
         if (!meaning) return lexical;
@@ -1696,30 +1722,51 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         return answerOne(text);
       };
       // Downloaded documents answer after the notes miss, or when the question names one ("in the canning guide").
+      const deadline = Date.now() + 20000;
       const runWithDocs = async () => {
-        // R10: "what does section 3 of the canning guide say": that exact heading in a downloaded document.
-        // An exact place in a Library book ("Tao Te Ching 59:2") is answered from that book, never from a
-        // downloaded document's "Chapter 59".
-        const partRef = isExactRef(text) ? null : parseSectionRef(text);
-        if (partRef) {
-          try {
-            // "article 1 section 8" with no document that has it: the Constitution on the phone.
-            const book = partRef.kind === "article" ? await loadBook(CONSTITUTION_BOOK_ID).catch(() => null) : null;
-            const part = await documents.section(text, { constitutionPages: book?.pages || null });
-            if (part) return part;
-          } catch {
-            // fall through to the notes
-          }
-        }
-        const found = await run();
-        if (found?.exact) return found;
         try {
-          const fromDoc = await documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true });
-          if (fromDoc) return fromDoc;
-        } catch {
-          // Documents are an extra; the notes' answer stands.
+          checkDeadline(deadline);
+          const clock = answerClock(text, { now: new Date() });
+          if (clock) return { answered: true, text: clock, engine: "date-time" };
+          // R10: "what does section 3 of the canning guide say": that exact heading in a downloaded document.
+          // An exact place in a Library book ("Tao Te Ching 59:2") is answered from that book, never from a
+          // downloaded document's "Chapter 59".
+          const partRef = isExactRef(text) ? null : parseSectionRef(text);
+          if (partRef) {
+            try {
+              checkDeadline(deadline);
+              const book = partRef.kind === "article" ? await loadBook(CONSTITUTION_BOOK_ID).catch((err) => { noteDiagnostic({ stage: "section", engine: "docs", error: err }); return null; }) : null;
+              const part = await documents.section(text, { constitutionPages: book?.pages || null });
+              if (part) return { ...part, engine: "docs" };
+            } catch (err) {
+              if (err?.name === "AskTimeout") throw err;
+              noteDiagnostic({ stage: "section", engine: "docs", error: err });
+            }
+          }
+          checkDeadline(deadline);
+          const found = await run();
+          if (found?.exact) return { ...found, engine: found.engine || "ask" };
+          if (!found?.answered) {
+            const reasoned = structureReply(text);
+            if (reasoned) return { answered: true, text: reasoned.text, engine: "reason", scratch: reasoned.scratch };
+          }
+          try {
+            checkDeadline(deadline);
+            const fromDoc = await documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true });
+            if (fromDoc && docMayOverride(text, found, fromDoc)) return { ...fromDoc, engine: "docs" };
+          } catch (err) {
+            if (err?.name === "AskTimeout") throw err;
+            noteDiagnostic({ stage: "documents", engine: "docs", error: err });
+          }
+          return found?.answered ? { ...found, engine: found.engine || "ask" } : { ...(found || {}), answered: false, engine: "abstain" };
+        } catch (err) {
+          if (err instanceof AskTimeout || err?.name === "AskTimeout") {
+            noteDiagnostic({ stage: "deadline", engine: "ask", error: err });
+            return { answered: true, text: err.message, engine: "abstain" };
+          }
+          noteDiagnostic({ stage: "ask", engine: "ask", error: err });
+          throw err;
         }
-        return found;
       };
       runWithDocs().then((found) => {
         if (askGen.current !== generation) return;
@@ -1818,6 +1865,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           chips: sourceChips(result),
           source: result?.source || null,
           hits: result?.hits || null,
+          engine: result?.engine || "ask",
           pictures: answerPictures(pictureManifest, result?.symbol).map((image) => ({
             id: image.id,
             href: imageHref(image.file),

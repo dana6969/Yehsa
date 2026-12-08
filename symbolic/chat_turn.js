@@ -1,3 +1,5 @@
+import { ASK_FUNCTIONS } from "./ask_tools.js";
+import { phoneLexical, phoneMedicalSize } from "./phone_corpus.js";
 import { continueForSources } from "./reasoning/compare_sources.js";
 
 // Session wording for the phone chat. This does not store a profile and does not claim new powers.
@@ -23,24 +25,33 @@ export function continueUtterance(text, prior, opts = {}) {
 }
 
 export function capabilitySummary(meta = {}) {
-  const headwords = Number(meta.headwords) || 0;
-  const notes = "the field notes in this install";
-  const dictionary = headwords
-    ? `A dictionary pack of ${headwords} headwords is on this phone.`
-    : "A dictionary pack is on this phone.";
-  return [
-    "I answer from what is installed on this phone.",
-    `I can read ${notes} about field care, plants, water, shelter, and navigation, and I can quote the scripture index with the title and the passage.`,
-    "Those quotes are what the texts say, not a verdict from me.",
-    "I can do arithmetic and convert length, mass, volume, temperature, speed, and time.",
-    "I can show a simple offline map, measure between two points, and keep waypoints and a track once you turn on location.",
-    "If you ask me to save a waypoint, measure, hold or unlock a place, scan for peers, speak an answer, or save a note, I show an approval card. Nothing in that list runs until you tap Approve.",
-    "Holding a place and sharing a place each need their own consent. Sharing still does not transmit from this screen.",
-    "I don't go online on my own. With Look up live questions turned on, a question my notes miss goes to a web search, and I quote what the pages say with links. If you connect an AI model, I ask you before I send it a question. What I learn from you stays on this phone.",
-    "I have no live city or street map, and I cannot open or control other apps.",
-    dictionary,
-    "Counts and the longer limits are on the Details screen."
-  ].join(" ");
+  const handlers = Array.isArray(meta.handlers) && meta.handlers.length ? meta.handlers : ASK_FUNCTIONS.map((item) => item.id);
+  const headwords = Number.isFinite(meta.countedHeadwords) ? meta.countedHeadwords : phoneLexical().size;
+  const medical = Number.isFinite(meta.countedMedical) ? meta.countedMedical : phoneMedicalSize();
+  const names = new Set(handlers);
+  const lines = ["I answer from what is installed on this phone."];
+  if (names.has("library") || meta.fieldNotes) {
+    lines.push("I can read the field notes in this install about field care, plants, water, shelter, and navigation, and I can quote the scripture index with the title and the passage.");
+    lines.push("Those quotes are what the texts say, not a verdict from me.");
+  }
+  if (names.has("calculator") || names.has("calculator-convert")) {
+    lines.push("I can do arithmetic and convert length, mass, volume, temperature, speed, and time.");
+  }
+  if (names.has("map")) {
+    lines.push("I can show a simple offline map, measure between two points, and keep waypoints and a track once you turn on location.");
+    lines.push("I have no live city or street map, and I cannot open or control other apps.");
+  }
+  lines.push("If you ask me to save a waypoint, measure, hold or unlock a place, scan for peers, speak an answer, or save a note, I show an approval card. Nothing in that list runs until you tap Approve.");
+  lines.push("Holding a place and sharing a place each need their own consent. Sharing still does not transmit from this screen.");
+  lines.push(meta.lookUpEnabled === true
+    ? "Look up live questions is on. A miss can go to a web search, and I quote what the pages say with links."
+    : "I don't go online on my own. With Look up live questions turned on, a question my notes miss goes to a web search, and I quote what the pages say with links. If you connect an AI model, I ask you before I send it a question. What I learn from you stays on this phone.");
+  lines.push(`A dictionary pack of ${headwords} headwords is on this phone.`);
+  lines.push(`Medical names counted on this phone: ${medical}.`);
+  lines.push(`Handlers registered: ${handlers.join(", ")}.`);
+  const granted = Object.entries(meta.permissions || {}).filter(([, on]) => on).map(([name]) => name);
+  if (granted.length) lines.push(`Permissions granted: ${granted.join(", ")}.`);
+  return lines.join(" ");
 }
 
 export function sourceChips(result) {
