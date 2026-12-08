@@ -110,7 +110,7 @@ export function runDevConversations() {
   }
 
   next = turn(emptyConverseState(), "I'm scared of getting lost.");
-  push("emotional conversations", "fear-without-claiming", /fear/i.test(next.text) && /do not have a feeling/i.test(next.text) && !/\bI feel\b/i.test(next.text), next.text);
+  push("emotional conversations", "fear-without-claiming", next.action === "pass" && /frightening/i.test(next.aside || "") && /do not have a feeling/i.test(next.aside || "") && /lost/i.test(next.aside || "") && !/\bundefined\b/.test(next.aside || ""), next.aside || next.text);
 
   next = turn(emptyConverseState(), "What is the population of Tokyo this year?");
   push("unknown information", "pass-to-core", next.action === "pass", next.action);

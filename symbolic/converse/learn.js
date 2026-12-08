@@ -5,8 +5,8 @@
 import { contentTokens, overlap } from "./text.js";
 import { limitsOf } from "./limits.js";
 
-export const CATEGORIES = Object.freeze(["verified", "user", "preference", "hypothesis", "unresolved", "exercise", "example"]);
-const ANSWERABLE = new Set(["verified", "user", "preference", "hypothesis", "unresolved"]);
+export const CATEGORIES = Object.freeze(["verified", "imported", "user", "preference", "hypothesis", "unresolved", "exercise", "example"]);
+const ANSWERABLE = new Set(["verified", "imported", "user", "preference", "hypothesis", "unresolved"]);
 
 export function emptyMemory() {
   return { records: [], index: {}, deleted: [] };
@@ -33,20 +33,25 @@ export function indexDrop(index, id, words) {
 }
 
 export function learnCycle(state, input, limits = limitsOf()) {
+  const stages = [];
   const observed = String(input?.text || "").trim();
-  if (!observed) return { ok: false, reason: "nothing to observe", state };
+  stages.push("observe");
+  if (!observed) return { ok: false, reason: "nothing to observe", state, stages };
   const category = CATEGORIES.includes(input.category) ? input.category : "user";
+  stages.push("interpret");
   let status = category;
-  if (category === "user" || category === "unresolved") status = category;
-  if (input.promote === true && input.provenance && input.evidence?.length) status = "verified";
-  if (!input.provenance && status === "verified") status = "unresolved";
+  if (input.ownerVerified === true) status = "verified";
+  else if (input.onDevice === true && input.provenance && input.evidence?.length) status = "verified";
+  else if (status === "verified") status = "imported";
+  stages.push("verify");
   const words = contentTokens(`${observed} ${input.concepts || ""}`);
+  stages.push("associate");
   const record = {
     id: input.id || nextId(state, "r"),
     category: status,
     text: observed.slice(0, 600),
     concepts: words.slice(0, 12),
-    confidence: status === "verified" ? 0.9 : status === "hypothesis" ? 0.35 : 0.5,
+    confidence: status === "verified" ? 0.9 : status === "imported" ? 0.45 : status === "hypothesis" ? 0.35 : 0.5,
     provenance: input.provenance || { source: "user", locator: "conversation" },
     evidence: input.evidence || [],
     createdAt: new Date().toISOString(),
@@ -55,12 +60,47 @@ export function learnCycle(state, input, limits = limitsOf()) {
     deleted: false
   };
   if (state.memory.records.length >= limits.maxRecords) {
-    return { ok: false, reason: "record limit", state, record: null };
+    return { ok: false, reason: "record limit", state, record: null, stages };
   }
   state.memory.records.push(record);
   indexAdd(state.memory.index, record.id, record.concepts);
+  stages.push("store");
   reevaluate(state, record);
-  return { ok: true, state, record, stages: ["observe", "interpret", "verify", "associate", "store", "reevaluate"] };
+  stages.push("reevaluate");
+  return { ok: true, state, record, stages };
+}
+
+/** Revise a stored sentence in place when the correction shares an anchor word. */
+export function spliceCorrection(original, meant) {
+  const oWords = String(original || "").trim().split(/\s+/).filter(Boolean);
+  const mWords = String(meant || "").trim().split(/\s+/).filter(Boolean);
+  if (!oWords.length || !mWords.length) return null;
+  const norm = (word) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
+  let anchorAt = -1;
+  for (let i = mWords.length - 1; i >= 0; i -= 1) {
+    const token = norm(mWords[i]);
+    if (token.length < 3) continue;
+    for (let j = oWords.length - 1; j >= 0; j -= 1) {
+      if (norm(oWords[j]) === token) { anchorAt = j; break; }
+    }
+    if (anchorAt >= 0) break;
+  }
+  if (anchorAt < 0) return null;
+  const start = Math.max(0, anchorAt - (mWords.length - 1));
+  const next = [...oWords.slice(0, start), ...mWords, ...oWords.slice(anchorAt + 1)];
+  const text = next.join(" ");
+  return text.toLowerCase() === oWords.join(" ").toLowerCase() ? null : text;
+}
+
+export function markVerified(state, id) {
+  const record = state.memory.records.find((item) => item.id === id && !item.deleted);
+  if (!record) return { ok: false, reason: "no such record" };
+  record.revisions.push({ at: record.updatedAt, text: record.text, category: record.category, by: "owner", reason: "before owner verified" });
+  record.category = "verified";
+  record.ownerVerified = true;
+  record.confidence = 0.9;
+  record.updatedAt = new Date().toISOString();
+  return { ok: true, record };
 }
 
 export function reevaluate(state, record) {

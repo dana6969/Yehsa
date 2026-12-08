@@ -11,9 +11,9 @@ const ANAPHOR_WORD = /\b(?:it|they|them|those|the other one|the same one|what we
 const ANAPHOR_BARE = /\b(?:that|this)\b(?!\s+[a-z])/i;
 const ANAPHOR_VERB = /\b(?:that|this)\s+(compare|compared|mean|means|work|works|happen|happens|open|opens|stuck|cause|causes|require|requires|is|was|were)\b/i;
 const BARE_ANAPHOR = /^(?:and\s+)?(?:why|how come|what about (?:that|it|this)|what about the other one|the other one|that one|this one|it|that|this|what we discussed)\s*[?.!]*$/i;
-const CORRECTION = /^(?:no[, ]+|nope[, ]+)?(?:i meant|that's wrong|that is wrong|you(?:'re| are) wrong|correction|actually,)\b/i;
+const CORRECTION = /^(?:no[, ]+|nope[, ]+)?(?:i meant|actually,|correction:)\b/i;
 const CLARIFY = /^(?:what do you mean|can you clarify|could you clarify|come again|which one|huh)\b/i;
-const CHALLENGE = /\b(that can't be right|that cannot be right|are you sure|i disagree|that isn't right|that is not right|prove it)\b/i;
+const CHALLENGE = /\b(that can't be right|that cannot be right|are you sure|i disagree|that isn't right|that is not right|that's wrong|that is wrong|you(?:'re| are) wrong|prove it)\b/i;
 const HYPOTHETICAL = /^(?:if|suppose|assuming|assume|what if|imagine)\b/i;
 const DIRECTION = /^(?:anyway|new topic|never mind|nevermind|back to|let's talk about|lets talk about|forget that topic)\b/i;
 const EXECUTE = /^(?:please\s+)?(?:open|show|go to|take me to|launch|download|navigate|calculate|convert|send|scan|start|plan)\b/i;
@@ -43,7 +43,9 @@ export function idiomOf(text) {
 
 export function hasQuestion(text) {
   const raw = String(text || "").trim();
-  return raw.endsWith("?") || QUESTION.test(raw);
+  if (/[?]/.test(raw)) return true;
+  if (QUESTION.test(raw)) return true;
+  return /\b(what|how|why|where|when|who)\b/i.test(raw);
 }
 
 export function interpret(text) {

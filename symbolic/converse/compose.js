@@ -3,8 +3,6 @@
 
 import { clip } from "./text.js";
 
-const OPENINGS = ["", "", ""];
-
 function pronoun(entity) {
   if (!entity) return "it";
   if (entity.kind === "person") return entity.number === "plural" ? "they" : "they";
@@ -32,6 +30,7 @@ function statusLine(claim) {
   if (claim.status === "inferred") return "That step is inferred, not a statement from a source.";
   if (claim.status === "hypothesis") return "That is a hypothesis, not a stored fact.";
   if (claim.status === "user") return "That came from you, and it is not marked verified.";
+  if (claim.status === "imported") return "That is from an imported lesson and is not marked verified.";
   if (claim.status === "hypothetical") return "That follows only under the premises just given.";
   if (claim.status === "preference") return "That is a preference stored on this phone.";
   return "The evidence on this phone is not enough to state that as a fact.";
@@ -76,23 +75,18 @@ export function compose(meaning, session, mode) {
     if (depth === "detailed" || claim.status !== "verified") {
       if (status) sentences.push(status);
     }
-    if (source && (depth === "detailed" || claim.status === "verified")) sentences.push(source);
+    if (source) sentences.push(source);
   });
   if (meaning.contradiction) sentences.push(meaning.contradiction);
   if (meaning.alternatives?.length && depth === "detailed") {
     sentences.push(`Other readings: ${meaning.alternatives.slice(0, 3).join("; ")}.`);
   }
   if (meaning.followUp) sentences.push(meaning.followUp);
-  let text = sentences.join(" ").replace(/\s+/g, " ").trim();
-  if (session?.lastOpening && text.startsWith(session.lastOpening) && session.lastOpening) {
-    text = text.slice(session.lastOpening.length).trim();
-  }
-  const opening = OPENINGS[0];
+  const text = sentences.join(" ").replace(/\s+/g, " ").trim();
   if (session) {
-    session.lastOpening = opening;
     session.lastTransition = lastTransition;
     const mentioned = use[0];
     if (mentioned?.subjectId) session.lastMention = { id: mentioned.subjectId, kind: mentioned.kind || "thing", number: mentioned.number || "singular", ambiguous: false };
   }
-  return { text: clip(text, depth === "detailed" ? 900 : 420), opening };
+  return { text: clip(text, depth === "detailed" ? 900 : 420), opening: "" };
 }

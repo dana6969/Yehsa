@@ -2,9 +2,24 @@
 // Conversational examples and exercise answers are stored apart from facts
 // and are not returned as answers to their own prompts.
 
+import { BUNDLED_BOOKS, MANUALS } from "../library/library.js";
 import { addEdge } from "./relations.js";
 import { learnCycle } from "./learn.js";
 import { limitsOf } from "./limits.js";
+
+export function sourceOnDevice(provenance, extra = []) {
+  const title = String(provenance?.source || provenance?.title || "").toLowerCase().trim();
+  if (title.length < 4) return false;
+  const names = [
+    ...extra,
+    ...BUNDLED_BOOKS.flatMap((book) => [book.title, ...(book.aliases || [])]),
+    ...MANUALS.flatMap((book) => [book.title, book.pub, ...(book.aliases || [])])
+  ];
+  return names.some((name) => {
+    const value = String(name || "").toLowerCase().trim();
+    return value.length >= 4 && (title === value || title.includes(value));
+  });
+}
 
 const NEED = ["concept"];
 
@@ -56,7 +71,7 @@ export function importLessons(text, state, options = {}) {
   const slice = parsed.lessons.slice(start, start + maxItems);
   for (const lesson of slice) {
     if (Date.now() - (options.startedAt || Date.now()) > limits.timeMs && applied > 0 && options.startedAt) break;
-    applyLesson(state, lesson, warnings);
+    applyLesson(state, lesson, warnings, options);
     applied += 1;
   }
   const next = start + applied;
@@ -70,28 +85,27 @@ export function importLessons(text, state, options = {}) {
   };
 }
 
-function applyLesson(state, lesson, warnings) {
+function lessonRecord(provenance, onDevice) {
+  return {
+    category: onDevice ? "verified" : "imported",
+    provenance,
+    onDevice,
+    evidence: provenance ? [{ source: provenance.source, locator: provenance.locator }] : []
+  };
+}
+
+function applyLesson(state, lesson, warnings, options = {}) {
   const provenance = lesson.provenance && lesson.provenance.title
     ? { source: lesson.provenance.title, locator: lesson.provenance.locator || lesson.provenance.author || "" }
     : null;
+  const onDevice = options.ownerVerified === true || sourceOnDevice(provenance, options.sources || []);
+  const base = lessonRecord(provenance, onDevice);
+  if (options.ownerVerified === true) base.ownerVerified = true;
   if (lesson.definition) {
-    learnCycle(state, {
-      text: `${lesson.concept}: ${lesson.definition}`,
-      category: provenance ? "verified" : "unresolved",
-      provenance,
-      evidence: provenance ? [{ source: provenance.source, locator: provenance.locator }] : [],
-      promote: Boolean(provenance)
-    });
+    learnCycle(state, { ...base, text: `${lesson.concept}: ${lesson.definition}` });
   }
   for (const principle of lesson.principles || []) {
-    learnCycle(state, {
-      text: String(principle),
-      category: provenance ? "verified" : "unresolved",
-      provenance,
-      evidence: provenance ? [{ source: provenance.source, locator: provenance.locator }] : [],
-      promote: Boolean(provenance),
-      concepts: lesson.concept
-    });
+    learnCycle(state, { ...base, text: String(principle), concepts: lesson.concept });
   }
   for (const rel of lesson.relationships || []) {
     const known = ["IS_A", "PART_OF", "CAUSES", "REQUIRES", "CONTRADICTS", "SUPPORTS", "PRECEDES", "IMPLIES", "RESEMBLES", "DIFFERS_FROM", "DEPENDS_ON"];
@@ -99,7 +113,7 @@ function applyLesson(state, lesson, warnings) {
       warnings.push(`Skipped an unknown relation on ${lesson.concept}.`);
       continue;
     }
-    const verified = Boolean(provenance && rel.evidence);
+    const verified = Boolean(onDevice && rel.evidence);
     const added = addEdge(state.relations, {
       rel: rel.rel,
       from: rel.from || lesson.concept,
@@ -113,10 +127,10 @@ function applyLesson(state, lesson, warnings) {
   for (const item of lesson.supportingEvidence || []) {
     learnCycle(state, {
       text: String(item.text || item),
-      category: provenance ? "verified" : "unresolved",
+      category: onDevice ? "verified" : "imported",
+      onDevice,
       provenance: provenance || { source: item.source || "lesson", locator: "" },
       evidence: [{ source: item.source || provenance?.source || "lesson", locator: provenance?.locator || "" }],
-      promote: Boolean(provenance || item.source),
       concepts: lesson.concept
     });
   }

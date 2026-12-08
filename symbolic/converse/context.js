@@ -8,6 +8,7 @@ import { getVector } from "../meaning/vector_cache.js";
 import { clip, contentTokens, cosine, overlap, titleCase } from "./text.js";
 import { limitsOf } from "./limits.js";
 
+const NEXT_STOP = "and|or|is|are|was|were|for|to|with|from|on|in|at|by|of|about|into|over|under|after|before";
 const PEOPLE = /^(person|people|man|woman|friend|ranger|child|he|she)$/;
 const PLACES = /^(creek|river|mountain|town|city|trail|camp|lake|road)$/;
 
@@ -34,7 +35,7 @@ export function emptyArchive() {
 export function extractEntities(text) {
   const raw = String(text || "");
   const found = [];
-  const re = /\b(?:the|a|an|my|our)\s+([a-z][a-z'-]*(?:\s+(?!and\b|or\b|is\b|are\b|was\b|were\b)[a-z][a-z'-]*){0,2})/gi;
+  const re = new RegExp(`\\b(?:the|a|an|my|our)\\s+([a-z][a-z'-]*(?:\\s+(?!${NEXT_STOP}\\b)[a-z][a-z'-]*){0,2})`, "gi");
   let match;
   while ((match = re.exec(raw))) {
     const name = match[1].replace(/\b(is|are|was|were|of|and|or)\b.*$/i, "").trim();
@@ -43,8 +44,18 @@ export function extractEntities(text) {
     const kind = PEOPLE.test(head) ? "person" : PLACES.test(head) ? "place" : "thing";
     found.push({ name, head, kind });
   }
+  const pair = raw.match(new RegExp(`\\b(?:the\\s+)?([a-z][a-z'-]+(?:\\s+(?!${NEXT_STOP}\\b)[a-z][a-z'-]+)?)\\s+and\\s+(?:the\\s+)?([a-z][a-z'-]+(?:\\s+(?!${NEXT_STOP}\\b)[a-z][a-z'-]+)?)`, "i"));
+  if (pair) {
+    for (const name of [pair[1], pair[2]]) {
+      const clean = name.trim();
+      if (!clean || found.some((item) => item.name.toLowerCase() === clean.toLowerCase())) continue;
+      const head = clean.split(/\s+/).pop().toLowerCase();
+      found.push({ name: clean, head, kind: PEOPLE.test(head) ? "person" : PLACES.test(head) ? "place" : "thing" });
+    }
+  }
   const say = raw.match(/\bwhat does (?:the\s+)?(.+?) say about ([^?.]+)/i);
   if (say) {
+    found.push({ name: say[1].trim(), head: say[1].trim().split(/\s+/).pop().toLowerCase(), kind: "thing", source: say[1].trim() });
     found.push({ name: say[2].trim(), head: say[2].trim().split(/\s+/).pop().toLowerCase(), kind: "concept", source: say[1].trim() });
   }
   return found;
@@ -86,7 +97,7 @@ export function noteUser(state, text, intent, limits = limitsOf()) {
   return state;
 }
 
-export function noteReply(state, text, meta, limits = limitsOf()) {
+export function noteReply(state, text, meta, limits = limitsOf(), evidence = []) {
   const clean = String(text || "").trim();
   if (!clean) return state;
   const last = state.session.turns.at(-1);
@@ -97,14 +108,14 @@ export function noteReply(state, text, meta, limits = limitsOf()) {
   const conclusion = {
     id: `c-${(state.seq = (state.seq || 0) + 1)}`,
     text: clip(clean, 400),
-    status: "conversation",
-    evidence: [],
+    status: meta?.status || "conversation",
+    evidence: Array.isArray(evidence) ? evidence.slice(0, 4) : [],
     at
   };
   state.session.conclusions.push(conclusion);
   state.session.conclusions = state.session.conclusions.slice(-12);
   if (meta) state.session.lastMeta = meta;
-  archiveAdd(state, { role: "yehsa", text: clean, at }, limits);
+  archiveAdd(state, { role: "yehsa", text: clean, at, generated: true }, limits);
   return state;
 }
 
@@ -156,8 +167,20 @@ function focusEntity(session) {
   return session.entities.at(-1) || null;
 }
 
-function sameHead(session, head) {
-  return session.entities.filter((entity) => entity.head === head);
+function distinctById(list) {
+  const out = [];
+  const seen = new Set();
+  for (const entity of list || []) {
+    const id = String(entity?.id || entity?.name || "").toLowerCase();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(entity);
+  }
+  return out;
+}
+
+function distinctEntities(session) {
+  return distinctById(session?.entities || []);
 }
 
 export function resolveReference(text, session) {
@@ -182,24 +205,26 @@ export function resolveReference(text, session) {
     return { text: raw, referent: null, clarify: "Why about what? I don't have a previous conclusion in this conversation." };
   }
   if (other) {
-    if (!focus) return { text: raw, referent: null, clarify: "I only have one thing in this conversation, so there isn't another one yet." };
-    const peers = sameHead(session, focus.head).filter((entity) => entity.id !== focus.id);
-    const alt = peers.at(-1);
-    if (!alt) return { text: raw, referent: null, clarify: `I only have the ${focus.name} stored here, so there isn't another one.` };
+    const list = distinctEntities(session);
+    const subjectLabel = String(session?.subject?.label || "").toLowerCase();
+    const others = list.filter((entity) => entity.id !== focus?.id && entity.name.toLowerCase() !== subjectLabel);
+    const alt = others.at(-1);
+    if (!alt) return { text: raw, referent: null, clarify: "I only have one thing in this conversation, so there isn't another one yet." };
     return { text: rewrite(raw, alt.name), referent: alt.name, clarify: null };
+  }
+  if ((anaphor || /^(?:that|this|it)\s*[?.!]*$/i.test(raw)) && !focus && !subject && !why && !other) {
+    return { text: raw, referent: null, clarify: null };
   }
   if (anaphor || /^(?:that|this|it)\s*[?.!]*$/i.test(raw)) {
     const prevTurn = session?.turnCount || 0;
-    const fromPrev = (session?.entities || []).filter((entity) => entity.turn === prevTurn && focus && entity.head === focus.head);
+    const fromPrev = distinctById((session?.entities || []).filter((entity) => entity.turn === prevTurn));
     if (fromPrev.length >= 2) {
-      const names = [...new Set(fromPrev.map((entity) => entity.name))];
-      if (names.length >= 2) {
-        return {
-          text: raw,
-          referent: null,
-          clarify: `Do you mean ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}?`
-        };
-      }
+      const names = fromPrev.map((entity) => entity.name);
+      return {
+        text: raw,
+        referent: null,
+        clarify: `Do you mean ${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}?`
+      };
     }
     const name = focus?.name || subject?.label;
     if (!name) return { text: raw, referent: null, clarify: "What does that refer to? Nothing earlier in this conversation is stored as the subject." };

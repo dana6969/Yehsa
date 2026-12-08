@@ -49,11 +49,36 @@ export function syllogismClaim(text) {
 }
 
 export function premiseClash(text) {
-  const raw = String(text || "");
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
   const pos = raw.match(/\bevery\s+(\w+)\s+(\w+)/i);
-  const neg = raw.match(/\bthis\s+(\w+)\s+(?:does not|doesn't|is not|isn't)\s+(\w+)/i);
-  if (!pos || !neg) return null;
-  if (!sameStem(pos[1], neg[1])) return null;
-  if (stemVerb(pos[2]) !== stemVerb(neg[2])) return null;
-  return { noun: pos[1], prop: stemVerb(pos[2]) };
+  const neg = raw.match(/\bthis\s+(\w+)\s+(?:does not|doesn't|is not|isn't|never)\s+(\w+)/i);
+  if (pos && neg && sameStem(pos[1], neg[1]) && stemVerb(pos[2]) === stemVerb(neg[2])) {
+    return { noun: pos[1], prop: stemVerb(pos[2]), kind: "every" };
+  }
+  const exception = raw.match(/\b(?:all|every)(?:\s+of\s+the)?\s+([a-z]+)\b[\s\S]{0,80}?\b([a-z]+),\s+but\s+([A-Za-z]+)\s+never\s+([a-z]+)/i);
+  if (exception && sameStem(exception[2], exception[4])) {
+    return { noun: exception[1], prop: stemVerb(exception[2]), exception: exception[3], kind: "exception" };
+  }
+  return null;
+}
+
+/** A real question Ask should hear, not a bare logic premise. */
+export function hasAnswerableQuestion(text) {
+  const raw = String(text || "").trim();
+  if (!raw || readSyllogism(raw) || premiseClash(raw)) return false;
+  if (/[?]/.test(raw)) return true;
+  return /\b(what|how|who|where|when|why|should|can i|do i)\b/i.test(raw);
+}
+
+/**
+ * Drop a conversational lead-in when the rest is a question Ask can answer.
+ * Premise-only hypotheticals stay here.
+ */
+export function questionAfterLead(text) {
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  if (readSyllogism(raw) || premiseClash(raw)) return null;
+  const match = raw.match(/^(?:anyway|new topic|never mind|nevermind|what if|suppose|supposing|assuming|assume|imagine|if)\b[,:]?\s+(.+)$/i);
+  if (!match) return null;
+  const rest = match[1].trim();
+  return hasAnswerableQuestion(rest) ? rest : null;
 }

@@ -6,11 +6,11 @@ import { compose } from "./compose.js";
 import { buildRegistry, answerSelf } from "./capabilities.js";
 import { compareRewrite, emptyArchive, emptySession, noteReply, noteUser, resolveReference, retrieveArchive } from "./context.js";
 import { importLessons } from "./educate.js";
-import { interpret, materiallyAmbiguous } from "./intent.js";
-import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
+import { hasQuestion, interpret, materiallyAmbiguous } from "./intent.js";
+import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord, spliceCorrection } from "./learn.js";
 import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
-import { premiseClash, syllogismClaim } from "./reason.js";
+import { premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
 import { reflect } from "./reflect.js";
 import { clip, contentTokens, titleCase } from "./text.js";
 
@@ -64,6 +64,9 @@ export function prepareTurn(text, state, opts = {}) {
     return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
   }
   const intent = interpret(raw);
+  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw)) {
+    return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
+  }
   const aboutMemory = /\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw) || /\bhave you noticed\b|\ba pattern\b|\btend to\b/i.test(raw);
   const known = mentionsStored(current, raw);
   const plain = intent.kind === "explicit_question" || intent.kind === "statement" || intent.kind === "implied_question" || intent.kind === "capability" || intent.kind === "execute";
@@ -80,6 +83,14 @@ export function runTurn(text, state, opts = {}) {
   const limits = opts.limits || limitsOf(opts.limits);
   const started = Date.now();
   const intent = opts.intent || interpret(raw);
+  const clock = startClock();
+  clock.mark("interpret");
+  if (questionAfterLead(raw)) {
+    noteUser(current, raw, intent, limits);
+    clock.mark("resolve");
+    return { action: "pass", text: raw, state: current, intent, meta: { stages: clock.stages, passes: 0, elapsedMs: clock.stages.reduce((sum, item) => sum + item.ms, 0) } };
+  }
+  if (premiseClash(raw)) return replyHypothetical(current, raw, intent, limits, clock);
   if (materiallyAmbiguous(intent)) {
     noteUser(current, raw, intent, limits);
     return deliver(current, raw, intent, { claims: [], clarify: "That can be read more than one way, and the two readings would not get the same answer. Do you want a correction, or a question?" }, "reply", limits, started);
@@ -89,7 +100,11 @@ export function runTurn(text, state, opts = {}) {
   if (intent.kind === "self") return replySelf(current, raw, intent, opts, limits, started);
   if (intent.kind === "correction") return replyCorrection(current, raw, intent, limits, started);
   if (intent.kind === "figurative" && intent.figurative) return replyFigurative(current, raw, intent, limits, started);
-  if (intent.kind === "emotional" && intent.emotional) return replyEmotion(current, raw, intent, limits, started);
+  if (intent.kind === "emotional" && intent.emotional) {
+    noteUser(current, raw, intent, limits);
+    clock.mark("emotion");
+    return { action: "pass", text: raw, aside: feelingAside(intent.emotional, raw), state: current, intent, meta: { stages: clock.stages, passes: 0 } };
+  }
   if (intent.kind === "direction") return replyDirection(current, raw, intent, limits, started);
   if (intent.kind === "clarification") return replyClarify(current, raw, intent, limits, started);
   if (intent.kind === "challenge") return replyChallenge(current, raw, intent, limits, started);
@@ -108,12 +123,24 @@ export function runTurn(text, state, opts = {}) {
     }
     if (resolved.why) {
       noteUser(current, raw, intent, limits);
+      clock.mark("resolve");
+      const last = current.session.conclusions.at(-1);
+      const evidence = last?.evidence || [];
+      if (evidence.length) {
+        return deliver(current, raw, intent, {
+          claims: evidence.slice(0, 3).map((item) => ({
+            subject: "That answer",
+            verb: "rested on",
+            complement: clip(item.text || item.source || "the stored evidence", 180),
+            status: "conversation",
+            evidence: [item]
+          }))
+        }, "reply", limits, clock);
+      }
       return deliver(current, raw, intent, {
-        claims: [
-          { subject: "The previous reply", verb: "was", complement: clip(resolved.referent, 220), status: "conversation", evidence: [] },
-          { subject: "A separate cause", verb: "is", complement: "not stored for that reply", status: "unresolved", evidence: [] }
-        ]
-      }, "reply", limits, started);
+        claims: [],
+        missing: "That last answer rested on the notes already used for it. I don't have a further cause stored."
+      }, "reply", limits, clock);
     }
     if (resolved.text && resolved.text !== raw) {
       noteUser(current, raw, intent, limits);
@@ -127,14 +154,21 @@ export function runTurn(text, state, opts = {}) {
       return deliver(current, raw, intent, fromRelations, "reply", limits, started);
     }
   }
-  if (intent.kind === "acknowledgment") return replyAck(current, raw, intent, limits, started);
+  if (intent.kind === "acknowledgment" && isPersonalFact(raw)) return replyAck(current, raw, intent, limits, started);
+  const told = recallUser(current, raw);
+  if (told) {
+    noteUser(current, raw, intent, limits);
+    const day = String(told.updatedAt || told.createdAt || "").slice(0, 10);
+    return deliver(current, raw, intent, { claims: [], missing: `You told me ${told.text}${day ? ` on ${day}` : ""}.` }, "reply", limits, clock, true);
+  }
   if (/\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw)) {
     noteUser(current, raw, intent, limits);
-    const hits = retrieveArchive(current, raw, limits.retrieveK);
-    if (!hits.length) return deliver(current, raw, intent, { claims: [], missing: "I don't have a stored turn about that." }, "reply", limits, started, true);
+    const hits = retrieveArchive(current, raw, limits.retrieveK).filter((item) => item.role === "user" && item.generated !== true);
+    if (!hits.length) return deliver(current, raw, intent, { claims: [], missing: "I don't have anything you said about that." }, "reply", limits, clock, true);
     return deliver(current, raw, intent, {
-      claims: hits.map((item) => ({ subject: "A stored turn", verb: "says", complement: clip(item.text, 160), status: "conversation", evidence: [] }))
-    }, "reply", limits, started, true);
+      claims: [],
+      missing: hits.map((item) => `You said ${clip(item.text, 160)}${item.at ? ` on ${String(item.at).slice(0, 10)}` : ""}.`).join(" ")
+    }, "reply", limits, clock, true);
   }
   const hinted = /\btend to\b|\bhave you noticed\b|\ba pattern\b/i.test(raw) ? inductiveHints(current, limits.inductiveMin) : [];
   if (hinted.length) {
@@ -237,14 +271,23 @@ function replySelf(state, raw, intent, opts, limits, started) {
 
 function replyCorrection(state, raw, intent, limits, started) {
   noteUser(state, raw, intent, limits);
-  const meant = raw.match(/\b(?:i meant|actually,?|correction:?)\s+(.+)$/i);
-  const next = (meant?.[1] || raw).replace(/[?.!]+$/, "").trim();
-  const last = [...state.memory.records].reverse().find((item) => !item.deleted && (item.category === "user" || item.category === "unresolved"));
-  let record;
-  if (last) record = correctRecord(state, last.id, next).record;
-  else record = learnCycle(state, { text: next, category: "user", provenance: { source: "user", locator: "correction" } }).record;
+  const meantMatch = raw.match(/\b(?:i meant|actually,?|correction:?)\s+(.+)$/i);
+  const next = (meantMatch?.[1] || "").replace(/[?.!]+$/, "").trim();
+  if (!next) return replyChallenge(state, raw, intent, limits, started);
+  const records = state.memory.records.filter((item) => !item.deleted && (item.category === "user" || item.category === "unresolved" || item.category === "imported"));
+  let best = null;
+  for (const record of records) {
+    const spliced = spliceCorrection(record.text, next);
+    if (!spliced) continue;
+    const shared = contentTokens(next).filter((word) => record.text.toLowerCase().includes(word)).length;
+    if (!best || shared > best.shared) best = { record, spliced, shared };
+  }
+  if (!best) {
+    return deliver(state, raw, intent, { claims: [], missing: "I don't have a stored note that this correction fits." }, "reply", limits, started, true);
+  }
+  const saved = correctRecord(state, best.record.id, best.spliced).record;
   return deliver(state, raw, intent, {
-    claims: [{ subject: "The correction", verb: "is stored as", complement: record?.text || next, status: "user", evidence: [] }]
+    claims: [{ subject: "The correction", verb: "is stored as", complement: saved?.text || best.spliced, status: "user", evidence: [] }]
   }, "reply", limits, started, true);
 }
 
@@ -256,18 +299,22 @@ function replyFigurative(state, raw, intent, limits, started) {
   }, "reply", limits, started, true);
 }
 
-function replyEmotion(state, raw, intent, limits, started) {
-  noteUser(state, raw, intent, limits);
-  const emotion = intent.emotional;
-  return deliver(state, raw, intent, {
-    claims: [{
-      subject: "The wording",
-      verb: "matches",
-      complement: `${emotion.emotion}. ${emotion.about} I do not have a feeling of my own`,
-      status: "conversation",
-      evidence: []
-    }]
-  }, "reply", limits, started, true);
+function feelingAside(emotion, raw) {
+  const name = emotion?.emotion || "";
+  const ack = {
+    fear: "That sounds frightening.",
+    anger: "That sounds hard.",
+    sadness: "That sounds heavy.",
+    care: "That is a kind thing to want.",
+    joy: "Good to hear that."
+  }[name] || "I hear you.";
+  const situation = contentTokens(raw).filter((word) => !["tell", "about"].includes(word)).slice(0, 8).join(" ");
+  return `${ack} I do not have a feeling of my own. If you want help with ${situation || "this"}, say what you need and I will look in the notes on this phone.`;
+}
+
+function isPersonalFact(text) {
+  if (hasQuestion(text) || /\d/.test(text) || /\b(what|how|why|where|when|who|should|tell me)\b/i.test(text)) return false;
+  return /\b(?:is|are|was|were)\b/i.test(text);
 }
 
 function replyDirection(state, raw, intent, limits, started) {
@@ -295,26 +342,37 @@ function replyChallenge(state, raw, intent, limits, started) {
   noteUser(state, raw, intent, limits);
   const last = state.session.conclusions.at(-1);
   if (!last) return deliver(state, raw, intent, { claims: [], missing: "I don't have a previous conclusion in this conversation to check." }, "reply", limits, started, true);
+  const evidence = last.evidence || [];
+  if (!evidence.length || last.status !== "verified") {
+    return deliver(state, raw, intent, {
+      claims: [],
+      missing: "I checked that last answer again. Nothing stored backs it as a verified fact, so I won't repeat it as one."
+    }, "reply", limits, started, true);
+  }
   return deliver(state, raw, intent, {
-    claims: [{
-      subject: "The previous reply",
-      verb: "stays marked",
-      complement: `${last.status}. ${clip(last.text, 180)}`,
-      status: last.status === "verified" ? "verified" : "conversation",
-      evidence: last.evidence || []
-    }]
+    claims: evidence.slice(0, 2).map((item) => ({
+      subject: "The check",
+      verb: "still rests on",
+      complement: clip(item.text || item.source || "the stored evidence", 160),
+      status: "verified",
+      evidence: [item]
+    }))
   }, "reply", limits, started, true);
 }
 
 function replyHypothetical(state, raw, intent, limits, started) {
+  if (questionAfterLead(raw)) {
+    const began = process.hrtime.bigint();
+    noteUser(state, raw, intent, limits);
+    return { action: "pass", text: raw, state, intent, meta: { stages: [{ name: "resolve", ms: Number(process.hrtime.bigint() - began) / 1e6 }], passes: 0 } };
+  }
   noteUser(state, raw, intent, limits);
   const clash = premiseClash(raw);
   if (clash) {
-    return deliver(state, raw, intent, {
-      claims: [],
-      contradiction: `Those premises clash: every ${clash.noun} ${clash.prop} and this ${clash.noun} does not. Nothing follows as a fact.`,
-      missing: "I can't treat both premises as true."
-    }, "reply", limits, started, true);
+    const line = clash.kind === "exception"
+      ? `Those premises clash: all ${clash.noun} ${clash.prop}, and ${clash.exception} never does. Both cannot be true together.`
+      : `Those premises clash: every ${clash.noun} ${clash.prop}, and this ${clash.noun} does not. I can't treat both as true.`;
+    return deliver(state, raw, intent, { claims: [], contradiction: line, missing: "Nothing follows as a fact." }, "reply", limits, started, true);
   }
   const claim = syllogismClaim(raw);
   if (claim) return deliver(state, raw, intent, { claims: [claim] }, "reply", limits, started, true);
@@ -442,7 +500,9 @@ function memoryToMeaning(records) {
   };
 }
 
-function deliver(state, raw, intent, meaning, action, limits, started = Date.now(), noted = false) {
+function deliver(state, raw, intent, meaning, action, limits, timing = Date.now(), noted = false) {
+  const clock = timing && typeof timing === "object" && Array.isArray(timing.stages) ? timing : null;
+  const began = process.hrtime.bigint();
   const last = state.session.turns.at(-1);
   if (!noted && !(last?.role === "user" && last.text === raw)) noteUser(state, raw, intent, limits);
   const mode = state.session.preferences?.mode || "concise";
@@ -454,21 +514,48 @@ function deliver(state, raw, intent, meaning, action, limits, started = Date.now
     clarify: meaning.clarify,
     contradiction: meaning.contradiction
   }, { concepts: contentTokens(raw) }, limits);
-  const text = meaning.clarify || checked.text;
+  let text = meaning.clarify || checked.text;
+  if (checked.notes?.some((note) => note.startsWith("inference-labeled")) && !/inferred|hypothesis/i.test(text)) {
+    text = `${text} That step is inferred, not a statement from a source.`.trim();
+  }
+  const composeMs = Number(process.hrtime.bigint() - began) / 1e6;
+  if (clock?.mark) clock.mark("compose");
+  const stages = clock?.stages?.length ? clock.stages : [{ name: "compose", ms: composeMs }];
   const meta = {
-    stages: [
-      { name: "interpret", ms: 0 },
-      { name: "resolve", ms: 0 },
-      { name: "compose", ms: Math.max(0, Date.now() - started) }
-    ],
+    stages,
     passes: checked.meta.passes,
-    elapsedMs: Date.now() - started,
+    elapsedMs: stages.reduce((sum, item) => sum + item.ms, 0),
     stopped: meaning.stopped || null,
-    cycles: meaning.cycles || []
+    cycles: meaning.cycles || [],
+    checks: checked.notes
   };
   state.session.lastMeta = meta;
-  noteReply(state, text, meta, limits);
+  const evidence = (meaning.claims || []).flatMap((claim) => claim.evidence || []);
+  noteReply(state, text, meta, limits, evidence);
   return { action, text, state, intent, meta };
+}
+
+function startClock() {
+  const stages = [];
+  let last = process.hrtime.bigint();
+  return {
+    stages,
+    mark(name) {
+      const now = process.hrtime.bigint();
+      stages.push({ name, ms: Number(now - last) / 1e6 });
+      last = now;
+    }
+  };
+}
+
+function recallUser(state, text) {
+  if (!/\b(where|what did i say|what did i tell|where is|where's)\b/i.test(text)) return null;
+  const skip = new Set(["where", "what", "say", "said", "tell", "told", "about"]);
+  const words = contentTokens(text).filter((word) => !skip.has(word));
+  if (!words.length) return null;
+  const hits = (state.memory?.records || []).filter((record) => !record.deleted && record.category === "user" && words.some((word) => (record.concepts || []).includes(word) || record.text.toLowerCase().includes(word)));
+  hits.sort((a, b) => words.filter((word) => a.text.toLowerCase().includes(word)).length - words.filter((word) => b.text.toLowerCase().includes(word)).length);
+  return hits.at(-1) || null;
 }
 
 function mentionsStored(state, text) {

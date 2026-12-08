@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
-import { correctRecord, deleteRecord, rollbackRecord } from "../../symbolic/converse/learn.js";
+import { correctRecord, deleteRecord, markVerified, rollbackRecord } from "../../symbolic/converse/learn.js";
 import { emptyConverseState, loadLessons } from "../../symbolic/converse/turn.js";
 import { DEFAULT_LIMITS } from "../../symbolic/converse/limits.js";
 import { Action, Quiet, ScreenHeader, colors, themedStyles } from "./ui.js";
@@ -40,6 +40,14 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
     if (!result.ok) { setNote(result.reason); return; }
     setSelected(null);
     commit(next, "Deleted from retrieval. A tombstone remains on this phone.");
+  }
+
+  function verifySelected() {
+    if (!selected) return;
+    const next = structuredClone(memory);
+    const result = markVerified(next, selected);
+    if (!result.ok) { setNote(result.reason); return; }
+    commit(next, "Marked verified by you. The earlier category stays in the revision history.");
   }
 
   function rollBack() {
@@ -101,6 +109,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
       <Action label="Save correction" onPress={saveCorrection} disabled={!selected} />
       <Action label="Delete" tone="clay" onPress={removeSelected} disabled={!selected} />
       <Action label="Roll back" tone="quiet" onPress={rollBack} disabled={!selected} />
+      <Action label="Mark verified" tone="quiet" onPress={verifySelected} disabled={!selected} />
       <Text style={styles.label}>Lesson import</Text>
       <TextInput
         value={lesson}

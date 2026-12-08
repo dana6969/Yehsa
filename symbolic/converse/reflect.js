@@ -11,19 +11,18 @@ export function reflect(draft, context, limits) {
   while (pass < maxPasses && Date.now() - started < (limits?.timeMs || 40)) {
     pass += 1;
     const checks = [];
-    checks.push({ name: "understood", ok: Boolean(draft?.intent) && draft.intent !== "empty" });
-    const supported = (draft?.claims || []).every((claim) => claim.status === "verified" ? (claim.evidence || []).length > 0 || claim.fromGraph : claim.status !== "verified");
+    const asked = [...new Set((context?.concepts || []).map((word) => String(word).toLowerCase()))];
+    const hay = text.toLowerCase();
+    const overlap = asked.filter((word) => hay.includes(word));
+    checks.push({ name: "understood", ok: Boolean(draft?.intent) && draft.intent !== "empty" && (draft?.clarify || !asked.length || overlap.length > 0) });
+    const supported = (draft?.claims || []).every((claim) => {
+      if (claim.status !== "verified") return true;
+      return (claim.evidence || []).length > 0;
+    });
     checks.push({ name: "supported", ok: supported });
     checks.push({ name: "context", ok: !draft?.clarify });
     checks.push({ name: "contradicts", ok: !draft?.contradiction });
-    const asked = new Set((context?.concepts || []).map((word) => word.toLowerCase()));
-    const answered = (draft?.claims || []).some((claim) => {
-      const hay = `${claim.subject} ${claim.complement}`.toLowerCase();
-      if (!asked.size) return true;
-      for (const word of asked) if (hay.includes(word)) return true;
-      return false;
-    }) || Boolean(draft?.clarify) || Boolean(text);
-    checks.push({ name: "answers", ok: answered });
+    checks.push({ name: "answers", ok: Boolean(draft?.clarify) || (asked.length ? overlap.length > 0 : (draft?.claims || []).length > 0 || Boolean(text)) });
     checks.push({
       name: "inference-labeled",
       ok: (draft?.claims || []).filter((claim) => claim.status === "inferred" || claim.status === "hypothesis").every(() => /inferred|hypothesis|premises|analogy|not a stored/i.test(text))

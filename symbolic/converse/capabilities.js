@@ -21,11 +21,7 @@ export function buildRegistry(snapshot = {}) {
       enabledProvider: snapshot.models?.enabledProvider || null
     },
     sensors: snapshot.sensors || {},
-    connectivity: {
-      askPath: "offline",
-      networkOnAsk: false,
-      lookUpEnabled: snapshot.connectivity?.lookUpEnabled === true
-    },
+    connectivity: connectivityFrom(snapshot.connectivity),
     permissions: snapshot.permissions || {},
     limits: snapshot.limits || { ...DEFAULT_LIMITS },
     tasks: snapshot.tasks || [],
@@ -38,6 +34,14 @@ export function buildRegistry(snapshot = {}) {
       ...(snapshot.unavailable || [])
     ]
   };
+}
+
+function connectivityFrom(input = {}) {
+  const lookUpEnabled = input.lookUpEnabled === true;
+  const networkOnAsk = input.networkOnAsk === true || input.lastRoute === "network";
+  const askPath = input.askPath
+    || (networkOnAsk ? "network" : lookUpEnabled ? "offline until a missed question is looked up" : "offline");
+  return { askPath, networkOnAsk, lookUpEnabled, lastRoute: input.lastRoute || null };
 }
 
 export function answerSelf(question, registry) {

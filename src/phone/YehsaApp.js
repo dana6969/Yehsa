@@ -880,6 +880,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   const priorRef = useRef(null);
   const threadMem = useRef(newThread());
   const converseRef = useRef(converse);
+  const asideRef = useRef("");
   converseRef.current = converse;
   function commitConverse(next) {
     converseRef.current = next;
@@ -997,6 +998,10 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     messageSeq.current += 1;
     const id = `m-${Date.now()}-${messageSeq.current}`;
     setMessages((current) => [...current, { id, ...message }]);
+    if (message?.role === "yehsa" && asideRef.current && message.text) {
+      message = { ...message, text: `${asideRef.current} ${message.text}` };
+      asideRef.current = "";
+    }
     if (message?.role === "yehsa" && message.text) {
       try { commitConverse(rememberAnswer(converseRef.current, String(message.text))); } catch { /* the reply still shows */ }
     }
@@ -1008,7 +1013,12 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     const provider = selectedProvider(models);
     return {
       models: { loaded: [], bundled: ["bge-small-en-v1.5-int8"], enabledProvider: provider?.name || null },
-      connectivity: { lookUpEnabled: web?.enabled === true },
+      connectivity: {
+        lookUpEnabled: web?.enabled === true,
+        askPath: web?.enabled === true ? "offline until a missed question is looked up" : "offline",
+        networkOnAsk: false,
+        lastRoute: "local"
+      },
       sensors: { location: position?.consent === true ? (position.status || "on") : "off" },
       permissions: gateRef.current?.settings || {},
       tasks: [],
@@ -1235,6 +1245,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       prep = prepareTurn(said, converseRef.current, { snapshot: converseSnapshot() });
       commitConverse(prep.state);
     } catch { prep = null; }
+    asideRef.current = prep?.action === "reply" ? "" : (prep?.aside || "");
     if (prep?.action === "reply") {
       stopProse(); setQuestion(""); setNotice(null); setPhase("ready");
       pushMessage({ role: "you", text: said });
@@ -1242,7 +1253,6 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       return;
     }
     const typed = prep?.action === "rewrite" ? prep.text : said;
-    // An explicit command binds before a subject engine reads the words.
     const bound = preRoute(typed);
     if (bound?.family === "cannot" || bound?.family === "import") {
       stopProse();
