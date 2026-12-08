@@ -11,10 +11,8 @@ const only = process.argv.includes("--dev") ? "dev" : process.argv.includes("--f
 if (only !== "dev") {
   const { questions } = loadRegressionV1();
   const items = [];
-  let state = emptyConverseState();
   for (const question of questions) {
-    const result = await phoneTurn(question.prompt, state);
-    state = result.state;
+    const result = await phoneTurn(question.prompt, emptyConverseState());
     const scored = judge(question, { answered: result.answered && Boolean(result.text), text: result.text });
     const outcome = classifyOutcome(question, { ...scored, text: result.text });
     items.push({ id: question.id, outcome, expectKind: question.expect.kind });
@@ -31,10 +29,8 @@ if (only !== "dev") {
 
 if (only !== "frozen") {
   const items = [];
-  let state = emptyConverseState();
   for (const question of DEV_SET) {
-    const result = await phoneTurn(question.prompt, state);
-    state = result.state;
+    const result = await phoneTurn(question.prompt, emptyConverseState());
     const scored = judge(question, { answered: result.answered && Boolean(result.text), text: result.text });
     const outcome = classifyOutcome(question, { ...scored, text: result.text });
     items.push({ id: question.id, outcome, expectKind: question.expect.kind });

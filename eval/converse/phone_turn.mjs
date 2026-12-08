@@ -9,20 +9,13 @@ export async function phoneTurn(text, state, opts = {}) {
   const prep = prepareTurn(text, state, opts);
   if (prep.action === "reply") return { ...prep, via: "converse", answered: Boolean(prep.text) };
   const question = prep.action === "rewrite" ? prep.text : text;
-  const chain = runAskChain(question, { fix: opts.fix || null, now: opts.now || Date.now(), hunt: opts.hunt || null });
-  if (chain?.text) return { action: "chain", text: chain.text, state: prep.state, via: "chain", answered: true, result: chain, question };
   const useMeaning = opts.meaning !== false && modelAvailable();
   const result = useMeaning ? await askWithMeaning(question, { agents: false }) : ask(question, { agents: false });
-  let answer = result?.text || "";
-  if (prep.aside && result?.answered && answer) answer = `${prep.aside} ${answer}`;
-  return {
-    action: prep.action,
-    text: answer,
-    aside: prep.aside || "",
-    answered: result?.answered === true,
-    state: prep.state,
-    via: "ask",
-    result,
-    question
-  };
+  if (result?.answered && result.text) {
+    const answer = prep.aside ? `${prep.aside} ${result.text}` : result.text;
+    return { action: prep.action, text: answer, aside: prep.aside || "", answered: true, state: prep.state, via: "ask", result, question };
+  }
+  const chain = runAskChain(question, { fix: opts.fix || null, now: opts.now || Date.now(), hunt: opts.hunt || null });
+  if (chain?.text) return { action: "chain", text: chain.text, state: prep.state, via: "chain", answered: true, result: chain, question };
+  return { action: prep.action, text: result?.text || "", aside: prep.aside || "", answered: false, state: prep.state, via: "ask", result, question };
 }
