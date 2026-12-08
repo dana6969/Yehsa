@@ -119,9 +119,10 @@ let lastRequestAt = 0;
 /** Fetch a route online, at most one request per second. fetchImpl is injectable for tests. */
 export async function fetchOnlineRoute(from, to, { profile = "drive", endpoints, fetchImpl = globalThis.fetch, now = () => Date.now(), timeoutMs = 12000 } = {}) {
   if (typeof fetchImpl !== "function") return { ok: false, reason: "No network on this device." };
-  const wait = lastRequestAt + 1100 - now();
+  const slot = Math.max(now(), lastRequestAt + 1100);
+  lastRequestAt = slot; // reserve before waiting so concurrent calls queue instead of colliding
+  const wait = slot - now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-  lastRequestAt = now();
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {

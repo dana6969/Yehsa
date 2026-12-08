@@ -261,6 +261,7 @@ test("Android safe areas: status bar and navigation bar never overlap the app", 
   for (const f of ["App.js", "App.tsx"]) assert.match(src(f), /<SafeAreaProvider>\s*<YehsaApp \/>\s*<\/SafeAreaProvider>/, f);
   assert.match(app, /const insets = useSafeAreaInsets\(\);/);
   assert.match(app, /const bottomInset = useBottomInset\(insets\.bottom\)/);
+  assert.match(app, /useBottomInset\(insets\.bottom\)/);
   assert.match(app, /paddingTop: insets\.top, paddingBottom: bottomInset/);
   assert.match(src("src/phone/ReaderScreen.js"), /paddingTop: 8 \}/, "reader overlay no longer pads for the status bar twice");
 });

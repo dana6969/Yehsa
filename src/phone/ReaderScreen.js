@@ -14,7 +14,8 @@ import { closeReader, openLibrary, useReaderState } from "./reader_store.js";
 import { documents } from "./documents.js";
 import { prioritizeImported } from "./imported_books.js";
 import { loadBook } from "./library_source.js";
-import { chapterAt, emptyReaderPrefs, findPages, loadReaderPrefs, saveReaderPrefs, withPlace, withSize, withoutPlace } from "../../symbolic/library/reader_prefs.js";
+import { chapterAt, emptyReaderPrefs, findPages, loadReaderPrefs, pageFromPlace, saveReaderPrefs, withPlace, withSize, withoutPlace } from "../../symbolic/library/reader_prefs.js";
+import { migrateStoredReaderPrefs } from "../../symbolic/library/reader_migrate.js";
 import { filingNotFoundMessage, hasFilingIdentifier } from "../../symbolic/docs/filing_query.js";
 
 let prefsCache = null;
@@ -31,7 +32,14 @@ function usePrefs() {
   const [prefs, setPrefs] = useState(prefsCache || emptyReaderPrefs());
   useEffect(() => {
     let live = true;
-    if (!prefsCache) loadReaderPrefs(AsyncStorage).then((p) => { prefsCache = p; if (live) setPrefs(p); });
+    // First launch after the book-text update: move old page numbers onto the same text.
+    (async () => {
+      const loaded = prefsCache || await loadReaderPrefs(AsyncStorage);
+      const next = await migrateStoredReaderPrefs(loaded, loadBook);
+      if (next !== loaded) await saveReaderPrefs(AsyncStorage, next);
+      prefsCache = next;
+      if (live) setPrefs(next);
+    })().catch(() => {});
     return () => { live = false; };
   }, []);
   const update = (fn) => setPrefs((prev) => {
@@ -92,23 +100,30 @@ function BookView({ bookId, startPage, startFind, prefs, setPrefs, onLibrary }) 
     let live = true;
     setBook(null);
     setFailed(false);
-    loadBook(bookId).then((b) => {
+    loadBook(bookId).then(async (b) => {
       if (!live) return;
       if (!b) { setFailed(true); return; }
-      const saved = prefsCache?.places?.[bookId]?.page;
+      if (!live) return;
+      const loaded = prefsCache || await loadReaderPrefs(AsyncStorage);
+      const migrated = await migrateStoredReaderPrefs(loaded, async (id) => (id === bookId ? b : loadBook(id)));
+      if (!live) return;
+      if (migrated !== loaded) await saveReaderPrefs(AsyncStorage, migrated);
+      prefsCache = migrated;
+      setPrefs(migrated);
+      const saved = pageFromPlace(b, migrated.places?.[bookId]);
       const want = startPage || saved || 1;
       setBook(b);
       // Library "Find inside books": the matches are already marked when the book opens.
       const found = startFind ? findPages(b.pages, startFind, 1) : null;
       if (found) setHits(found);
       setPage(Math.max(1, Math.min(b.pages.length, startPage || (found?.length ? found[0] : want))));
-    });
+    }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [bookId, startPage, startFind]);
 
   useEffect(() => {
     if (!book) return;
-    setPrefs((p) => withPlace(p, bookId, page));
+    setPrefs((p) => withPlace(p, bookId, page, Date.now(), book));
     scroll.current?.scrollTo?.({ y: 0, animated: false });
   }, [book, page]); // eslint-disable-line react-hooks/exhaustive-deps
 

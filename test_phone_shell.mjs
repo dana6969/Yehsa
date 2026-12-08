@@ -240,9 +240,10 @@ test("the packaged dictionary matches ask and the full corpora stay", () => {
   assert.ok(fs.statSync("symbolic_memory/webster_raw.json").size > 1000000);
   assert.ok(fs.statSync("symbolic_memory/full_dictionary.json").size > 1000000);
   assert.ok(fs.statSync("symbolic_memory/dictionary_memory.json").size > 1000000);
-  assert.ok(fs.statSync("symbolic_memory/medical_terms_only.txt").size > 100000);
-  assert.ok(fs.statSync("codesante_en.txt").size > 1000000);
-  assert.ok(fs.statSync("glutanimate.txt").size > 100000);
+  assert.ok(fs.statSync("symbolic_memory/mesh_descriptors.txt").size > 100000);
+  assert.equal(fs.existsSync("codesante_en.txt"), false);
+  assert.equal(fs.existsSync("glutanimate.txt"), false);
+  assert.equal(fs.existsSync("symbolic_memory/medical_terms_only.txt"), false);
   for (const term of ["tourniquet", "iodine", "willow", "water"]) {
     assert.deepEqual(lookupPhoneMedical(term), lookupMedical(term), term);
   }

@@ -181,7 +181,7 @@ export function mapAbout({ store, areas = [], roads = false } = {}) {
   return aboutThisMap({ packs, drawn, roads });
 }
 
-const ELEVATION_CREDIT = "Elevation: AWS Terrain Tiles (USGS 3DEP, SRTM, GMTED, ETOPO1; public domain)";
+const ELEVATION_CREDIT = "Elevation: AWS Terrain Tiles. 3DEP, GMTED2010 and SRTM courtesy of the U.S. Geological Survey; ETOPO1 courtesy of U.S. NOAA";
 
 // "About this map": what is on the map and every source credited once. The map itself only shows
 // an "About this map" link; the credit lives here, so it is never a wall of text under the map.

@@ -16,7 +16,15 @@ export function readReaderPrefs(raw) {
     const size = TEXT_SIZES.includes(v.size) ? v.size : DEFAULT_SIZE;
     const places = {};
     for (const [id, p] of Object.entries(v.places || {})) {
-      if (typeof id === "string" && Number.isInteger(p?.page) && p.page >= 1) places[id] = { page: p.page, at: Number(p.at) || 0 };
+      if (typeof id !== "string" || !Number.isInteger(p?.page) || p.page < 1) continue;
+      const place = { page: p.page, at: Number(p.at) || 0 };
+      if (Number.isInteger(p.chapter) && p.chapter >= 0) place.chapter = p.chapter;
+      if (Number.isInteger(p.offset) && p.offset >= 0) place.offset = p.offset;
+      if (typeof p.migrated === "string" && p.migrated) place.migrated = p.migrated;
+      if (p.backup && Number.isInteger(p.backup.page) && p.backup.page >= 1) {
+        place.backup = { page: p.backup.page, at: Number(p.backup.at) || 0 };
+      }
+      places[id] = place;
     }
     return { size, places };
   } catch {
@@ -24,8 +32,55 @@ export function readReaderPrefs(raw) {
   }
 }
 
-export function withPlace(prefs, bookId, page, now = Date.now()) {
-  const places = { ...prefs.places, [bookId]: { page, at: now } };
+/** Where a page sits in its chapter: chapter index and characters from the chapter start. */
+export function locateReaderPage(book, page) {
+  const count = book?.pages?.length || 1;
+  const safe = Math.max(1, Math.min(count, page | 0));
+  const chapter = Math.max(0, chapterAt(book?.chapters, safe));
+  const start = book?.chapters?.[chapter]?.page || 1;
+  let offset = 0;
+  for (let p = start; p < safe; p += 1) offset += (book.pages[p - 1]?.length || 0) + 1;
+  return { chapter, offset, page: safe };
+}
+
+/** The page that holds a chapter-and-offset place. */
+export function pageFromChapterOffset(book, chapter, offset) {
+  const ch = book?.chapters?.[chapter];
+  if (!ch) return 1;
+  const next = book.chapters[chapter + 1];
+  const end = next ? next.page : (book.pages?.length || 0) + 1;
+  let remain = Math.max(0, offset | 0);
+  for (let p = ch.page; p < end; p += 1) {
+    const len = (book.pages[p - 1]?.length || 0) + 1;
+    if (remain < len) return p;
+    remain -= len;
+  }
+  return Math.max(ch.page, end - 1);
+}
+
+export function pageFromPlace(book, place) {
+  if (!place) return 1;
+  if (book && Number.isInteger(place.chapter) && Number.isInteger(place.offset)) {
+    return pageFromChapterOffset(book, place.chapter, place.offset);
+  }
+  const n = place.page | 0;
+  if (!book?.pages?.length) return Math.max(1, n || 1);
+  return Math.max(1, Math.min(book.pages.length, n || 1));
+}
+
+export function withPlace(prefs, bookId, page, now = Date.now(), book = null) {
+  const prev = prefs.places?.[bookId] || {};
+  const next = { ...prev, page, at: now };
+  if (book?.pages && book?.chapters) {
+    const located = locateReaderPage(book, page);
+    next.chapter = located.chapter;
+    next.offset = located.offset;
+    next.page = located.page;
+  } else if (prev.page !== page) {
+    delete next.chapter;
+    delete next.offset;
+  }
+  const places = { ...prefs.places, [bookId]: next };
   const ids = Object.keys(places);
   if (ids.length > MAX_BOOKS) {
     ids.sort((a, b) => places[a].at - places[b].at).slice(0, ids.length - MAX_BOOKS).forEach((id) => delete places[id]);

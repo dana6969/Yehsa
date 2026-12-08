@@ -9,7 +9,7 @@ import { routeOffline, snapToRoad, PROFILES } from "./symbolic/routing/router.js
 import { modifierFor, spokenStep, stepText, tidyRoadName, sameRoad } from "./symbolic/routing/steps.js";
 import { followStep, initialFollow, prepareRoute } from "./symbolic/routing/nav_follow.js";
 import { parseOsrmRoute, routeUrl, fetchOnlineRoute, USER_AGENT, _resetRouteClock } from "./symbolic/routing/route_online.js";
-import { geocodeOnline, nominatimUrl, parseNominatim, parsePhoton, photonUrl, _resetGeocoder } from "./symbolic/routing/geocode.js";
+import { OFFLINE_SEARCH_NOTE, geocodeOnline, nominatimUrl, parseNominatim, parsePhoton, photonUrl, _resetGeocoder } from "./symbolic/routing/geocode.js";
 import { parsePlaceIndex, parseSearch, searchPlaces } from "./symbolic/routing/place_search.js";
 import { createRouteService, nearestKinds, regionsAt, ROAD_NOTE } from "./symbolic/routing/route_service.js";
 import { routeIntent } from "./symbolic/routing/route_intent.js";
@@ -211,29 +211,39 @@ test("geocoder URLs and parsing", () => {
   assert.equal(n[0].latitude, 44.8012);
 });
 
-test("geocodeOnline: User-Agent, cache, Nominatim fallback, 1 request per second", async () => {
+test("geocodeOnline: Photon only, User-Agent, cache, 1 request per second, no Nominatim", async () => {
   _resetGeocoder();
   const calls = [];
   let clock = 1_000_000;
   const fetchImpl = async (url, init) => {
     calls.push({ url, ua: init.headers["User-Agent"], at: clock });
-    if (url.includes("photon")) return { ok: false, status: 503 };
+    if (url.includes("photon")) return { ok: true, json: async () => PHOTON_SAMPLE };
     return { ok: true, json: async () => NOMINATIM_SAMPLE };
   };
   const now = () => clock;
   const first = await geocodeOnline("Bangor", { fetchImpl, now });
   assert.ok(first.ok);
-  assert.equal(first.provider, "nominatim");
-  assert.equal(calls.length, 2);
-  assert.ok(calls.every((c) => /^Yehsa\//.test(c.ua)));
+  assert.equal(first.provider, "photon");
+  assert.equal(first.results[0].name, "Bangor");
+  assert.equal(calls.length, 1);
+  assert.ok(calls.every((c) => /^Yehsa\//.test(c.ua) && c.url.includes("photon") && !c.url.includes("nominatim")));
   const again = await geocodeOnline("bangor", { fetchImpl, now });
-  assert.equal(calls.length, 2, "second identical search is served from the cache");
+  assert.equal(calls.length, 1, "second identical search is served from the cache");
   assert.equal(again.results[0].name, "Bangor");
-  // A different search right away waits for the per-host one-second gap.
   clock += 100;
   const t = Date.now();
   await geocodeOnline("Orono", { fetchImpl, now: () => clock });
   assert.ok(Date.now() - t >= 900, "waited before calling the same host again");
+  assert.ok(calls.every((c) => !c.url.includes("nominatim")), "public Nominatim is never called");
+  _resetGeocoder();
+  calls.length = 0;
+  const down = await geocodeOnline("Bangor", {
+    fetchImpl: async (url) => { calls.push({ url }); return { ok: false, status: 503 }; },
+    now
+  });
+  assert.equal(down.ok, false);
+  assert.equal(down.reason, OFFLINE_SEARCH_NOTE);
+  assert.ok(calls.every((c) => !c.url.includes("nominatim")));
   const none = await geocodeOnline("x", { fetchImpl, now });
   assert.equal(none.ok, false);
 });
@@ -266,7 +276,8 @@ test("route service: search + offline route, online failure falls back offline",
   assert.ok(regionsAt(here).some((r) => r.id === "ri"));
   const found = await svc.search("Newport", { near: here, online: true });
   assert.ok(found.results.length);
-  assert.ok(found.notes.some((n) => /offline/i.test(n)));
+  assert.ok(found.results.some((r) => r.name === "Newport" && r.source === "offline"));
+  assert.ok(found.notes.includes(OFFLINE_SEARCH_NOTE));
   const dest = found.results.find((r) => r.name === "Newport");
   const res = await svc.route(here, dest, { online: true, profile: "drive" });
   assert.ok(res.ok, res.reason);

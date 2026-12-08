@@ -7,6 +7,10 @@ import { inState } from "./state_outlines.js";
 // address or value fields, and the id is thrown away before anything is saved.
 // Approximate, not a legal survey. Sources and licenses: docs/map-layers.md.
 
+// Required credit for Colorado's public parcel service. The access date is 24 Nov 2026,
+// the day docs/map-layers.md records these services as checked live.
+export const COLORADO_PARCEL_CREDIT = "State of Colorado Public parcels were accessed on 2026-11-24 from https://gis.colorado.gov/public/rest/services/Address_and_Parcel";
+
 export const PARCEL_REFRESH_DAYS = 30;
 export const PARCEL_MIN_ZOOM = 13; // about 5 km across on a phone; wider views ask too much of the servers
 export const PARCEL_CELL_ZOOM = 14; // one saved cell is a z14 tile, about 2 x 1.8 km in New England
@@ -87,7 +91,8 @@ export const PARCEL_SOURCES = [
     url: "https://gis.colorado.gov/public/rest/services/Address_and_Parcel/Colorado_Public_Parcels/FeatureServer/0",
     oid: "OBJECTID", page: 2000,
     source: "State of Colorado OIT GIS, Colorado Public Parcels (accessed from gis.colorado.gov)",
-    license: "Free with attribution to the State of Colorado; resale forbidden (Colorado OIT terms).",
+    license: `Free with attribution to the State of Colorado; resale forbidden (Colorado OIT terms). ${COLORADO_PARCEL_CREDIT}`,
+    credit: COLORADO_PARCEL_CREDIT,
     coverage: "About 44 of 64 counties."
   },
   {
@@ -385,9 +390,11 @@ export function parcelNote(result, { center = null } = {}) {
   }
   const oldest = Math.min(...result.cells.map((c) => c.fetchedAt));
   const sources = [...new Set(result.cells.map((c) => c.source.source))];
+  const credits = [...new Set(result.cells.map((c) => c.source.credit).filter(Boolean))];
   const partial = result.cells.some((c) => c.partial) ? " Some lines in busy areas were left out." : "";
   const offline = result.failed.length && !result.fetched ? " Offline: showing the copy saved on this phone." : "";
-  return `Property lines are approximate, not a legal survey. Data date ${dateText(oldest)}. Source: ${sources.join("; ")}.${partial}${offline}`;
+  const credit = credits.length ? ` ${credits.join(" ")}` : "";
+  return `Property lines are approximate, not a legal survey. Data date ${dateText(oldest)}. Source: ${sources.join("; ")}.${partial}${offline}${credit}`;
 }
 
 // One line per state for the layer sheet: covered (with source and license) or not.

@@ -94,7 +94,7 @@ import { outboundQuery, queryAllowed } from "../../symbolic/web/sources.js";
 import { guessState } from "./radio_data.js";
 import PictureGuide, { CorpusHealth } from "./PictureGuide.js";
 import pictureManifest from "../../assets/pictures/manifest.json";
-import { answerPictures, creditLine, friendlySource, imageHref } from "../../symbolic/picture_guide.js";
+import { answerPictures, creditLine, friendlySource, imageHref, pictureSourceName } from "../../symbolic/picture_guide.js";
 import { pictureSource } from "../../symbolic/picture_assets.js";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -179,7 +179,7 @@ import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAct
 import FieldPane from "./FieldPane.js";
 import MorePane from "./MorePane.js";
 import { BooksPane, DownloadArea, HotspotGuide, SatSosGuide, TrustScreen } from "./screens_index.js";
-import { BuildScreen, StorageScreen } from "./SettingsScreens.js";
+import { BuildScreen, LicensesScreen, StorageScreen } from "./SettingsScreens.js";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CommandSheet from "./CommandSheet.js";
 import DownloadedBooksPane from "./DownloadedBooksPane.js";
@@ -681,6 +681,11 @@ export default function YehsaApp() {
         {stackOpen("build") ? (
           <View {...pane("build")}>
             <BuildScreen onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
+        {stackOpen("licenses") ? (
+          <View {...pane("licenses")}>
+            <LicensesScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         {stackOpen("downloads") ? (
@@ -1756,6 +1761,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
               id: image.id,
               href: imageHref(image.file),
               attribution: creditLine(image),
+              sourceName: pictureSourceName(image),
+              sourceUrl: image.sourceUrl || "",
+              licenseUrl: image.licenseUrl || "",
               warning: image.warning
             })),
             card: proposed.card,
@@ -1802,6 +1810,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             id: image.id,
             href: imageHref(image.file),
             attribution: creditLine(image),
+            sourceName: pictureSourceName(image),
+            sourceUrl: image.sourceUrl || "",
+            licenseUrl: image.licenseUrl || "",
             warning: image.warning
           })),
           question: text,
@@ -2211,7 +2222,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       {credits ? (
         <View style={styles.credits}>
           <Text style={styles.bubbleText}>{credits.attribution}</Text>
-          <Quiet>{credits.warning || "Picture credit. Source: Wikimedia Commons."}</Quiet>
+          <Quiet>{credits.warning || `Picture credit. Source: ${credits.sourceName || "see the picture's source page"}. Resized and converted to WebP for this app.`}</Quiet>
+          {credits.licenseUrl ? <Quiet>{`License: ${credits.licenseUrl}`}</Quiet> : null}
+          {credits.sourceUrl ? <Quiet>{`Original: ${credits.sourceUrl}`}</Quiet> : null}
           <Action label="Close" tone="quiet" onPress={() => setCredits(null)} />
         </View>
       ) : null}
