@@ -4,13 +4,22 @@
 // scored hits, never the whole history. Neural vectors are used only when one
 // is already in the vector cache; this file does not load the embedder.
 
+import { BUNDLED_BOOKS, MANUALS } from "../library/library.js";
 import { getVector } from "../meaning/vector_cache.js";
 import { clip, contentTokens, cosine, overlap, titleCase } from "./text.js";
 import { limitsOf } from "./limits.js";
 
-const NEXT_STOP = "and|or|is|are|was|were|for|to|with|from|on|in|at|by|of|about|into|over|under|after|before";
+const NEXT_STOP = "and|or|is|are|was|were|for|to|with|from|on|in|at|by|of|about|into|over|under|after|before|say|says|said|compare|compared|does|do|did|mean|means";
+const JUNK = new Set("say says said compare compared comparison does do did mean means fear scared afraid terrified grief grieving lonely panic about how what that this it they them one other true work help safe note lines the a an".split(" "));
 const PEOPLE = /^(person|people|man|woman|friend|ranger|child|he|she)$/;
-const PLACES = /^(creek|river|mountain|town|city|trail|camp|lake|road)$/;
+const PLACES = /^(creek|river|mountain|town|city|trail|camp|lake|road|ridge|valley|woods|forest)$/;
+
+function goodName(name) {
+  const parts = String(name || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!parts.length || parts.length > 6) return false;
+  if (parts.some((part) => JUNK.has(part))) return false;
+  return parts.some((part) => part.length > 2);
+}
 
 export function emptySession() {
   return {
@@ -32,33 +41,43 @@ export function emptyArchive() {
   return { items: [], index: {} };
 }
 
+function bookEntities(text) {
+  const hay = ` ${String(text || "").toLowerCase()} `;
+  const found = [];
+  const seen = new Set();
+  for (const book of [...BUNDLED_BOOKS, ...MANUALS]) {
+    const aliases = [book.title, ...(book.aliases || []), book.pub].filter(Boolean).sort((a, b) => b.length - a.length);
+    for (const alias of aliases) {
+      const needle = String(alias).toLowerCase().trim();
+      if (needle.length < 3 || !hay.includes(needle)) continue;
+      if (seen.has(book.id)) break;
+      seen.add(book.id);
+      found.push({ id: book.id, name: book.title, head: "book", kind: "book" });
+      break;
+    }
+  }
+  return found;
+}
+
 export function extractEntities(text) {
   const raw = String(text || "");
-  const found = [];
+  const found = bookEntities(raw);
   const re = new RegExp(`\\b(?:the|a|an|my|our)\\s+([a-z][a-z'-]*(?:\\s+(?!${NEXT_STOP}\\b)[a-z][a-z'-]*){0,2})`, "gi");
   let match;
   while ((match = re.exec(raw))) {
     const name = match[1].replace(/\b(is|are|was|were|of|and|or)\b.*$/i, "").trim();
-    if (!name || /^(one|other|same|thing|stuff|way|time|other one)$/i.test(name)) continue;
+    if (!goodName(name)) continue;
     const head = name.split(/\s+/).pop().toLowerCase();
+    if (JUNK.has(head)) continue;
     const kind = PEOPLE.test(head) ? "person" : PLACES.test(head) ? "place" : "thing";
-    found.push({ name, head, kind });
+    if (found.some((item) => item.name.toLowerCase() === name.toLowerCase())) continue;
+    found.push({ id: name.toLowerCase(), name, head, kind });
   }
-  const pair = raw.match(new RegExp(`\\b(?:the\\s+)?([a-z][a-z'-]+(?:\\s+(?!${NEXT_STOP}\\b)[a-z][a-z'-]+)?)\\s+and\\s+(?:the\\s+)?([a-z][a-z'-]+(?:\\s+(?!${NEXT_STOP}\\b)[a-z][a-z'-]+)?)`, "i"));
-  if (pair) {
-    for (const name of [pair[1], pair[2]]) {
-      const clean = name.trim();
-      if (!clean || found.some((item) => item.name.toLowerCase() === clean.toLowerCase())) continue;
-      const head = clean.split(/\s+/).pop().toLowerCase();
-      found.push({ name: clean, head, kind: PEOPLE.test(head) ? "person" : PLACES.test(head) ? "place" : "thing" });
-    }
+  const place = raw.match(/\b(?:by|near|at|under|on)\s+the\s+([a-z]{3,})\b/i);
+  if (place && goodName(place[1]) && !found.some((item) => item.name.toLowerCase() === place[1].toLowerCase())) {
+    found.push({ id: place[1].toLowerCase(), name: place[1], head: place[1].toLowerCase(), kind: PLACES.test(place[1]) ? "place" : "thing" });
   }
-  const say = raw.match(/\bwhat does (?:the\s+)?(.+?) say about ([^?.]+)/i);
-  if (say) {
-    found.push({ name: say[1].trim(), head: say[1].trim().split(/\s+/).pop().toLowerCase(), kind: "thing", source: say[1].trim() });
-    found.push({ name: say[2].trim(), head: say[2].trim().split(/\s+/).pop().toLowerCase(), kind: "concept", source: say[1].trim() });
-  }
-  return found;
+  return found.filter((item) => item.kind === "book" || item.kind === "place" || item.kind === "thing" || item.kind === "person");
 }
 
 export function noteUser(state, text, intent, limits = limitsOf()) {
@@ -67,7 +86,8 @@ export function noteUser(state, text, intent, limits = limitsOf()) {
   const at = new Date().toISOString();
   session.turnCount = (session.turnCount || 0) + 1;
   for (const entity of entities) {
-    session.entities.push({ id: entity.name.toLowerCase(), ...entity, at, turn: session.turnCount });
+    session.entities.push({ id: entity.id || entity.name.toLowerCase(), ...entity, at, turn: session.turnCount });
+    if (entity.kind === "book" || entity.kind === "place" || entity.kind === "thing") session.focusId = entity.id || entity.name.toLowerCase();
   }
   while (session.entities.length > 32) session.entities.shift();
   const say = String(text || "").match(/\bwhat does (?:the\s+)?(.+?) say about ([^?.]+)/i);
@@ -112,6 +132,7 @@ export function noteReply(state, text, meta, limits = limitsOf(), evidence = [])
     evidence: Array.isArray(evidence) ? evidence.slice(0, 4) : [],
     at
   };
+  state.session.lastAnswer = { text: clean, answered: true, evidence: Array.isArray(evidence) ? evidence.slice(0, 4) : [], at };
   state.session.conclusions.push(conclusion);
   state.session.conclusions = state.session.conclusions.slice(-12);
   if (meta) state.session.lastMeta = meta;
@@ -183,6 +204,18 @@ function distinctEntities(session) {
   return distinctById(session?.entities || []);
 }
 
+function candidates(session) {
+  return distinctEntities(session).filter((entity) => ["book", "place", "thing", "person"].includes(entity.kind) && goodName(entity.name));
+}
+
+const LIGHT = new Set("do does did is are was were be work works working help helps matter mean means can could should would will that this it they them one other the a an about true".split(" "));
+
+function barePointer(text) {
+  if (!/\b(that|this|it)\b/i.test(text)) return false;
+  const words = contentTokens(text).filter((word) => !LIGHT.has(word) && !JUNK.has(word));
+  return words.length === 0;
+}
+
 export function resolveReference(text, session) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
   const focus = focusEntity(session);
@@ -199,26 +232,30 @@ export function resolveReference(text, session) {
     return { text: raw, referent: null, clarify: "Which subject do you mean? The current conversation does not have one stored." };
   }
   if (why) {
-    const last = session?.conclusions?.at(-1);
-    if (last?.text) return { text: raw, referent: last.text, why: true, clarify: null };
-    if (subject?.label) return { text: `Why ${subject.label}?`, referent: subject.label, clarify: null };
-    return { text: raw, referent: null, clarify: "Why about what? I don't have a previous conclusion in this conversation." };
+    const answer = session?.lastAnswer;
+    if (!answer || answer.answered === false || !String(answer.text || "").trim()) {
+      return { text: raw, referent: null, why: true, empty: true, clarify: null };
+    }
+    return { text: raw, referent: answer.text, why: true, clarify: null };
   }
   if (other) {
-    const list = distinctEntities(session);
-    const subjectLabel = String(session?.subject?.label || "").toLowerCase();
-    const others = list.filter((entity) => entity.id !== focus?.id && entity.name.toLowerCase() !== subjectLabel);
-    const alt = others.at(-1);
+    const namedNow = new Set(extractEntities(raw).map((entity) => entity.id));
+    const pool = candidates(session).filter((entity) => !namedNow.has(entity.id));
+    const alt = pool.filter((entity) => entity.id !== session.focusId).at(-1) || pool.at(-1);
     if (!alt) return { text: raw, referent: null, clarify: "I only have one thing in this conversation, so there isn't another one yet." };
+    session.focusId = alt.id;
     return { text: rewrite(raw, alt.name), referent: alt.name, clarify: null };
+  }
+  if (barePointer(raw) && !candidates(session).length) {
+    return { text: raw, referent: null, clarify: "What does that refer to?" };
   }
   if ((anaphor || /^(?:that|this|it)\s*[?.!]*$/i.test(raw)) && !focus && !subject && !why && !other) {
     return { text: raw, referent: null, clarify: null };
   }
   if (anaphor || /^(?:that|this|it)\s*[?.!]*$/i.test(raw)) {
     const prevTurn = session?.turnCount || 0;
-    const fromPrev = distinctById((session?.entities || []).filter((entity) => entity.turn === prevTurn));
-    if (fromPrev.length >= 2) {
+    const fromPrev = candidates(session).filter((entity) => entity.turn === prevTurn);
+    if (fromPrev.length >= 2 && !fromPrev.some((entity) => raw.toLowerCase().includes(String(entity.name).toLowerCase()))) {
       const names = fromPrev.map((entity) => entity.name);
       return {
         text: raw,

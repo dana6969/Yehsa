@@ -7,18 +7,19 @@ import { addEdge } from "./relations.js";
 import { learnCycle } from "./learn.js";
 import { limitsOf } from "./limits.js";
 
+function normTitle(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
 export function sourceOnDevice(provenance, extra = []) {
-  const title = String(provenance?.source || provenance?.title || "").toLowerCase().trim();
-  if (title.length < 4) return false;
+  const title = normTitle(provenance?.source || provenance?.title || "");
+  if (title.length < 3) return false;
   const names = [
     ...extra,
     ...BUNDLED_BOOKS.flatMap((book) => [book.title, ...(book.aliases || [])]),
     ...MANUALS.flatMap((book) => [book.title, book.pub, ...(book.aliases || [])])
   ];
-  return names.some((name) => {
-    const value = String(name || "").toLowerCase().trim();
-    return value.length >= 4 && (title === value || title.includes(value));
-  });
+  return names.some((name) => normTitle(name) === title);
 }
 
 const NEED = ["concept"];

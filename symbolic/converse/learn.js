@@ -70,18 +70,29 @@ export function learnCycle(state, input, limits = limitsOf()) {
   return { ok: true, state, record, stages };
 }
 
-/** Revise a stored sentence in place when the correction shares an anchor word. */
+function normWord(word) {
+  return String(word || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Revise a stored sentence when the correction shares a prefix or a place/object slot. */
 export function spliceCorrection(original, meant) {
   const oWords = String(original || "").trim().split(/\s+/).filter(Boolean);
   const mWords = String(meant || "").trim().split(/\s+/).filter(Boolean);
   if (!oWords.length || !mWords.length) return null;
-  const norm = (word) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
+  let shared = 0;
+  while (shared < oWords.length && shared < mWords.length && normWord(oWords[shared]) === normWord(mWords[shared])) shared += 1;
+  if (shared >= 2 && /\b(is|are|was|were)\b/i.test(meant)) return meant.replace(/[.?!]+$/, "").trim();
+  const slot = String(original).match(/\b(by|under|near|at|in|on)\s+the\s+([a-z0-9]+)\b/i);
+  const replacement = String(meant).match(/^(?:the\s+)?([a-z0-9]+(?:\s+[a-z0-9]+){0,2})$/i);
+  if (slot && replacement && normWord(slot[2]) !== normWord(replacement[1].split(/\s+/).pop())) {
+    return String(original).replace(new RegExp(`\\b${slot[1]}\\s+the\\s+${slot[2]}\\b`, "i"), `${slot[1]} the ${replacement[1]}`);
+  }
   let anchorAt = -1;
   for (let i = mWords.length - 1; i >= 0; i -= 1) {
-    const token = norm(mWords[i]);
+    const token = normWord(mWords[i]);
     if (token.length < 3) continue;
     for (let j = oWords.length - 1; j >= 0; j -= 1) {
-      if (norm(oWords[j]) === token) { anchorAt = j; break; }
+      if (normWord(oWords[j]) === token) { anchorAt = j; break; }
     }
     if (anchorAt >= 0) break;
   }

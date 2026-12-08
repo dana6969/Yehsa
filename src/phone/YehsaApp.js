@@ -1003,7 +1003,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       asideRef.current = "";
     }
     if (message?.role === "yehsa" && message.text) {
-      try { commitConverse(rememberAnswer(converseRef.current, String(message.text))); } catch { /* the reply still shows */ }
+      try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips })); } catch { /* the reply still shows */ }
     }
     setTimeout(() => threadRef.current?.scrollToEnd?.({ animated: false }), 50);
     return id;

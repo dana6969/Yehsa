@@ -45,7 +45,7 @@ Nothing in the import calls the network.
 
 `rel` is one of: `IS_A`, `PART_OF`, `CAUSES`, `REQUIRES`, `CONTRADICTS`, `SUPPORTS`, `PRECEDES`, `IMPLIES`, `RESEMBLES`, `DIFFERS_FROM`, `DEPENDS_ON`.
 
-A relationship is stored as **verified** only when the lesson has `provenance.title` and the relationship has `evidence`. Otherwise it is **unresolved**. Inferred edges (symmetry, multi-hop `IS_A` / `PART_OF` / `DEPENDS_ON` / `PRECEDES`, misconception contrasts) are marked `inferred` and keep the ids they were derived from. A chain of `CAUSES` is not stored as a new verified cause.
+A relationship is stored as **verified** only when `provenance.title` is an exact normalized match for a bundled book or manual (or another title the device already has) and the relationship has `evidence`, or when the owner taps Mark verified. A title that only contains that name is not enough. Otherwise the lesson stays **imported** and the edge stays **unresolved**. Inferred edges (symmetry, multi-hop `IS_A` / `PART_OF` / `DEPENDS_ON` / `PRECEDES`, misconception contrasts) are marked `inferred` and keep the ids they were derived from. A chain of `CAUSES` is not stored as a new verified cause.
 
 ## What is not an answer
 

@@ -64,7 +64,7 @@ export function prepareTurn(text, state, opts = {}) {
     return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
   }
   const intent = interpret(raw);
-  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw)) {
+  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
   const aboutMemory = /\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw) || /\bhave you noticed\b|\ba pattern\b|\btend to\b/i.test(raw);
@@ -90,7 +90,8 @@ export function runTurn(text, state, opts = {}) {
     clock.mark("resolve");
     return { action: "pass", text: raw, state: current, intent, meta: { stages: clock.stages, passes: 0, elapsedMs: clock.stages.reduce((sum, item) => sum + item.ms, 0) } };
   }
-  if (premiseClash(raw)) return replyHypothetical(current, raw, intent, limits, clock);
+  if (premiseClash(raw) && !/\b(how do i|what should i|what do i)\b/i.test(raw)) return replyHypothetical(current, raw, intent, limits, clock);
+  if (isPlacedFact(raw)) return replyAck(current, raw, intent, limits, clock);
   if (materiallyAmbiguous(intent)) {
     noteUser(current, raw, intent, limits);
     return deliver(current, raw, intent, { claims: [], clarify: "That can be read more than one way, and the two readings would not get the same answer. Do you want a correction, or a question?" }, "reply", limits, started);
@@ -124,8 +125,11 @@ export function runTurn(text, state, opts = {}) {
     if (resolved.why) {
       noteUser(current, raw, intent, limits);
       clock.mark("resolve");
-      const last = current.session.conclusions.at(-1);
-      const evidence = last?.evidence || [];
+      const answer = current.session.lastAnswer;
+      if (!answer || answer.answered === false || !String(answer.text || "").trim()) {
+        return deliver(current, raw, intent, { claims: [], missing: "There was no answer to that, so there is nothing to explain." }, "reply", limits, clock);
+      }
+      const evidence = answer.evidence || [];
       if (evidence.length) {
         return deliver(current, raw, intent, {
           claims: evidence.slice(0, 3).map((item) => ({
@@ -159,7 +163,8 @@ export function runTurn(text, state, opts = {}) {
   if (told) {
     noteUser(current, raw, intent, limits);
     const day = String(told.updatedAt || told.createdAt || "").slice(0, 10);
-    return deliver(current, raw, intent, { claims: [], missing: `You told me ${told.text}${day ? ` on ${day}` : ""}.` }, "reply", limits, clock, true);
+    const body = String(told.text || "").replace(/[.?!]+$/, "").trim();
+    return deliver(current, raw, intent, { claims: [], missing: `You told me ${body}${day ? ` on ${day}` : ""}.` }, "reply", limits, clock, true);
   }
   if (/\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw)) {
     noteUser(current, raw, intent, limits);
@@ -271,7 +276,7 @@ function replySelf(state, raw, intent, opts, limits, started) {
 
 function replyCorrection(state, raw, intent, limits, started) {
   noteUser(state, raw, intent, limits);
-  const meantMatch = raw.match(/\b(?:i meant|actually,?|correction:?)\s+(.+)$/i);
+  const meantMatch = raw.match(/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b[:,]?\s+(.+)$/i);
   const next = (meantMatch?.[1] || "").replace(/[?.!]+$/, "").trim();
   if (!next) return replyChallenge(state, raw, intent, limits, started);
   const records = state.memory.records.filter((item) => !item.deleted && (item.category === "user" || item.category === "unresolved" || item.category === "imported"));
@@ -312,8 +317,22 @@ function feelingAside(emotion, raw) {
   return `${ack} I do not have a feeling of my own. If you want help with ${situation || "this"}, say what you need and I will look in the notes on this phone.`;
 }
 
+const MEASURE = /\b(finger|fingers|width|widths|mile|miles|meter|meters|kilometer|km|degree|degrees|hour|hours|minute|minutes|percent|pace|paces|cup|cups|contour|contours|gram|grams|ounce|ounces)\b/i;
+const URGENT = /\b(chok|bleed|breath|hypotherm|drown|unconscious|tourniquet|fracture)\b/i;
+
+function isPlacedFact(text) {
+  if (/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b/i.test(text)) return false;
+  if (hasQuestion(text)) return false;
+  return /^(?:i|we)\s+(?:set|put|left|placed|camped|parked|stored|kept|moved)\b/i.test(text);
+}
+
 function isPersonalFact(text) {
-  if (hasQuestion(text) || /\d/.test(text) || /\b(what|how|why|where|when|who|should|tell me)\b/i.test(text)) return false;
+  if (isPlacedFact(text)) return true;
+  if (/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction|that's wrong|i disagree)\b/i.test(text)) return false;
+  if (hasQuestion(text) || /\b(what|how|why|where|when|who|should|tell me)\b/i.test(text)) return false;
+  if (MEASURE.test(text) || URGENT.test(text)) return false;
+  const numbers = String(text || "").match(/\d+/g) || [];
+  if (numbers.length > 1) return false;
   return /\b(?:is|are|was|were)\b/i.test(text);
 }
 
@@ -340,23 +359,21 @@ function replyClarify(state, raw, intent, limits, started) {
 
 function replyChallenge(state, raw, intent, limits, started) {
   noteUser(state, raw, intent, limits);
-  const last = state.session.conclusions.at(-1);
-  if (!last) return deliver(state, raw, intent, { claims: [], missing: "I don't have a previous conclusion in this conversation to check." }, "reply", limits, started, true);
-  const evidence = last.evidence || [];
-  if (!evidence.length || last.status !== "verified") {
+  const last = state.session.lastAnswer;
+  if (!last || last.answered === false || !String(last.text || "").trim()) {
+    return deliver(state, raw, intent, { claims: [], missing: "I don't have a previous answer in this conversation to check." }, "reply", limits, started, true);
+  }
+  const evidence = (last.evidence || []).filter((item) => item?.source || item?.text);
+  if (!evidence.length) {
     return deliver(state, raw, intent, {
       claims: [],
       missing: "I checked that last answer again. Nothing stored backs it as a verified fact, so I won't repeat it as one."
     }, "reply", limits, started, true);
   }
+  const cited = evidence.slice(0, 2).map((item) => [item.source, item.locator].filter(Boolean).join(", ")).filter(Boolean).join("; ");
   return deliver(state, raw, intent, {
-    claims: evidence.slice(0, 2).map((item) => ({
-      subject: "The check",
-      verb: "still rests on",
-      complement: clip(item.text || item.source || "the stored evidence", 160),
-      status: "verified",
-      evidence: [item]
-    }))
+    claims: [],
+    missing: `I checked again. The notes still say that. ${cited ? `Source: ${cited}.` : ""} It holds as far as those sources go.`.replace(/\s+/g, " ").trim()
   }, "reply", limits, started, true);
 }
 
@@ -569,8 +586,31 @@ function stage(name, started = Date.now()) {
   return { stages: [{ name, ms: Math.max(0, Date.now() - started) }], passes: 0, elapsedMs: Math.max(0, Date.now() - started) };
 }
 
-export function rememberAnswer(state, text) {
-  return noteReply(state || emptyConverseState(), text, null, limitsOf());
+export function evidenceFromAnswer(extra = {}) {
+  const out = [];
+  const source = extra.source;
+  if (source) {
+    out.push({
+      source: typeof source === "string" ? source : (source.title || source.name || source.ref || ""),
+      locator: typeof source === "string" ? "" : (source.ref || source.locator || ""),
+      text: ""
+    });
+  }
+  for (const hit of extra.hits || []) {
+    if (!hit) continue;
+    out.push({ source: hit.title || hit.source || "", locator: hit.symbol || hit.ref || "", text: String(hit.text || "").slice(0, 160) });
+  }
+  for (const chip of extra.chips || []) out.push({ source: String(chip), locator: "", text: "" });
+  return out.filter((item) => item.source || item.text).slice(0, 4);
+}
+
+export function rememberAnswer(state, text, extra = {}) {
+  const current = state || emptyConverseState();
+  const evidence = evidenceFromAnswer(extra);
+  const answered = extra.answered !== false && String(text || "").trim().length > 0;
+  current.session.lastAnswer = { text: String(text || ""), answered, evidence, at: new Date().toISOString() };
+  if (!answered) return current;
+  return noteReply(current, text, { status: evidence.length ? "sourced" : "conversation" }, limitsOf(), evidence);
 }
 
 export function loadLessons(text, state, options) {

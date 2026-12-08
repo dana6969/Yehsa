@@ -48,16 +48,37 @@ export function syllogismClaim(text) {
   };
 }
 
+const NEGATION = /\b(not|never|no|n't|cannot|can't|doesn't|does not|isn't|is not|won't|without)\b/i;
+const QUANTIFIER = /\b(all|every|each|none|no)\b/i;
+
+function nounNear(clause) {
+  const words = String(clause || "").toLowerCase().match(/[a-z']+/g) || [];
+  const skip = new Set("all every each none no the a an of my this that these those is are was were not never but and or to do does did can cannot".split(" "));
+  return words.find((word) => word.length > 2 && !skip.has(word)) || "";
+}
+
 export function premiseClash(text) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
-  const pos = raw.match(/\bevery\s+(\w+)\s+(\w+)/i);
-  const neg = raw.match(/\bthis\s+(\w+)\s+(?:does not|doesn't|is not|isn't|never)\s+(\w+)/i);
+  const pos = raw.match(/\b(?:every|each|all)\s+(?:of\s+the\s+)?(\w+)\s+(\w+)/i);
+  const neg = raw.match(/\b(?:this|that|one)\s+(\w+)\s+(?:does not|doesn't|is not|isn't|never|cannot|can't)\s+(\w+)/i);
   if (pos && neg && sameStem(pos[1], neg[1]) && stemVerb(pos[2]) === stemVerb(neg[2])) {
     return { noun: pos[1], prop: stemVerb(pos[2]), kind: "every" };
   }
-  const exception = raw.match(/\b(?:all|every)(?:\s+of\s+the)?\s+([a-z]+)\b[\s\S]{0,80}?\b([a-z]+),\s+but\s+([A-Za-z]+)\s+never\s+([a-z]+)/i);
+  const exception = raw.match(/\b(?:all|every|each)(?:\s+of\s+the)?\s+([a-z]+)\b[\s\S]{0,80}?\b([a-z]+),\s+but\s+([A-Za-z]+)\s+(?:never|does not|doesn't|cannot|can't)\s+([a-z]+)/i);
   if (exception && sameStem(exception[2], exception[4])) {
     return { noun: exception[1], prop: stemVerb(exception[2]), exception: exception[3], kind: "exception" };
+  }
+  const clauses = raw.split(/\s*(?:[.;]|\bbut\b|\byet\b|\bhowever\b|\bwhile\b)\s*/i).map((part) => part.trim()).filter((part) => part.length > 3);
+  if (clauses.length >= 2) {
+    const universal = clauses.find((clause) => QUANTIFIER.test(clause));
+    const denied = clauses.find((clause) => clause !== universal && NEGATION.test(clause));
+    if (universal && denied) {
+      const left = nounNear(universal);
+      const right = nounNear(denied);
+      if (left && right && (sameStem(left, right) || /\b(this|that|one)\b/i.test(denied))) {
+        return { noun: left, prop: nounNear(universal.slice(universal.indexOf(left) + left.length)) || "that", exception: right, kind: "quantified" };
+      }
+    }
   }
   return null;
 }
