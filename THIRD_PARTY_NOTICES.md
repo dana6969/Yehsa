@@ -57,7 +57,7 @@ same CC BY-SA license. Sources: iNaturalist (https://www.inaturalist.org) and Wi
 
 ## 5. Online services used by the app (not bundled)
 
-Photon (Komoot), OSM Nominatim, OSRM on routing.openstreetmap.de (FOSSGIS), NWS api.weather.gov,
+Photon (Komoot). Public Nominatim is not called. OSRM on routing.openstreetmap.de (FOSSGIS), NWS api.weather.gov,
 Open-Meteo, Radio Browser, Wikipedia, DuckDuckGo HTML / Bing RSS (web lookup), state ArcGIS parcel
 and hunting-unit services, PAD-US, AWS Terrain Tiles, Kiwix downloads, and optional user-supplied
 AI providers (OpenAI, Groq, OpenRouter, local Ollama). Data from OSM-based services:

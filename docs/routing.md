@@ -24,7 +24,7 @@ Round 5. Dana, 24 Nov 2026: "set destinations and get routes like Waze or Google
 | --- | --- | --- | --- |
 | Routes | OSRM on **routing.openstreetmap.de** (FOSSGIS), `routed-car` and `routed-foot` | https://routing.openstreetmap.de/about.html: attribution and a "fix the map" link, valid User-Agent, max 1 request/s, no scraping or heavy use | `User-Agent: Yehsa/1.0 (...)`, one request per second, only when you route or are off route (≥15 s apart), credit + https://www.openstreetmap.org/fixthemap on the route card. The OSRM demo server (router.project-osrm.org) is **not** used. |
 | Search | **Photon** by Komoot, photon.komoot.io | https://photon.komoot.io/: free to use, be fair, heavy use is throttled, no guarantee | Only on Search press (no search-as-you-type), cached, 1 request/s per host. |
-| Search fallback | **OSM Nominatim**, nominatim.openstreetmap.org | https://operations.osmfoundation.org/policies/nominatim/: max 1 req/s, identifying User-Agent, attribution, no autocomplete, cache results, app must be able to switch the endpoint without an update | Off unless `GEOCODER_CONFIG_URL` (a placeholder until Dana hosts `geocoder.json`) turns it on. Photon stays on if that file is missing, so Search still works. Same 1 request/s limit, cached. |
+| Search fallback | The offline place list already in the app | Public Nominatim is not called. No second online geocoder. | If Photon fails or is unreachable, search shows the offline places and the note "Online search unavailable, showing offline results". |
 
 Any online failure falls back to the offline graph and place list. No traffic data is used or claimed. All data: © OpenStreetMap contributors, ODbL 1.0.
 

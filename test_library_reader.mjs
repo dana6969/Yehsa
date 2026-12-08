@@ -7,6 +7,7 @@ import { chapterAnswer, chaptersAnswer, libraryAnswer, summaryAnswer } from "./s
 import { docRequest } from "./symbolic/docs/doc_intents.js";
 import { planBookRequest } from "./symbolic/library/book_request.js";
 import { chapterAt, emptyReaderPrefs, findPages, readReaderPrefs, withPlace, withSize } from "./symbolic/library/reader_prefs.js";
+import { READER_MIGRATION, landedPage, migratePlace, migrateReaderPrefs } from "./symbolic/library/reader_migrate.js";
 import { buildQuestions } from "./eval/questions.mjs";
 import { DEV_SET } from "./eval/dev_set.mjs";
 import { PARAPHRASE_SET } from "./eval/paraphrase_set.mjs";
@@ -139,6 +140,30 @@ test("no eval, dev, paraphrase or frozen v1 question is taken by the book path",
   assert.ok(all.length > 900);
   const taken = all.filter((q) => planBookRequest(q, { entries }));
   assert.deepEqual(taken, []);
+});
+
+test("an old saved page in a stripped book opens on the same text", () => {
+  const tao = book("tao_te_ching");
+  const oldPage = 10;
+  const same = tao.pages[oldPage - 2];
+  const once = migratePlace("book:tao", { page: oldPage, at: 50 }, tao);
+  assert.equal(once.backup.page, oldPage);
+  assert.equal(once.backup.at, 50);
+  assert.equal(once.migrated, READER_MIGRATION);
+  assert.equal(tao.pages[landedPage(tao, once) - 1], same);
+  const twice = migratePlace("book:tao", once, tao);
+  assert.equal(twice, once, "a second run does not move the place again");
+  const stored = readReaderPrefs(JSON.stringify({ size: 18, places: { "book:tao": once } }));
+  assert.equal(stored.places["book:tao"].backup.page, oldPage);
+  assert.equal(tao.pages[landedPage(tao, stored.places["book:tao"]) - 1], same);
+  const prefs = migrateReaderPrefs({ size: 18, places: { "book:tao": { page: oldPage, at: 50 }, "doc:keep": { page: 4, at: 9 } } }, { "book:tao": tao });
+  assert.equal(prefs.places["doc:keep"].page, 4);
+  assert.equal(prefs.places["doc:keep"].migrated, undefined);
+  const war = book("great_war_vol_v");
+  const warPage = 12;
+  const moved = migratePlace("book:great-war-5", { page: warPage, at: 3 }, war);
+  assert.equal(war.pages[landedPage(war, moved) - 1], war.pages[warPage - 2]);
+  assert.equal(moved.backup.page, warPage);
 });
 
 test("the reader keeps your place and text size, and finds words across pages", () => {

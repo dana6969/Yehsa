@@ -1,64 +1,17 @@
 // Online place and address search, used only when the phone is online and only when you press
-// Search (never per keystroke). Primary: Photon by Komoot (photon.komoot.io; terms: fair use,
-// heavy use is throttled). Fallback: OSM Nominatim (nominatim.openstreetmap.org), within its usage
-// policy: a real User-Agent, at most 1 request per second, no autocomplete, results cached here.
-// The 1 req/s limit is for ALL Yehsa users together, so the public Nominatim server is only used
-// when the remote config (GEOCODER_CONFIG_URL) turns it on, and every endpoint can be switched or
-// turned off from that file without an app update (OSMF policy, "Websites and Apps").
-// Both return OpenStreetMap data: © OpenStreetMap contributors, ODbL.
+// Search (never per keystroke). Photon by Komoot (photon.komoot.io; terms: fair use, heavy use is
+// throttled). Public Nominatim is not called. If Photon fails, the route service shows the offline
+// place list and this note. A real User-Agent, at most 1 request per second, no autocomplete,
+// results cached here. Photon returns OpenStreetMap data: © OpenStreetMap contributors, ODbL.
 import { USER_AGENT } from "./route_online.js";
 
 export const GEOCODERS = {
-  photon: { id: "photon", label: "Photon (Komoot)", base: "https://photon.komoot.io", terms: "https://photon.komoot.io/" },
-  nominatim: { id: "nominatim", label: "Nominatim (OSM)", base: "https://nominatim.openstreetmap.org", terms: "https://operations.osmfoundation.org/policies/nominatim/" }
+  photon: { id: "photon", label: "Photon (Komoot)", base: "https://photon.komoot.io", terms: "https://photon.komoot.io/" }
 };
-// PLACEHOLDER — this host does not exist. Dana replaces GEOCODER_CONFIG_URL with a
-// small JSON file he hosts (GitHub Pages, S3, or similar). Shape:
-// { "photon": { "enabled": true, "base": "https://photon.komoot.io" },
-//   "nominatim": { "enabled": false, "base": "https://nominatim.openstreetmap.org" } }
-// While the URL still contains REPLACE-ME, Search does not fetch it. Photon stays
-// on and public Nominatim stays off, so place search keeps working before the file is hosted.
-export const GEOCODER_CONFIG_URL = "https://REPLACE-ME.example/yehsa/geocoder.json";
-export const GEOCODER_CONFIG_IS_PLACEHOLDER = GEOCODER_CONFIG_URL.includes("REPLACE-ME.example");
-export const DEFAULT_GEOCODER_CONFIG = {
-  photon: { enabled: true, base: GEOCODERS.photon.base },
-  nominatim: { enabled: false, base: GEOCODERS.nominatim.base }
-};
-let remoteConfig = null;
-let remoteFetchedAt = 0;
-const CONFIG_TTL_MS = 6 * 60 * 60 * 1000;
 
-/** Read the remote switch (cached 6 h). Never throws; falls back to the safe default. */
-export async function geocoderConfig({ fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
-  if (GEOCODER_CONFIG_IS_PLACEHOLDER) return DEFAULT_GEOCODER_CONFIG;
-  if (remoteConfig && now() - remoteFetchedAt < CONFIG_TTL_MS) return remoteConfig;
-  const controller = typeof AbortController === "function" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
-  try {
-    const res = await fetchImpl(GEOCODER_CONFIG_URL, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      signal: controller?.signal
-    });
-    if (res.ok) {
-      const json = await res.json();
-      if (json && typeof json === "object" && !Array.isArray(json)) {
-        remoteConfig = {
-          photon: { ...DEFAULT_GEOCODER_CONFIG.photon, ...(json.photon || {}) },
-          nominatim: { ...DEFAULT_GEOCODER_CONFIG.nominatim, ...(json.nominatim || {}) }
-        };
-        remoteFetchedAt = now();
-        return remoteConfig;
-      }
-    }
-  } catch {
-    // offline, blocked, or the file is not hosted yet: keep the last good config, else the default
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-  return remoteConfig || DEFAULT_GEOCODER_CONFIG;
-}
+export const OFFLINE_SEARCH_NOTE = "Online search unavailable, showing offline results";
 
-export const GEOCODE_CREDIT = "Search: Photon by Komoot and OSM Nominatim. Data © OpenStreetMap contributors, ODbL.";
+export const GEOCODE_CREDIT = "Search: Photon by Komoot. Data © OpenStreetMap contributors, ODbL.";
 
 export function photonUrl(query, { near = null, limit = 6, base = GEOCODERS.photon.base } = {}) {
   const q = encodeURIComponent(String(query || "").trim());
@@ -69,7 +22,10 @@ export function photonUrl(query, { near = null, limit = 6, base = GEOCODERS.phot
   return url;
 }
 
-export function nominatimUrl(query, { near = null, limit = 6, base = GEOCODERS.nominatim.base } = {}) {
+// Kept so saved tests can still parse a Nominatim payload. geocodeOnline does not call it.
+const NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
+
+export function nominatimUrl(query, { near = null, limit = 6, base = NOMINATIM_BASE } = {}) {
   const q = encodeURIComponent(String(query || "").trim());
   let url = `${base.replace(/\/+$/, "")}/search?q=${q}&format=jsonv2&addressdetails=1&limit=${limit}`;
   if (near && Number.isFinite(near.latitude) && Number.isFinite(near.longitude)) {
@@ -150,8 +106,9 @@ async function politeFetch(url, fetchImpl, now) {
 }
 
 /**
- * Search online. Returns { ok, results, provider } — never throws. Cached per query + rounded place.
- * settings: { geocoder: "photon" | "nominatim", photonBase?, nominatimBase? }
+ * Search online with Photon only. Returns { ok, results, provider } — never throws.
+ * Cached per query + rounded place. settings.photonBase overrides the Photon host (tests).
+ * Public Nominatim is never requested. A failure asks the caller to show offline results.
  */
 export async function geocodeOnline(query, { near = null, settings = {}, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
   const q = String(query || "").trim();
@@ -159,27 +116,17 @@ export async function geocodeOnline(query, { near = null, settings = {}, fetchIm
   if (typeof fetchImpl !== "function") return { ok: false, results: [], reason: "No network on this device." };
   const key = `${q.toLowerCase()}|${near ? `${near.latitude.toFixed(1)},${near.longitude.toFixed(1)}` : ""}`;
   if (cache.has(key)) return cache.get(key);
-  const config = settings.config || await geocoderConfig({ fetchImpl, now });
-  const order = (settings.geocoder === "nominatim" ? ["nominatim", "photon"] : ["photon", "nominatim"])
-    .filter((id) => config[id]?.enabled !== false);
-  for (const id of order) {
-    const url = id === "photon"
-      ? photonUrl(q, { near, base: settings.photonBase || config.photon?.base || GEOCODERS.photon.base })
-      : nominatimUrl(q, { near, base: settings.nominatimBase || config.nominatim?.base || GEOCODERS.nominatim.base });
-    const json = await politeFetch(url, fetchImpl, now);
-    if (!json) continue;
-    const results = id === "photon" ? parsePhoton(json) : parseNominatim(json);
-    const answer = { ok: true, results, provider: id };
-    cache.set(key, answer);
-    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
-    return answer;
-  }
-  return { ok: false, results: [], reason: "Could not reach the online search." };
+  const url = photonUrl(q, { near, base: settings.photonBase || GEOCODERS.photon.base });
+  const json = await politeFetch(url, fetchImpl, now);
+  const results = json ? parsePhoton(json) : [];
+  if (!json || !results.length) return { ok: false, results: [], reason: OFFLINE_SEARCH_NOTE };
+  const answer = { ok: true, results, provider: "photon" };
+  cache.set(key, answer);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  return answer;
 }
 
 export function _resetGeocoder() {
   cache.clear();
   lastByHost.clear();
-  remoteConfig = null;
-  remoteFetchedAt = 0;
 }

@@ -6,7 +6,7 @@ The following databases in Yehsa are derived from OpenStreetMap data, © OpenStr
 - `assets/routing/<state>.yrg` — road graphs (roads, names, classes, one-way flags) for CO, CT, ID, MA,
   ME, MI, MN, MT, NH, NY, PA, RI, VT, WI, WY.
 - `assets/routing/<state>_places.ypl` — place lists (towns, peaks, lakes, parks, trailheads, etc.).
-- Place and road results the app caches from Photon, Nominatim and OSRM.
+- Place and road results the app caches from Photon and OSRM.
 
 **These databases are made available under the Open Database License (ODbL) v1.0:**
 https://opendatacommons.org/licenses/odbl/1-0/ . Any rights in individual contents of the
