@@ -15,24 +15,28 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
   const display = useDisplay();
   const { height } = useWindowDimensions();
   // The detail card stays short so the map under it keeps a usable, tappable piece.
-  const sheetMax = Math.max(150, Math.min(220, Math.round(height * 0.26)));
+  const sheetMax = Math.max(200, Math.round(height * 0.55));
   const [open, setOpen] = useState("");
   const cond = conditionsFor(hunt, { position, now: Date.now(), offsetMinutes: -new Date().getTimezoneOffset() });
   const cards = hudCards(cond);
   const light = cond.light;
   const est = cond.estimate;
-  const toggle = (id) => setOpen((current) => (current === id ? "" : id));
+  const toggle = () => setOpen((current) => (current ? "" : "field"));
   const windFresh = windFreshness(cond.wind);
   const legalFresh = lightFreshness(light);
   return (
     <View style={styles.hud} accessibilityLabel="Hunt view">
       <View style={styles.row}>
-        <HudCard label="Legal light" value={cards.legal.value} fresh={legalFresh} onPress={() => toggle("legal")} active={open === "legal"} />
-        <HudCard label="Wind" value={cards.wind.value} fresh={windFresh} onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} />
-        <HudCard label="Deer" value={cards.deer.value} onPress={() => toggle("deer")} active={open === "deer"} />
+        <HudCard label="Legal light" value={cards.legal.value} fresh={legalFresh} onPress={toggle} active={Boolean(open)} />
+        <HudCard label="Wind" value={cards.wind.value} fresh={windFresh} onPress={toggle} active={Boolean(open)} />
+        <HudCard label="Deer" value={cards.deer.value} onPress={toggle} active={Boolean(open)} />
       </View>
-      {open === "legal" ? (
+      {open ? (
         <ScrollView style={[styles.sheet, { borderColor: display.line, maxHeight: sheetMax }]} nestedScrollEnabled>
+          <Text style={styles.group}>WIND</Text>
+          <Quiet>{cards.wind.value}</Quiet>
+          <Action label="Wind and marks" tone="quiet" onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} />
+          <Text style={styles.group}>LEGAL LIGHT</Text>
           {light?.ok ? (
             <>
               <Line label="Sunrise" value={light.sunriseText} />
@@ -49,10 +53,7 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
           {(light?.notes || []).map((note) => <Quiet key={note}>{note}</Quiet>)}
           {light?.source ? <Quiet>Source: {light.source.title}. Season {light.season}. Read {light.source.read}.</Quiet> : null}
           <Quiet>Check state regulations. This is worked out on this phone, not a legal opinion.</Quiet>
-        </ScrollView>
-      ) : null}
-      {open === "deer" ? (
-        <ScrollView style={[styles.sheet, { borderColor: display.line, maxHeight: sheetMax }]} nestedScrollEnabled>
+          <Text style={styles.group}>DEER</Text>
           {est ? (
             <>
               <Text style={styles.level}>{est.level === "Medium" ? "Med" : est.level}. {DISCLAIMER}</Text>
@@ -84,20 +85,20 @@ function HudCard({ label, value, fresh, onPress, active }) {
   const display = useDisplay();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}. ${fresh ? fresh.label : ""}`} onPress={onPress} style={[styles.card, active && { backgroundColor: colors.field }]}>
-      <Text numberOfLines={1} style={[styles.cardValue, { fontSize: display.size(13) }]}>{value}</Text>
+      <Text style={[styles.cardValue, { fontSize: display.size(13), flexShrink: 1 }]}>{value}</Text>
       {fresh ? (
         <View style={styles.fresh}>
           <Ionicons name={fresh.icon} size={12} color={colors.ink} />
-          <Text numberOfLines={1} style={[styles.cardSub, { color: display.muted, fontSize: display.size(11) }]}>{fresh.label}</Text>
+          <Text style={[styles.cardSub, { color: display.muted, fontSize: display.size(11), flexShrink: 1 }]}>{fresh.label}</Text>
         </View>
-      ) : <Text numberOfLines={1} style={[styles.cardSub, { color: display.muted, fontSize: display.size(11) }]}>{label}</Text>}
+      ) : <Text style={[styles.cardSub, { color: display.muted, fontSize: display.size(11), flexShrink: 1 }]}>{label}</Text>}
     </Pressable>
   );
 }
 
 const styles = themedStyles((c) => ({
-  hud: { flex: 1, minHeight: 48, height: 48 },
-  row: { flex: 1, flexDirection: "row", height: 48, borderRadius: 12, overflow: "hidden", backgroundColor: c.surface },
+  hud: { flex: 1, minHeight: 48 },
+  row: { flex: 1, flexDirection: "row", minHeight: 48, borderRadius: 12, overflow: "hidden", backgroundColor: c.surface },
   card: { flex: 1, minWidth: 48, height: 48, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", borderRightWidth: 1, borderRightColor: c.line },
   cardValue: { color: c.ink, fontWeight: "700" },
   cardSub: { lineHeight: 14 },

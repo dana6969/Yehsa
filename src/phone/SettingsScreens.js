@@ -1,7 +1,8 @@
 // Settings > Storage & Data > Storage use, and Settings > About & Transparency > Version and build.
 // Both read what is really on this phone (or in this build). Nothing is estimated or uploaded.
 import React, { useEffect, useState } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import * as Application from "expo-application";
 import appConfig from "../../app.json";
 import { formatBytes } from "../../symbolic/map_packs.js";
@@ -17,6 +18,8 @@ import { indexContext } from "./LibraryScreen.js";
 import { freeBytes, loadAreas } from "./area_store";
 import { Action, Quiet, ScreenHeader, colors, tokens, themedStyles } from "./ui.js";
 import { THIRD_PARTY_NOTICES } from "../../symbolic/third_party_notices.js";
+import { licenseSections } from "../../symbolic/license_sections.js";
+import { DIAGNOSTICS_KEY, diagnostics as diagnosticRing } from "../../symbolic/diagnostics.js";
 import { DEM_ATTRIBUTION } from "../../symbolic/dem_tiles.js";
 import { COLORADO_PARCEL_CREDIT } from "../../symbolic/parcels.js";
 import { MAP_OSM_CREDIT } from "./hunt_map_ui.js";
@@ -91,7 +94,35 @@ export function BuildScreen({ onBack, backLabel }) {
   );
 }
 
+export function DiagnosticsScreen({ onBack, backLabel }) {
+  const [rows, setRows] = useState(diagnosticRing());
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
+      if (!live || !raw) return;
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved)) setRows(saved.slice(-40).reverse());
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <ScreenHeader title="Ask diagnostics" lead="The last errors kept on this phone, with the stage and the engine. Nothing here is sent." onBack={onBack} backLabel={backLabel} />
+      {!rows.length ? <Quiet>No diagnostic rows yet.</Quiet> : rows.map((row, index) => (
+        <View key={`${row.at}-${index}`} style={styles.row}>
+          <Text style={styles.label}>{`${row.engine || "ask"} · ${row.stage || "ask"}`}</Text>
+          <Text selectable style={styles.meta}>{`${row.at || ""}\n${row.error || ""}`}</Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
 export function LicensesScreen({ onBack, backLabel }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState("");
+  const needle = query.trim().toLowerCase();
+  const sections = licenseSections(THIRD_PARTY_NOTICES).filter((section) => !needle || `${section.bucket} ${section.title} ${section.body}`.toLowerCase().includes(needle));
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="Licenses" lead="Third-party notices and data credits for what is in this app. The proprietary license is a draft and still needs attorney review." onBack={onBack} backLabel={backLabel} />
@@ -102,8 +133,23 @@ export function LicensesScreen({ onBack, backLabel }) {
       <Quiet>{COLORADO_PARCEL_CREDIT}</Quiet>
       <Quiet>Other property-line sources and their terms are listed under Layers and packs, and in the notices below.</Quiet>
       <Quiet>Photographs keep the author, license, and source page on each picture. Medical names are NLM MeSH 2026 descriptors and entry terms, a U.S. government work.</Quiet>
-      <Text style={styles.sub}>Third-party notices</Text>
-      <Text selectable style={styles.notice}>{THIRD_PARTY_NOTICES}</Text>
+      <Text style={styles.sub}>Notices</Text>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search notices"
+        accessibilityLabel="Search notices"
+        style={styles.search}
+      />
+      {sections.map((section) => (
+        <View key={section.title}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${section.bucket}: ${section.title}`} onPress={() => setOpen((current) => current === section.title ? "" : section.title)} style={styles.row}>
+            <Text style={styles.label}>{section.title}</Text>
+            <Text style={styles.meta}>{section.bucket}</Text>
+          </Pressable>
+          {open === section.title || needle ? <Text selectable style={styles.notice}>{section.body}</Text> : null}
+        </View>
+      ))}
     </ScrollView>
   );
 }
@@ -116,5 +162,6 @@ const styles = themedStyles((c) => ({
   label: { color: c.ink, fontSize: 16, fontWeight: "600" },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
   value: { flexShrink: 1, textAlign: "right", maxWidth: "60%" },
-  notice: { color: c.ink, fontSize: 13, lineHeight: 18 }
+  notice: { color: c.ink, fontSize: 13, lineHeight: 18 },
+  search: { minHeight: 48, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, color: c.ink, fontSize: 16 }
 }));
