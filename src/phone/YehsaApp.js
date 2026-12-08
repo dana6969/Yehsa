@@ -1003,7 +1003,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       asideRef.current = "";
     }
     if (message?.role === "yehsa" && message.text) {
-      try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips })); } catch { /* the reply still shows */ }
+      try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips, hits: message.hits })); } catch { /* the reply still shows */ }
     }
     setTimeout(() => threadRef.current?.scrollToEnd?.({ animated: false }), 50);
     return id;
@@ -1231,7 +1231,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         entries: libraryEntriesNow()
       }, compare);
       patchMessage(msg, got
-        ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
+        ? { text: got.text, source: got.source, chips: sourceChips(got), hits: got.hits, reader: got.reader, feedbackEligible: false, resultKind: got.kind }
         : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
       if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
     }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
@@ -1767,6 +1767,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             feedbackEligible: false,
             chips: sourceChips(result),
             source: result?.source || null,
+            hits: result?.hits || null,
             pictures: answerPictures(pictureManifest, result?.symbol).map((image) => ({
               id: image.id,
               href: imageHref(image.file),
@@ -1816,6 +1817,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           feedbackEligible: isFeedbackEligible(result),
           chips: sourceChips(result),
           source: result?.source || null,
+          hits: result?.hits || null,
           pictures: answerPictures(pictureManifest, result?.symbol).map((image) => ({
             id: image.id,
             href: imageHref(image.file),
@@ -2003,6 +2005,16 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
 
   function patchMessage(id, patch) {
     setMessages((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+    if (patch?.text) {
+      try {
+        commitConverse(rememberAnswer(converseRef.current, String(patch.text), {
+          source: patch.source,
+          chips: patch.chips,
+          hits: patch.hits,
+          passages: patch.libraryPassages
+        }));
+      } catch { /* the reply still shows */ }
+    }
   }
 
   // Yehsa's integrated answer: verified passages from the library, added to the answer already on

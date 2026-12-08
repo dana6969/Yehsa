@@ -48,36 +48,58 @@ export function syllogismClaim(text) {
   };
 }
 
-const NEGATION = /\b(not|never|no|n't|cannot|can't|doesn't|does not|isn't|is not|won't|without)\b/i;
-const QUANTIFIER = /\b(all|every|each|none|no)\b/i;
+const NEGATION = /\b(not|never|no|n't|cannot|can't|doesn't|does not|isn't|is not|aren't|are not|won't|without)\b/i;
+const UNIVERSAL = /\b(all|every|each|none|nobody|never|always|no)\b/i;
+const COUNTER = /\b(one of (?:them|those|these)|one of the|this|that|these|those|except)\b/i;
 
 function nounNear(clause) {
   const words = String(clause || "").toLowerCase().match(/[a-z']+/g) || [];
-  const skip = new Set("all every each none no the a an of my this that these those is are was were not never but and or to do does did can cannot".split(" "));
+  const skip = new Set("all every each none no the a an of my this that these those is are was were not never but and or to do does did can cannot always here there them one".split(" "));
   return words.find((word) => word.length > 2 && !skip.has(word)) || "";
+}
+
+function clausesOf(raw) {
+  return raw
+    .split(/\s*(?:[.;]|\bbut\b|\bhowever\b|\byet\b|\bexcept\b)\s*/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 3 && !/^(?:is that|is this|what follows|does that|what about that)\b/i.test(part));
 }
 
 export function premiseClash(text) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
+  if (/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b/i.test(raw)) return null;
   const pos = raw.match(/\b(?:every|each|all)\s+(?:of\s+the\s+)?(\w+)\s+(\w+)/i);
   const neg = raw.match(/\b(?:this|that|one)\s+(\w+)\s+(?:does not|doesn't|is not|isn't|never|cannot|can't)\s+(\w+)/i);
   if (pos && neg && sameStem(pos[1], neg[1]) && stemVerb(pos[2]) === stemVerb(neg[2])) {
-    return { noun: pos[1], prop: stemVerb(pos[2]), kind: "every" };
+    return { noun: pos[1], prop: stemVerb(pos[2]), kind: "every", universal: pos[0], counter: neg[0] };
   }
   const exception = raw.match(/\b(?:all|every|each)(?:\s+of\s+the)?\s+([a-z]+)\b[\s\S]{0,80}?\b([a-z]+),\s+but\s+([A-Za-z]+)\s+(?:never|does not|doesn't|cannot|can't)\s+([a-z]+)/i);
   if (exception && sameStem(exception[2], exception[4])) {
-    return { noun: exception[1], prop: stemVerb(exception[2]), exception: exception[3], kind: "exception" };
+    return { noun: exception[1], prop: stemVerb(exception[2]), exception: exception[3], kind: "exception", universal: exception[0], counter: `${exception[3]} ${exception[4]}` };
   }
-  const clauses = raw.split(/\s*(?:[.;]|\bbut\b|\byet\b|\bhowever\b|\bwhile\b)\s*/i).map((part) => part.trim()).filter((part) => part.length > 3);
-  if (clauses.length >= 2) {
-    const universal = clauses.find((clause) => QUANTIFIER.test(clause));
-    const denied = clauses.find((clause) => clause !== universal && NEGATION.test(clause));
-    if (universal && denied) {
-      const left = nounNear(universal);
-      const right = nounNear(denied);
-      if (left && right && (sameStem(left, right) || /\b(this|that|one)\b/i.test(denied))) {
-        return { noun: left, prop: nounNear(universal.slice(universal.indexOf(left) + left.length)) || "that", exception: right, kind: "quantified" };
-      }
+  const clauses = clausesOf(raw);
+  const universal = clauses.find((clause) => UNIVERSAL.test(clause));
+  const nameSkip = new Set("which what when where why how this that every all none is does should could would the but and".split(" "));
+  const counter = clauses.find((clause) => {
+    if (clause === universal) return false;
+    if (COUNTER.test(clause) || NEGATION.test(clause)) return true;
+    const named = clause.match(/\b[A-Z][a-z]{2,}\b/g) || [];
+    return named.some((word) => !nameSkip.has(word.toLowerCase()));
+  });
+  if (universal && counter) {
+    const left = nounNear(universal);
+    const right = nounNear(counter);
+    const member = /\b(one of (?:them|those|these)|one of the|this|that|these|those)\b/i.test(counter);
+    const named = counter.match(/\b([A-Z][a-z]+)\b/);
+    if (left && (member || (right && sameStem(left, right)) || named || NEGATION.test(counter))) {
+      return {
+        noun: left,
+        prop: nounNear(universal.slice(universal.toLowerCase().indexOf(left) + left.length)) || "that",
+        exception: named?.[1] || right,
+        kind: "quantified",
+        universal,
+        counter
+      };
     }
   }
   return null;

@@ -2,6 +2,7 @@
 // A user statement stays user-provided or unresolved. It is not promoted to
 // verified on its own. Revisions stay on the record so the owner can roll back.
 
+import { parseFact } from "./facts.js";
 import { contentTokens, overlap } from "./text.js";
 import { limitsOf } from "./limits.js";
 
@@ -57,7 +58,8 @@ export function learnCycle(state, input, limits = limitsOf()) {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     revisions: [],
-    deleted: false
+    deleted: false,
+    fact: input.fact || parseFact(observed) || null
   };
   if (state.memory.records.length >= limits.maxRecords) {
     return { ok: false, reason: "record limit", state, record: null, stages };
@@ -70,38 +72,6 @@ export function learnCycle(state, input, limits = limitsOf()) {
   return { ok: true, state, record, stages };
 }
 
-function normWord(word) {
-  return String(word || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-/** Revise a stored sentence when the correction shares a prefix or a place/object slot. */
-export function spliceCorrection(original, meant) {
-  const oWords = String(original || "").trim().split(/\s+/).filter(Boolean);
-  const mWords = String(meant || "").trim().split(/\s+/).filter(Boolean);
-  if (!oWords.length || !mWords.length) return null;
-  let shared = 0;
-  while (shared < oWords.length && shared < mWords.length && normWord(oWords[shared]) === normWord(mWords[shared])) shared += 1;
-  if (shared >= 2 && /\b(is|are|was|were)\b/i.test(meant)) return meant.replace(/[.?!]+$/, "").trim();
-  const slot = String(original).match(/\b(by|under|near|at|in|on)\s+the\s+([a-z0-9]+)\b/i);
-  const replacement = String(meant).match(/^(?:the\s+)?([a-z0-9]+(?:\s+[a-z0-9]+){0,2})$/i);
-  if (slot && replacement && normWord(slot[2]) !== normWord(replacement[1].split(/\s+/).pop())) {
-    return String(original).replace(new RegExp(`\\b${slot[1]}\\s+the\\s+${slot[2]}\\b`, "i"), `${slot[1]} the ${replacement[1]}`);
-  }
-  let anchorAt = -1;
-  for (let i = mWords.length - 1; i >= 0; i -= 1) {
-    const token = normWord(mWords[i]);
-    if (token.length < 3) continue;
-    for (let j = oWords.length - 1; j >= 0; j -= 1) {
-      if (normWord(oWords[j]) === token) { anchorAt = j; break; }
-    }
-    if (anchorAt >= 0) break;
-  }
-  if (anchorAt < 0) return null;
-  const start = Math.max(0, anchorAt - (mWords.length - 1));
-  const next = [...oWords.slice(0, start), ...mWords, ...oWords.slice(anchorAt + 1)];
-  const text = next.join(" ");
-  return text.toLowerCase() === oWords.join(" ").toLowerCase() ? null : text;
-}
 
 export function markVerified(state, id) {
   const record = state.memory.records.find((item) => item.id === id && !item.deleted);
@@ -142,12 +112,13 @@ export function retrieveMemory(state, query, limit = 4) {
     .map((row) => row.item);
 }
 
-export function correctRecord(state, id, text, by = "owner") {
+export function correctRecord(state, id, text, by = "owner", fact) {
   const record = state.memory.records.find((item) => item.id === id && !item.deleted);
   if (!record) return { ok: false, reason: "no such record" };
-  record.revisions.push({ at: record.updatedAt, text: record.text, category: record.category, by, reason: "before correction" });
+  record.revisions.push({ at: record.updatedAt, text: record.text, category: record.category, fact: record.fact || null, by, reason: "before correction" });
   indexDrop(state.memory.index, record.id, record.concepts);
   record.text = String(text || "").slice(0, 600);
+  record.fact = fact === undefined ? (parseFact(record.text) || null) : fact;
   record.concepts = contentTokens(record.text).slice(0, 12);
   record.updatedAt = new Date().toISOString();
   if (record.category === "verified") record.category = "user";
@@ -173,8 +144,9 @@ export function rollbackRecord(state, id) {
   const previous = record.revisions.pop();
   if (!previous) return { ok: false, reason: "no revision to restore" };
   indexDrop(state.memory.index, record.id, record.concepts);
-  record.revisions.push({ at: record.updatedAt, text: record.text, category: record.category, by: "rollback", reason: "replaced by rollback" });
+  record.revisions.push({ at: record.updatedAt, text: record.text, category: record.category, fact: record.fact || null, by: "rollback", reason: "replaced by rollback" });
   record.text = previous.text;
+  record.fact = previous.fact === undefined ? (parseFact(previous.text) || null) : previous.fact;
   record.category = previous.category;
   record.concepts = contentTokens(record.text).slice(0, 12);
   record.updatedAt = new Date().toISOString();

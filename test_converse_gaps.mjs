@@ -39,7 +39,7 @@ test("a correction cue updates the older record and recall has one period", () =
   assert.doesNotMatch(record.text, /4471/);
   assert.ok(record.revisions.some((rev) => /4471/.test(rev.text)));
   const recalled = step(fixed.state, "Where is the gate code?");
-  assert.match(recalled.text, /You told me the gate code is 4417 on \d{4}-\d{2}-\d{2}\./);
+  assert.match(recalled.text, /You told me the gate code is 4417 on \d{4}-\d{2}-\d{2}\./i);
   assert.doesNotMatch(recalled.text, /4417\.\s+on/);
 });
 
@@ -59,8 +59,8 @@ test("a challenge restates the sources on the previous Ask answer", async () => 
   assert.equal(boiled.answered, true);
   assert.ok((boiled.state.session.lastAnswer?.evidence || []).length > 0, boiled.text.slice(0, 80));
   const challenge = step(boiled.state, "I disagree, that can't be right.");
-  assert.match(challenge.text, /still say|Source:/i);
-  assert.match(challenge.text, /holds/i);
+  assert.match(challenge.text, /came from/i);
+  assert.match(challenge.text, /what do you think is wrong/i);
   assert.doesNotMatch(challenge.text, /Nothing stored backs it/);
 });
 

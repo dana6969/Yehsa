@@ -32,8 +32,8 @@ test("P03 why names what the last answer rested on", () => {
   let state = step(emptyConverseState(), "What does the Tao Te Ching say about virtue?").state;
   state = rememberAnswer(state, "These lines are what the texts say about virtue.");
   const next = step(state, "Why?");
-  assert.match(next.text, /rested on/i);
-  assert.doesNotMatch(next.text, /A separate cause is not stored/);
+  assert.match(next.text, /did not state a reason|no source note/i);
+  assert.doesNotMatch(next.text, /rested on the notes already used/i);
   assert.doesNotMatch(next.text, /The previous reply was/);
 });
 

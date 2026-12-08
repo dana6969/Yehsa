@@ -4,10 +4,11 @@
 
 import { compose } from "./compose.js";
 import { buildRegistry, answerSelf } from "./capabilities.js";
-import { compareRewrite, emptyArchive, emptySession, noteReply, noteUser, resolveReference, retrieveArchive } from "./context.js";
+import { compareRewrite, emptyArchive, emptySession, noteReply, noteUser, resolveReference, retrieveArchive, unresolvedPronoun } from "./context.js";
 import { importLessons } from "./educate.js";
 import { hasQuestion, interpret, materiallyAmbiguous } from "./intent.js";
-import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord, spliceCorrection } from "./learn.js";
+import { reviseFact } from "./facts.js";
+import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
 import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
 import { premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
@@ -64,7 +65,7 @@ export function prepareTurn(text, state, opts = {}) {
     return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
   }
   const intent = interpret(raw);
-  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw)) {
+  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
   const aboutMemory = /\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw) || /\bhave you noticed\b|\ba pattern\b|\btend to\b/i.test(raw);
@@ -90,8 +91,12 @@ export function runTurn(text, state, opts = {}) {
     clock.mark("resolve");
     return { action: "pass", text: raw, state: current, intent, meta: { stages: clock.stages, passes: 0, elapsedMs: clock.stages.reduce((sum, item) => sum + item.ms, 0) } };
   }
-  if (premiseClash(raw) && !/\b(how do i|what should i|what do i)\b/i.test(raw)) return replyHypothetical(current, raw, intent, limits, clock);
+  if (premiseClash(raw) && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return replyHypothetical(current, raw, intent, limits, clock);
   if (isPlacedFact(raw)) return replyAck(current, raw, intent, limits, clock);
+  if (unresolvedPronoun(raw, current.session)) {
+    noteUser(current, raw, intent, limits);
+    return deliver(current, raw, intent, { claims: [], clarify: "What does that refer to?" }, "reply", limits, clock);
+  }
   if (materiallyAmbiguous(intent)) {
     noteUser(current, raw, intent, limits);
     return deliver(current, raw, intent, { claims: [], clarify: "That can be read more than one way, and the two readings would not get the same answer. Do you want a correction, or a question?" }, "reply", limits, started);
@@ -129,22 +134,7 @@ export function runTurn(text, state, opts = {}) {
       if (!answer || answer.answered === false || !String(answer.text || "").trim()) {
         return deliver(current, raw, intent, { claims: [], missing: "There was no answer to that, so there is nothing to explain." }, "reply", limits, clock);
       }
-      const evidence = answer.evidence || [];
-      if (evidence.length) {
-        return deliver(current, raw, intent, {
-          claims: evidence.slice(0, 3).map((item) => ({
-            subject: "That answer",
-            verb: "rested on",
-            complement: clip(item.text || item.source || "the stored evidence", 180),
-            status: "conversation",
-            evidence: [item]
-          }))
-        }, "reply", limits, clock);
-      }
-      return deliver(current, raw, intent, {
-        claims: [],
-        missing: "That last answer rested on the notes already used for it. I don't have a further cause stored."
-      }, "reply", limits, clock);
+      return deliver(current, raw, intent, { claims: [], missing: explainWhy(answer) }, "reply", limits, clock);
     }
     if (resolved.text && resolved.text !== raw) {
       noteUser(current, raw, intent, limits);
@@ -279,20 +269,13 @@ function replyCorrection(state, raw, intent, limits, started) {
   const meantMatch = raw.match(/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b[:,]?\s+(.+)$/i);
   const next = (meantMatch?.[1] || "").replace(/[?.!]+$/, "").trim();
   if (!next) return replyChallenge(state, raw, intent, limits, started);
-  const records = state.memory.records.filter((item) => !item.deleted && (item.category === "user" || item.category === "unresolved" || item.category === "imported"));
-  let best = null;
-  for (const record of records) {
-    const spliced = spliceCorrection(record.text, next);
-    if (!spliced) continue;
-    const shared = contentTokens(next).filter((word) => record.text.toLowerCase().includes(word)).length;
-    if (!best || shared > best.shared) best = { record, spliced, shared };
-  }
-  if (!best) {
+  const revised = reviseFact(state.memory.records, next);
+  if (!revised) {
     return deliver(state, raw, intent, { claims: [], missing: "I don't have a stored note that this correction fits." }, "reply", limits, started, true);
   }
-  const saved = correctRecord(state, best.record.id, best.spliced).record;
+  const saved = correctRecord(state, revised.record.id, revised.text, "user", revised.fact).record;
   return deliver(state, raw, intent, {
-    claims: [{ subject: "The correction", verb: "is stored as", complement: saved?.text || best.spliced, status: "user", evidence: [] }]
+    claims: [{ subject: "The correction", verb: "is stored as", complement: saved?.text || revised.text, status: "user", evidence: [] }]
   }, "reply", limits, started, true);
 }
 
@@ -363,18 +346,8 @@ function replyChallenge(state, raw, intent, limits, started) {
   if (!last || last.answered === false || !String(last.text || "").trim()) {
     return deliver(state, raw, intent, { claims: [], missing: "I don't have a previous answer in this conversation to check." }, "reply", limits, started, true);
   }
-  const evidence = (last.evidence || []).filter((item) => item?.source || item?.text);
-  if (!evidence.length) {
-    return deliver(state, raw, intent, {
-      claims: [],
-      missing: "I checked that last answer again. Nothing stored backs it as a verified fact, so I won't repeat it as one."
-    }, "reply", limits, started, true);
-  }
-  const cited = evidence.slice(0, 2).map((item) => [item.source, item.locator].filter(Boolean).join(", ")).filter(Boolean).join("; ");
-  return deliver(state, raw, intent, {
-    claims: [],
-    missing: `I checked again. The notes still say that. ${cited ? `Source: ${cited}.` : ""} It holds as far as those sources go.`.replace(/\s+/g, " ").trim()
-  }, "reply", limits, started, true);
+  const line = challengeLine(last);
+  return deliver(state, raw, intent, { claims: [], missing: line }, "reply", limits, started, true);
 }
 
 function replyHypothetical(state, raw, intent, limits, started) {
@@ -385,10 +358,10 @@ function replyHypothetical(state, raw, intent, limits, started) {
   }
   noteUser(state, raw, intent, limits);
   const clash = premiseClash(raw);
-  if (clash) {
-    const line = clash.kind === "exception"
-      ? `Those premises clash: all ${clash.noun} ${clash.prop}, and ${clash.exception} never does. Both cannot be true together.`
-      : `Those premises clash: every ${clash.noun} ${clash.prop}, and this ${clash.noun} does not. I can't treat both as true.`;
+  if (clash && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) {
+    const universal = clash.universal ? `"${clip(clash.universal, 140)}"` : `every ${clash.noun} ${clash.prop}`;
+    const counter = clash.counter ? `"${clip(clash.counter, 140)}"` : (clash.exception ? `${clash.exception} does not` : `this ${clash.noun} does not`);
+    const line = `Those premises clash. ${universal} does not sit with ${counter}. One of them would have to give: either the ${clash.noun} claim, or the exception. I can't treat both as true.`;
     return deliver(state, raw, intent, { claims: [], contradiction: line, missing: "Nothing follows as a fact." }, "reply", limits, started, true);
   }
   const claim = syllogismClaim(raw);
@@ -586,21 +559,72 @@ function stage(name, started = Date.now()) {
   return { stages: [{ name, ms: Math.max(0, Date.now() - started) }], passes: 0, elapsedMs: Math.max(0, Date.now() - started) };
 }
 
+function sentencesOf(text) {
+  return String(text || "").split(/(?<=[.!;])\s+|\n+/).map((part) => part.trim()).filter((part) => part.length > 12 && !/^sources?:/i.test(part));
+}
+
+function causalSentence(text) {
+  const parts = sentencesOf(text);
+  const cue = /\b(because|so that|kills?|kill|germs?|pathogen|prevent|causes?|reason|therefore|in order to|reliable way|makes?|first|stop|keep|avoid)\b/i;
+  return parts.find((part) => cue.test(part)) || "";
+}
+
+function noteStatement(text) {
+  return causalSentence(text) || sentencesOf(text)[0] || "";
+}
+
+function sourceLabel(item) {
+  const name = String(item?.source || "").trim();
+  if (!name || /\.json$|\.txt$|\//.test(name)) return String(item?.title || "").trim();
+  return name.split(";")[0].replace(/\s+also\s+.*/i, "").trim();
+}
+
+export function explainWhy(answer) {
+  if (!answer || answer.answered === false || !String(answer.text || "").trim()) {
+    return "There was no answer to that, so there is nothing to explain.";
+  }
+  const evidence = answer.evidence || [];
+  const quoted = evidence.find((item) => item.text) || null;
+  const reason = quoted?.text ? noteStatement(quoted.text) : causalSentence(answer.text);
+  const source = sourceLabel(quoted) || sourceLabel(evidence[0]) || (String(answer.text).match(/Sources?:\s*(.+)$/im)?.[1] || "").split(/[;,]/)[0].trim();
+  if (reason && source) return `From ${source}: ${clip(reason, 180)}`;
+  if (reason) return clip(reason, 180);
+  if (source) return `${source} is the note that answer used, and it does not state a further reason.`;
+  return "That answer did not state a reason I can point to, and no source note was attached.";
+}
+
+export function challengeLine(answer) {
+  const evidence = (answer?.evidence || []).filter((item) => item?.source || item?.text);
+  const quoted = evidence.find((item) => item.text) || null;
+  const source = sourceLabel(quoted) || sourceLabel(evidence[0]) || (String(answer?.text || "").match(/Sources?:\s*(.+)$/im)?.[1] || "").split(/[;,]/)[0].trim();
+  const quote = clip(quoted?.text || (source ? causalSentence(answer?.text) || answer?.text : ""), 160);
+  if (source || quoted?.text) {
+    const said = quote || clip(answer.text, 160);
+    const from = source || "the notes on this phone";
+    return `That came from ${from}, which says "${said}". I'm keeping it unless you have a source that says otherwise. What do you think is wrong?`;
+  }
+  return "I checked that last answer again. Nothing stored backs it as a verified fact, so I won't repeat it as one.";
+}
+
 export function evidenceFromAnswer(extra = {}) {
   const out = [];
-  const source = extra.source;
-  if (source) {
-    out.push({
-      source: typeof source === "string" ? source : (source.title || source.name || source.ref || ""),
-      locator: typeof source === "string" ? "" : (source.ref || source.locator || ""),
-      text: ""
-    });
-  }
   for (const hit of extra.hits || []) {
     if (!hit) continue;
-    out.push({ source: hit.title || hit.source || "", locator: hit.symbol || hit.ref || "", text: String(hit.text || "").slice(0, 160) });
+    out.push({
+      source: hit.title || "",
+      locator: hit.symbol || hit.ref || "",
+      text: String(hit.text || "").slice(0, 220),
+      title: hit.title || ""
+    });
   }
-  for (const chip of extra.chips || []) out.push({ source: String(chip), locator: "", text: "" });
+  for (const passage of extra.passages || []) {
+    if (!passage) continue;
+    out.push({ source: passage.title || "", locator: passage.where || "", text: String(passage.text || passage.quote || "").slice(0, 220), title: passage.title || "" });
+  }
+  if (!out.length && extra.source) {
+    const source = typeof extra.source === "string" ? extra.source : (extra.source.title || extra.source.name || "");
+    out.push({ source, locator: "", text: "", title: source });
+  }
   return out.filter((item) => item.source || item.text).slice(0, 4);
 }
 
