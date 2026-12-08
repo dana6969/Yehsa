@@ -79,8 +79,12 @@ test("map freshness words and a draggable sheet", () => {
     huntCoverageAt(412, 915)
   ];
   assert.deepEqual(phones.map((row) => [row.width, row.height]), [[360, 640], [360, 800], [412, 915]]);
+  // Second-stage hunt chrome: one 48dp bar. Measured shares are about 0.706, 0.778, and 0.812.
+  assert.ok(phones[0].share >= 0.70, `360x640 share ${phones[0].share}`);
+  assert.ok(phones[1].share >= 0.70, `360x800 share ${phones[1].share}`);
+  assert.ok(phones[2].share >= 0.70, `412x915 share ${phones[2].share}`);
   for (const row of phones) {
-    assert.ok(row.share >= 0.7 && row.share <= 0.85, JSON.stringify(row));
+    assert.ok(row.share <= 0.85, JSON.stringify(row));
   }
   assert.ok(Math.abs(huntMapShare({ contentHeight: phones[0].content }) - phones[0].share) < 0.001);
   assert.equal(windFreshness({ ok: false }).key, "unavailable");
