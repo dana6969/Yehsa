@@ -6,7 +6,7 @@
 import { stepText, tidyRoadName, compassWord } from "./steps.js";
 import { distanceM } from "./geo.js";
 
-export const USER_AGENT = "Yehsa/1.0 (offline survival app; +https://github.com/dana6969/Yehsa)";
+export const USER_AGENT = "Yehsa/1.0 (offline survival app; +https://github.com/dana6969/yehsa-data)";
 
 export const ROUTE_ENDPOINTS = {
   drive: "https://routing.openstreetmap.de/routed-car",
