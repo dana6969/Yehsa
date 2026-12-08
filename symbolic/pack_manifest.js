@@ -2,7 +2,7 @@
 export const PACK_MANIFEST = {
   "schema": 1,
   "releaseTag": "map-packs-2026-11",
-  "baseUrl": "https://github.com/dana6969/Yehsa/releases/download/map-packs-2026-11/",
+  "baseUrl": "https://github.com/dana6969/yehsa-data/releases/download/map-packs-2026-11/",
   "note": "Built by tools/mappacks/build_pack.py. Terrain, land cover, water, trails, place names. No road layer. No parcel or owner layer.",
   "packs": [
     {

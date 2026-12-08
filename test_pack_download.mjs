@@ -184,7 +184,7 @@ test("Rhode Island has a card, it sits right after Maine, and it downloads from 
   const ri = PACK_CATALOG.find((entry) => entry.id === "ri");
   if (!PACK_MANIFEST.packs.length) return;
   assert.ok(ri, "Rhode Island is in the catalog");
-  assert.match(ri.url, /^https:\/\/github\.com\/dana6969\/Yehsa\/releases\/download\/map-packs-[0-9-]+\/ri\.mbtiles$/);
+  assert.match(ri.url, /^https:\/\/github\.com\/dana6969\/yehsa-data\/releases\/download\/map-packs-[0-9-]+\/ri\.mbtiles$/);
   const order = PACK_MANIFEST.packs.map((p) => p.id);
   const lastMaine = Math.max(...order.map((id, i) => (id.startsWith("me-") ? i : -1)));
   assert.ok(order.indexOf("ri") > lastMaine, "Rhode Island after the Maine tiles");

@@ -52,7 +52,7 @@ for (const region of regions) {
 const manifest = {
   schema: 1,
   releaseTag: tag,
-  baseUrl: `https://github.com/dana6969/Yehsa/releases/download/${tag}/`,
+  baseUrl: `https://github.com/dana6969/yehsa-data/releases/download/${tag}/`,
   note: "Built by tools/mappacks/build_pack.py. Terrain, land cover, water, trails, place names. No road layer. No parcel or owner layer.",
   packs
 };
