@@ -17,7 +17,8 @@ import * as importedBooks from "./imported_books.js";
 import { removeOneBook } from "./downloaded_books.js";
 import { currentImported, currentImportIndex, onImportedChange } from "../../symbolic/imported_registry.js";
 import { renameBook } from "../../symbolic/library/library_edit.js";
-import { findPages, loadReaderPrefs } from "../../symbolic/library/reader_prefs.js";
+import { findPages, loadReaderPrefs, saveReaderPrefs } from "../../symbolic/library/reader_prefs.js";
+import { migrateStoredReaderPrefs } from "../../symbolic/library/reader_migrate.js";
 import { libraryCapabilities, libraryIndexStatus } from "../../symbolic/library/index_status.js";
 import { formatIndexGate } from "../../symbolic/docs/index_gate.js";
 import { setIndexPaused, setIndexPolicy, useIndexGate } from "./index_gate.js";
@@ -109,8 +110,15 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
   useEffect(() => onImportedChange(refresh), [refresh]);
   // Reading positions: read again whenever the reader closes, so "Continue at page" is current.
   useEffect(() => {
-    if (reader) return;
-    loadReaderPrefs(AsyncStorage).then((p) => setPrefs(p || { places: {} })).catch(() => {});
+    if (reader) return undefined;
+    let live = true;
+    loadReaderPrefs(AsyncStorage).then(async (p) => {
+      const loaded = p || { places: {} };
+      const next = await migrateStoredReaderPrefs(loaded, loadBook);
+      if (next !== loaded) await saveReaderPrefs(AsyncStorage, next);
+      if (live) setPrefs(next);
+    }).catch(() => {});
+    return () => { live = false; };
   }, [reader]);
 
   const ctx = indexContext(docs, imported);

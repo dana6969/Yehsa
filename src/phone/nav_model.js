@@ -102,6 +102,7 @@ export const SETTINGS_CATEGORIES = [
       { id: "did", label: "What Yehsa did", hint: "Action log and undo", words: "log undo history did actions", go: { kind: "screen", screen: "did" } },
       { id: "about", label: "Trust pledge and test results", hint: "The pledge and the 411-question test", words: "about trust pledge test results eval score", go: { kind: "screen", screen: "about" } },
       { id: "build", label: "Version and build", hint: "App version, build number, and runtime", words: "version build number about update runtime developer", go: { kind: "screen", screen: "build" } },
+      { id: "licenses", label: "Licenses", hint: "Third-party notices and data credits", words: "licenses license credits third party notices attribution copyright open source data", go: { kind: "screen", screen: "licenses" } },
       { id: "bench", label: "AI speed test (airplane mode)", hint: "Times Ask on this phone: cold start, first and full answer, memory, storage, accuracy; network refused", words: "ai speed test benchmark bench airplane offline timing performance memory ram accuracy developer", go: { kind: "screen", screen: "bench" } }
     ]
   }
@@ -165,6 +166,7 @@ export const SCREEN_TITLES = {
   trust: "Trust",
   about: "About",
   build: "Version and build",
+  licenses: "Licenses",
   bench: "AI speed test"
 };
 
@@ -285,6 +287,7 @@ export const DESTINATIONS = [
   { id: "imports", label: "Import books", kind: "screen", words: "import epub txt zim kiwix" },
   { id: "storage", label: "Storage use", kind: "screen", words: "storage space usage size free" },
   { id: "build", label: "Version and build", kind: "screen", words: "version build number" },
+  { id: "licenses", label: "Licenses", kind: "screen", words: "licenses license credits third party notices attribution copyright" },
   { id: "downloads", label: "Downloaded books", kind: "screen", words: "downloaded downloads books documents remove delete undownload storage space free" },
   { id: "keys", label: "Chat keys", kind: "screen", words: "keys chat keys fingerprint security" },
   { id: "family", label: "Family card", kind: "screen", words: "family card contacts medical" },

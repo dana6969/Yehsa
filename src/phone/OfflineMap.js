@@ -189,7 +189,7 @@ export default function OfflineMap({
           attributionControl: false
         });
       }
-      map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: label }));
+      map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: ["© OpenStreetMap contributors", label] }));
       map.on("load", () => {
         (demTiles || []).forEach((tile, index) => {
           if (!tile.url || !tile.bounds) return;

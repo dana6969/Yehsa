@@ -30,8 +30,10 @@ export function tileBounds(z, x, y) {
   return { west, south, east, north };
 }
 
-export const DEM_SOURCE = "AWS open terrain tiles, Terrarium encoding, imagery source ETOPO1. Public domain. May be out of date.";
-export const DEM_ATTRIBUTION = "Elevation: ETOPO1 / Terrarium, AWS Open Data.";
+export const DEM_SOURCE = "AWS Terrain Tiles (Terrarium encoding) on AWS Open Data: USGS 3DEP, SRTM, GMTED2010, NOAA ETOPO1 and regional sources (see credit). May be out of date.";
+// Credit text required by the terrain tile sources (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+export const DEM_ATTRIBUTION_SHORT = "Elevation: USGS 3DEP, SRTM, GMTED2010, NOAA ETOPO1 and others via AWS Terrain Tiles.";
+export const DEM_ATTRIBUTION = "Elevation: AWS Terrain Tiles (Terrarium; Mapzen/Tilezen). 3DEP (formerly NED), GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1 courtesy of U.S. NOAA. Outside the US, data may include: ArcticDEM (DigitalGlobe imagery; NSF awards 1043681, 1559691, 1542736); © Commonwealth of Australia (Geoscience Australia) 2017; © offene Daten Österreichs, DGM Österreich; Canada: contains information licensed under the Open Government Licence – Canada; EU-DEM produced using Copernicus data funded by the European Union; Mexico: INEGI, Continental relief, 2016; New Zealand: Crown copyright (c) LINZ 2011; Norway: © Kartverket; UK: © Environment Agency copyright and/or database right 2015.";
 
 export function tilesForBox(box, zoom) {
   const nw = lonLatToTile(box.west, box.north, zoom);

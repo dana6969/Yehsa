@@ -15,10 +15,10 @@ export const PHONE_LEXICAL_META = {
   "honest": "The packaged headwords are that merge. dictionary_memory.json wins when it already defines a word. Webster is included for the rest. The source files stay on disk and are not deleted.",
   "fieldNotesComplete": true,
   "fieldNotes": {
-    "herbology": 4,
-    "medical": 4,
-    "survival": 36,
-    "landscape": 19
+    "herbology": 137,
+    "medical": 108,
+    "survival": 326,
+    "landscape": 77
   },
   "fieldNoteHonest": "Herbology, medical reference, survival, and landscape notes in this bundle are the full field notes. Long literary books in the index stay capped."
 };

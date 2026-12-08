@@ -4,7 +4,7 @@
 import { decodeGraph } from "./graph_format.js";
 import { routeOffline } from "./router.js";
 import { fetchOnlineRoute } from "./route_online.js";
-import { geocodeOnline } from "./geocode.js";
+import { geocodeOnline, OFFLINE_SEARCH_NOTE } from "./geocode.js";
 import { parsePlaceIndex, parseSearch, searchPlaces, searchStreetsInGraph, looksLikeStreet, normalizeName, kindLabel } from "./place_search.js";
 import { distanceM } from "./geo.js";
 import { ROUTE_REGIONS } from "./regions.js";
@@ -122,7 +122,7 @@ export function createRouteService({ loadAsset, fetchImpl = globalThis.fetch, no
     if (online && !nearestKinds(query)) {
       const res = await geocodeOnline(query, { near, settings, fetchImpl, now });
       if (res.ok) results = res.results;
-      else notes.push(`${res.reason} Showing offline results.`);
+      else notes.push(res.reason === "Type a place or address." ? res.reason : OFFLINE_SEARCH_NOTE);
     }
     let offline = [];
     try {
