@@ -1224,30 +1224,20 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
 
   function runAsk(raw, { speak, skipReason = false } = {}) {
     const said = String(raw ?? "").trim();
-    if (!said) {
-      setPhase("empty");
-      setNotice("Type a message first.");
-      return;
-    }
+    if (!said) { setPhase("empty"); setNotice("Type a message first."); return; }
     let prep = null;
     try {
       prep = prepareTurn(said, converseRef.current, { snapshot: converseSnapshot() });
       commitConverse(prep.state);
-    } catch {
-      prep = null;
-    }
+    } catch { prep = null; }
     if (prep?.action === "reply") {
-      stopProse();
-      setQuestion("");
-      setNotice(null);
+      stopProse(); setQuestion(""); setNotice(null); setPhase("ready");
       pushMessage({ role: "you", text: said });
-      setPhase("ready");
       pushMessage({ role: "yehsa", text: prep.text });
       return;
     }
     const typed = prep?.action === "rewrite" ? prep.text : said;
-    // R17: an explicit command ("download X", "navigate to X", "calculate X") binds to its own handler
-    // before any subject engine reads the words (symbolic/intent/action_first.js, docs/intent-routing.md).
+    // An explicit command binds before a subject engine reads the words.
     const bound = preRoute(typed);
     if (bound?.family === "cannot" || bound?.family === "import") {
       stopProse();
