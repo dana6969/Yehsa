@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(__file__))
 from everyday_spec import rows
 data = sys.argv[1]; PER = int(sys.argv[2]) if len(sys.argv) > 2 else 70
-UA = {"User-Agent": "YehsaCameraBuild/1.0 (https://github.com/dana6969/Yehsa; reference photos for an offline ID model)"}
+UA = {"User-Agent": "YehsaCameraBuild/1.0 (https://github.com/dana6969/yehsa-data; reference photos for an offline ID model)"}
 API = "https://commons.wikimedia.org/w/api.php"
 OK = re.compile(r"^(CC0|CC BY( |-)|CC BY-SA|Public domain|PD)", re.I)
 BAD = re.compile(r"(NC|ND|fair use|GFDL only)", re.I)

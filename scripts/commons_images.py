@@ -14,7 +14,7 @@ import requests
 from PIL import Image
 
 API = "https://commons.wikimedia.org/w/api.php"
-UA = {"User-Agent": "YehsaFieldGuideBot/1.0 (offline survival app picture credits; github.com/dana6969/Yehsa)"}
+UA = {"User-Agent": "YehsaFieldGuideBot/1.0 (offline survival app picture credits; https://github.com/dana6969/yehsa-data)"}
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OKLIC = re.compile(r"^(public domain|cc0|cc zero|cc by( [0-9.]+)?( [a-z]{2})?)$", re.I)
 BAD_TITLE = re.compile(r"\b(logo|icon|flag|coat of arms|stamp|poster|cartoon|map of|locator|screenshot|\.svg|\.gif|\.pdf|\.ogg|\.webm|\.tif)\b|\.(svg|gif|pdf|ogg|webm|tif|tiff|djvu|ogv|stl)$", re.I)

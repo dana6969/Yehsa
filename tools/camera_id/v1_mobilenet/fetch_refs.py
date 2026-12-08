@@ -1,6 +1,6 @@
 # Fetch permissively licensed Commons photos for camera-ID references. See README.md.
 import json, re, sys, time, urllib.parse, urllib.request, os, hashlib
-UA = {"User-Agent": "YehsaCameraID/0.1 (https://github.com/dana6969/Yehsa; offline reference set build)"}
+UA = {"User-Agent": "YehsaCameraID/0.1 (https://github.com/dana6969/yehsa-data; offline reference set build)"}
 API = "https://commons.wikimedia.org/w/api.php"
 ALLOWED = re.compile(r"^(public domain|pd.*|cc0|cc zero|cc by( [0-9.]+)?( [a-z]{2,})?|cc by-sa( [0-9.]+)?( [a-z]{2,})?)$", re.I)
 FORBID = re.compile(r"\b(nc|nd|gfdl|all rights|fair use)\b", re.I)
