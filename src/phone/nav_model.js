@@ -51,6 +51,7 @@ export const SETTINGS_CATEGORIES = [
       { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
       { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
       { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
+      { id: "memory", label: "Conversational memory", hint: "Inspect, correct, delete, or roll back what this phone learned", words: "conversational memory relations provenance rollback inspect delete correct lesson import", go: { kind: "screen", screen: "memory" } },
       { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · Library", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "library", tile: "library" } },
       { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
       { id: "reasoning", label: "Reasoning across books (experimental)", hint: "Quotes across your books, a verdict only from strict rules · on by default, offline", words: "reasoning across books experimental compare agree disagree verdict quotes helpers switch toggle", go: { kind: "screen", screen: "helpers" } }
@@ -156,6 +157,7 @@ export const SCREEN_TITLES = {
   location: "Location",
   models: "Models",
   learned: "Learned notes",
+  memory: "Conversational memory",
   downloads: "Downloaded books",
   imports: "Import books",
   storage: "Storage use",

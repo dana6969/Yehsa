@@ -84,6 +84,8 @@ import { deleteModelKey, readModelKey, saveModelKey } from "./model_secrets.js";
 import ModelsPane from "./ModelsPane.js";
 import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
+import ConverseMemoryScreen from "./ConverseMemoryScreen.js";
+import { emptyConverseState, hydrateConverse, prepareTurn, rememberAnswer, serializeConverse } from "../../symbolic/converse/turn.js";
 import { AnswerReview, LookupOffer, MISS_OFFER, liveAnswerText } from "./WebLearnCards.js";
 import { DocumentResults } from "./DocumentCards.js";
 import { documentIntent, documents, questionVector } from "./documents.js";
@@ -273,6 +275,7 @@ export default function YehsaApp() {
   const [actions, setActions] = useState(null);
   const [models, setModels] = useState(emptyModelSettings);
   const [learned, setLearned] = useState(emptyLearned);
+  const [converse, setConverse] = useState(emptyConverseState);
   const [owner, setOwner] = useState(null);
   const [mesh, setMesh] = useState(initialMeshSession);
   useEffect(() => { loadHunt(); }, []);
@@ -304,8 +307,17 @@ export default function YehsaApp() {
     AsyncStorage.setItem("yehsa.learned.v1", exportLearned(stamped)).catch(() => {});
   }
 
+  function storeConverse(next) {
+    setConverse(next);
+    AsyncStorage.setItem("yehsa.converse.v1", serializeConverse(next)).catch(() => {});
+  }
+
   useEffect(() => {
     let live = true;
+    AsyncStorage.getItem("yehsa.converse.v1").then((raw) => {
+      if (!live || !raw) return;
+      setConverse(hydrateConverse(raw));
+    }).catch(() => {});
     AsyncStorage.getItem("yehsa.learned.v1").then((raw) => {
       if (!live || !raw) return;
       const opened = openLearned(JSON.parse(raw), owner?.installId || null);
@@ -496,6 +508,8 @@ export default function YehsaApp() {
             ownerId={owner?.installId || null}
             learned={learned}
             setLearned={storeLearned}
+            converse={converse}
+            setConverse={storeConverse}
             onActions={setActions}
             onSummary={setAskSummary}
           />
@@ -711,6 +725,11 @@ export default function YehsaApp() {
             <BenchScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
+        {stackOpen("memory") ? (
+          <View {...pane("memory")}>
+            <ConverseMemoryScreen state={converse} onChange={storeConverse} onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
         <View {...pane("models")}>
           <ModelsPane
             onBack={popScreen}
@@ -843,7 +862,7 @@ function sameQuestionKey(text) {
   return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(?:please|can|could|you|me|the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, mapPacks, onActions }) {
+function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, converse, setConverse, mapPacks, onActions }) {
   // Loads the saved "Reasoning across books (experimental)" switch (off until loaded); runAsk reads it.
   useReasoningSetting();
   // Look it up: kept web answers, and the review cards for fresh ones.
@@ -855,6 +874,12 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   const [notes, setNotes] = useState([]);
   const priorRef = useRef(null);
   const threadMem = useRef(newThread());
+  const converseRef = useRef(converse);
+  converseRef.current = converse;
+  function commitConverse(next) {
+    converseRef.current = next;
+    setConverse?.(next);
+  }
   // The last document search results, so "summary of kubark" right after "download kubark" offers them.
   const lastFound = useRef(null);
   useEffect(() => {
@@ -967,8 +992,23 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     messageSeq.current += 1;
     const id = `m-${Date.now()}-${messageSeq.current}`;
     setMessages((current) => [...current, { id, ...message }]);
+    if (message?.role === "yehsa" && message.text) {
+      try { commitConverse(rememberAnswer(converseRef.current, String(message.text))); } catch { /* the reply still shows */ }
+    }
     setTimeout(() => threadRef.current?.scrollToEnd?.({ animated: false }), 50);
     return id;
+  }
+
+  function converseSnapshot() {
+    const provider = selectedProvider(models);
+    return {
+      models: { loaded: [], bundled: ["bge-small-en-v1.5-int8"], enabledProvider: provider?.name || null },
+      connectivity: { lookUpEnabled: web?.enabled === true },
+      sensors: { location: position?.consent === true ? (position.status || "on") : "off" },
+      permissions: gateRef.current?.settings || {},
+      tasks: [],
+      errors: errorRef.current ? [String(errorRef.current)] : []
+    };
   }
 
   // The state for a link-only wildlife page, guessed on this phone from a held position. Nothing is sent.
@@ -1183,12 +1223,29 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   }
 
   function runAsk(raw, { speak, skipReason = false } = {}) {
-    const typed = String(raw ?? "").trim();
-    if (!typed) {
+    const said = String(raw ?? "").trim();
+    if (!said) {
       setPhase("empty");
       setNotice("Type a message first.");
       return;
     }
+    let prep = null;
+    try {
+      prep = prepareTurn(said, converseRef.current, { snapshot: converseSnapshot() });
+      commitConverse(prep.state);
+    } catch {
+      prep = null;
+    }
+    if (prep?.action === "reply") {
+      stopProse();
+      setQuestion("");
+      setNotice(null);
+      pushMessage({ role: "you", text: said });
+      setPhase("ready");
+      pushMessage({ role: "yehsa", text: prep.text });
+      return;
+    }
+    const typed = prep?.action === "rewrite" ? prep.text : said;
     // R17: an explicit command ("download X", "navigate to X", "calculate X") binds to its own handler
     // before any subject engine reads the words (symbolic/intent/action_first.js, docs/intent-routing.md).
     const bound = preRoute(typed);
@@ -1196,7 +1253,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: bound.family === "import"
         ? `To bring in a file that is already on this phone, open Library and tap "Import a book or ZIM" (EPUB, TXT or a Kiwix ZIM file). To get a document from the web, say "download" and its title or number.`
@@ -1205,7 +1262,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     if (!preRouteSkips(bound, "map-query") && (/\b(nearest water|show water|where is water)\b/i.test(typed) || /\belevation here\b/i.test(typed))) {
       const kind = /\belevation\b/i.test(typed) ? "elevation" : "water";
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       const proposed = proposeAction(gateRef.current, {
         type: "map-query",
         id: `act-${Date.now()}`,
@@ -1233,7 +1290,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         question: correction.question || typed
       });
       setCorrection(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       const proposed = proposeAction(gateRef.current, {
         type: "save-learned",
         id: `act-${Date.now()}`,
@@ -1257,7 +1314,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       if (social.kind === "go") onGo?.(social.go);
       threadMem.current = { ...threadMem.current, turns: threadMem.current.turns + 1, offer: null };
       setPhase("ready");
@@ -1271,7 +1328,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: routeIntentReply(wantsRoute) });
       onRoute(wantsRoute);
@@ -1303,7 +1360,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         stopProse();
         setQuestion("");
         setNotice(null);
-        pushMessage({ role: "you", text: typed });
+        pushMessage({ role: "you", text: said });
         setPhase("ready");
         pushMessage({ role: "yehsa", ...reasonMessage(got.result) });
         if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
@@ -1315,7 +1372,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const { req } = wantsBook;
       if (wantsBook.ambiguous?.length) {
@@ -1357,7 +1414,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const title = namedDoc.doc.title;
       const msg = pushMessage({ role: "yehsa", text: `Reading "${title}" for this...` });
@@ -1379,7 +1436,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const msg = pushMessage({ role: "yehsa", text: "Reading across the documents, books and notes on this phone. This can take a little while..." });
       allSources(books.passages).then((sources) => {
@@ -1398,7 +1455,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const msg = pushMessage({ role: "yehsa", text: `Finding ${route.section.label}...` });
       loadBook(CONSTITUTION_BOOK_ID).catch(() => null).then((book) => documents.section(effective, { constitutionPages: book?.pages || null })).then((got) => {
@@ -1415,7 +1472,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const msg = pushMessage({ role: "yehsa", text: `Looking for what I've read about ${route.relation.labels.join(" and ")}...` });
       allSources(books.passages).then((sources) => {
@@ -1441,7 +1498,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      const youId = pushMessage({ role: "you", text: typed });
+      const youId = pushMessage({ role: "you", text: said });
       setPhase("ready");
       priorRef.current = { utterance: typed };
       const names = route.plan.sources.map((s) => s.title).join(" and ");
@@ -1468,7 +1525,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       priorRef.current = { utterance: typed };
       const names = route.compare.sources.map((s) => s.title).join(" and ");
@@ -1482,7 +1539,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: bound.object === "part"
         ? `Which book or document? For example "open ${bound.bare} of the Kybalion". Nothing was sent.`
@@ -1494,7 +1551,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: "Which document should I look for? Say its title or its number. Nothing was sent." });
       return;
@@ -1503,7 +1560,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
@@ -1529,7 +1586,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("loading");
       const generation = ++askGen.current;
       (async () => {
@@ -1552,7 +1609,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     stopProse();
     setQuestion("");
     setNotice(null);
-    pushMessage({ role: "you", text: typed });
+    pushMessage({ role: "you", text: said });
     if (intent.kind !== "talk" && intent.type !== "ask-model") {
       let card = null;
       if (intent.kind === "action") {

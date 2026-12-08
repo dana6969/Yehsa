@@ -1,0 +1,497 @@
+// One conversational turn. Plain questions return action "pass" so the existing
+// Ask path is unchanged. References, corrections, relations, and self-knowledge
+// are answered here. getMappedAction does not import this file.
+
+import { compose } from "./compose.js";
+import { buildRegistry, answerSelf } from "./capabilities.js";
+import { compareRewrite, emptyArchive, emptySession, noteReply, noteUser, resolveReference, retrieveArchive } from "./context.js";
+import { importLessons } from "./educate.js";
+import { interpret, materiallyAmbiguous } from "./intent.js";
+import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
+import { limitsOf } from "./limits.js";
+import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
+import { premiseClash, syllogismClaim } from "./reason.js";
+import { reflect } from "./reflect.js";
+import { clip, contentTokens, titleCase } from "./text.js";
+
+const VERB = {
+  IS_A: ["is", "are"],
+  PART_OF: ["is part of", "are part of"],
+  CAUSES: ["causes", "cause"],
+  REQUIRES: ["requires", "require"],
+  CONTRADICTS: ["contradicts", "contradict"],
+  SUPPORTS: ["supports", "support"],
+  PRECEDES: ["precedes", "precede"],
+  IMPLIES: ["implies", "imply"],
+  RESEMBLES: ["resembles", "resemble"],
+  DIFFERS_FROM: ["differs from", "differ from"],
+  DEPENDS_ON: ["depends on", "depend on"]
+};
+
+export function emptyConverseState() {
+  return {
+    seq: 0,
+    session: emptySession(),
+    memory: emptyMemory(),
+    relations: emptyRelations(),
+    archive: emptyArchive()
+  };
+}
+
+export function serializeConverse(state) {
+  return JSON.stringify(state || emptyConverseState());
+}
+
+export function hydrateConverse(raw) {
+  try {
+    const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!data || typeof data !== "object" || !data.memory || !data.relations) return emptyConverseState();
+    data.session = data.session || emptySession();
+    data.archive = data.archive || emptyArchive();
+    data.seq = data.seq || 0;
+    return data;
+  } catch {
+    return emptyConverseState();
+  }
+}
+
+export function prepareTurn(text, state, opts = {}) {
+  const current = structuredClone(state || emptyConverseState());
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  const limits = limitsOf(opts.limits);
+  if (!raw) return { action: "pass", text: raw, state: current, intent: { kind: "empty" }, meta: { stages: [], passes: 0 } };
+  if (limits.timeMs <= 0) {
+    return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
+  }
+  const intent = interpret(raw);
+  const aboutMemory = /\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw) || /\bhave you noticed\b|\ba pattern\b|\btend to\b/i.test(raw);
+  const known = mentionsStored(current, raw);
+  const plain = intent.kind === "explicit_question" || intent.kind === "statement" || intent.kind === "implied_question" || intent.kind === "capability" || intent.kind === "execute";
+  if (plain && !aboutMemory && !known && !intent.anaphor && !intent.relational && !intent.hypothetical && !intent.self && !intent.owner && intent.kind !== "trace") {
+    noteUser(current, raw, intent, limits);
+    return { action: "pass", text: raw, state: current, intent, meta: stage("interpret") };
+  }
+  return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
+}
+
+export function runTurn(text, state, opts = {}) {
+  const current = opts.alreadyCloned ? state : structuredClone(state || emptyConverseState());
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  const limits = opts.limits || limitsOf(opts.limits);
+  const started = Date.now();
+  const intent = opts.intent || interpret(raw);
+  if (materiallyAmbiguous(intent)) {
+    noteUser(current, raw, intent, limits);
+    return deliver(current, raw, intent, { claims: [], clarify: "That can be read more than one way, and the two readings would not get the same answer. Do you want a correction, or a question?" }, "reply", limits, started);
+  }
+  if (intent.kind === "trace") return replyTrace(current, raw, intent, limits, started);
+  if (intent.kind === "owner") return replyOwner(current, raw, intent, limits, started);
+  if (intent.kind === "self") return replySelf(current, raw, intent, opts, limits, started);
+  if (intent.kind === "correction") return replyCorrection(current, raw, intent, limits, started);
+  if (intent.kind === "figurative" && intent.figurative) return replyFigurative(current, raw, intent, limits, started);
+  if (intent.kind === "emotional" && intent.emotional) return replyEmotion(current, raw, intent, limits, started);
+  if (intent.kind === "direction") return replyDirection(current, raw, intent, limits, started);
+  if (intent.kind === "clarification") return replyClarify(current, raw, intent, limits, started);
+  if (intent.kind === "challenge") return replyChallenge(current, raw, intent, limits, started);
+  if (intent.kind === "hypothetical") return replyHypothetical(current, raw, intent, limits, started);
+  if (intent.anaphor || intent.kind === "reference") {
+    const resolved = resolveReference(raw, current.session);
+    const compared = compareRewrite(raw, current.session);
+    if (compared) {
+      noteUser(current, raw, intent, limits);
+      return { action: "rewrite", text: compared, state: current, intent, meta: stage("resolve", started) };
+    }
+    if (resolved.clarify) {
+      current.session.unresolved.push({ text: resolved.clarify, at: new Date().toISOString() });
+      noteUser(current, raw, intent, limits);
+      return deliver(current, raw, intent, { claims: [], clarify: resolved.clarify }, "reply", limits, started);
+    }
+    if (resolved.why) {
+      noteUser(current, raw, intent, limits);
+      return deliver(current, raw, intent, {
+        claims: [
+          { subject: "The previous reply", verb: "was", complement: clip(resolved.referent, 220), status: "conversation", evidence: [] },
+          { subject: "A separate cause", verb: "is", complement: "not stored for that reply", status: "unresolved", evidence: [] }
+        ]
+      }, "reply", limits, started);
+    }
+    if (resolved.text && resolved.text !== raw) {
+      noteUser(current, raw, intent, limits);
+      return { action: "rewrite", text: resolved.text, state: current, intent, meta: stage("resolve", started) };
+    }
+  }
+  if (intent.relational || intent.kind === "explicit_question") {
+    const fromRelations = relationMeaning(raw, current, limits);
+    if (fromRelations) {
+      noteUser(current, raw, intent, limits);
+      return deliver(current, raw, intent, fromRelations, "reply", limits, started);
+    }
+  }
+  if (intent.kind === "acknowledgment") return replyAck(current, raw, intent, limits, started);
+  if (/\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw)) {
+    noteUser(current, raw, intent, limits);
+    const hits = retrieveArchive(current, raw, limits.retrieveK);
+    if (!hits.length) return deliver(current, raw, intent, { claims: [], missing: "I don't have a stored turn about that." }, "reply", limits, started, true);
+    return deliver(current, raw, intent, {
+      claims: hits.map((item) => ({ subject: "A stored turn", verb: "says", complement: clip(item.text, 160), status: "conversation", evidence: [] }))
+    }, "reply", limits, started, true);
+  }
+  const hinted = /\btend to\b|\bhave you noticed\b|\ba pattern\b/i.test(raw) ? inductiveHints(current, limits.inductiveMin) : [];
+  if (hinted.length) {
+    noteUser(current, raw, intent, limits);
+    const pair = hinted[0];
+    return deliver(current, raw, intent, {
+      claims: [{
+        subject: titleCase(pair.pair[0]),
+        verb: "has been mentioned with",
+        complement: `${pair.pair[1]} in ${pair.count} stored notes`,
+        status: "hypothesis",
+        evidence: []
+      }]
+    }, "reply", limits, started);
+  }
+  const remembered = retrieveMemory(current, raw, limits.retrieveK).filter((item) => item.category === "verified" && (item.concepts || []).some((word) => contentTokens(raw).includes(word)));
+  if (remembered.length && /\bwhat is\b/i.test(raw)) {
+    noteUser(current, raw, intent, limits);
+    return deliver(current, raw, intent, memoryToMeaning(remembered), "reply", limits, started, true);
+  }
+  noteUser(current, raw, intent, limits);
+  const memoryHits = retrieveMemory(current, raw, limits.retrieveK).filter((item) => item.category !== "verified" || item.provenance);
+  if (intent.kind === "explicit_question" && memoryHits.length && /\bwhat did i say\b/i.test(raw)) {
+    return deliver(current, raw, intent, memoryToMeaning(memoryHits), "reply", limits, started);
+  }
+  return { action: "pass", text: raw, state: current, intent, meta: stage("interpret", started) };
+}
+
+function replyTrace(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const meta = state.session.lastMeta;
+  const text = meta?.stages?.length
+    ? `Recorded steps: ${meta.stages.map((item) => `${item.name} ${item.ms} ms`).join(", ")}. Passes: ${meta.passes}.`
+    : "No execution record is stored for the previous turn.";
+  noteReply(state, text, meta, limits);
+  return { action: "reply", text, state, intent, meta: meta || stage("trace", started) };
+}
+
+function replyOwner(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const prefer = raw.match(/\bi prefer (concise|short|brief|detailed|longer)\b/i);
+  if (prefer) {
+    const mode = /detail|long/i.test(prefer[1]) ? "detailed" : "concise";
+    state.session.preferences.mode = mode;
+    learnCycle(state, { text: `Preference: ${mode} answers`, category: "preference" });
+    return deliver(state, raw, intent, { claims: [{ subject: "Answer length", verb: "is", complement: mode, status: "preference", evidence: [] }] }, "reply", limits, started, true);
+  }
+  const remember = raw.match(/^(?:please\s+)?(?:remember|keep|note) that\s+(.+)$/i);
+  if (remember) {
+    const saved = learnCycle(state, { text: remember[1], category: "user", provenance: { source: "user", locator: "remember" } });
+    return deliver(state, raw, intent, { claims: [{ subject: "That", verb: "is stored as", complement: saved.record?.text || remember[1], status: "user", evidence: [] }] }, "reply", limits, started, true);
+  }
+  if (/\bwhat have you learned|what have you stored|what did you learn|show (?:me )?what you learned\b/i.test(raw)) {
+    const rows = state.memory.records.filter((item) => !item.deleted);
+    if (!rows.length) {
+      return deliver(state, raw, intent, { claims: [], missing: "Nothing is stored in conversational memory on this phone yet." }, "reply", limits, started, true);
+    }
+    return deliver(state, raw, intent, {
+      claims: rows.slice(-6).map((item) => ({
+        subject: item.category,
+        verb: "holds",
+        complement: item.text,
+        status: item.category === "verified" ? "verified" : item.category,
+        evidence: item.provenance?.source ? [{ source: item.provenance.source, locator: item.provenance.locator }] : []
+      }))
+    }, "reply", limits, started, true);
+  }
+  const forget = raw.match(/(?:what i said about|the note about)\s+(.+?)[?.!]*$/i) || (/\bforget that\b/i.test(raw) ? ["", ""] : null);
+  if (forget) {
+    const query = forget[1] || "";
+    const hits = query
+      ? state.memory.records.filter((item) => !item.deleted && item.category === "user" && contentTokens(query).some((word) => item.concepts?.includes(word) || item.text.toLowerCase().includes(word)))
+      : state.memory.records.filter((item) => !item.deleted && item.category === "user").slice(-1);
+    if (!hits.length) return deliver(state, raw, intent, { claims: [], missing: "I found no stored note matching that." }, "reply", limits, started, true);
+    const removed = hits.map((item) => (deleteRecord(state, item.id).record?.text)).filter(Boolean);
+    return deliver(state, raw, intent, { claims: [], missing: `Deleted from conversational memory: ${removed.join(" ")}` }, "reply", limits, started, true);
+  }
+  const back = raw.match(/roll back\s+(.+?)[?.!]*$/i);
+  if (back) {
+    const hits = state.memory.records.filter((item) => !item.deleted && contentTokens(back[1]).some((word) => (item.concepts || []).includes(word) || item.text.toLowerCase().includes(word)));
+    const target = hits.at(-1);
+    if (!target) return deliver(state, raw, intent, { claims: [], missing: "I found no stored note to roll back." }, "reply", limits, started, true);
+    const result = rollbackRecord(state, target.id);
+    return deliver(state, raw, intent, {
+      claims: [],
+      missing: result.ok ? `Restored an earlier revision: ${result.record.text}` : result.reason
+    }, "reply", limits, started, true);
+  }
+  return deliver(state, raw, intent, { claims: [], missing: "I didn't find an inspect, correct, delete, or rollback in that." }, "reply", limits, started, true);
+}
+
+function replySelf(state, raw, intent, opts, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const registry = buildRegistry(opts.snapshot || {});
+  const text = answerSelf(raw, registry);
+  if (!text) return { action: "pass", text: raw, state, intent, meta: stage("self", started) };
+  noteReply(state, text, stage("self", started), limits);
+  return { action: "reply", text, state, intent, meta: stage("self", started) };
+}
+
+function replyCorrection(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const meant = raw.match(/\b(?:i meant|actually,?|correction:?)\s+(.+)$/i);
+  const next = (meant?.[1] || raw).replace(/[?.!]+$/, "").trim();
+  const last = [...state.memory.records].reverse().find((item) => !item.deleted && (item.category === "user" || item.category === "unresolved"));
+  let record;
+  if (last) record = correctRecord(state, last.id, next).record;
+  else record = learnCycle(state, { text: next, category: "user", provenance: { source: "user", locator: "correction" } }).record;
+  return deliver(state, raw, intent, {
+    claims: [{ subject: "The correction", verb: "is stored as", complement: record?.text || next, status: "user", evidence: [] }]
+  }, "reply", limits, started, true);
+}
+
+function replyFigurative(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const idiom = intent.figurative;
+  return deliver(state, raw, intent, {
+    claims: [{ subject: "That wording", verb: "reads as", complement: `${idiom.gloss}, ${idiom.literal}`, status: "inferred", evidence: [] }]
+  }, "reply", limits, started, true);
+}
+
+function replyEmotion(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const emotion = intent.emotional;
+  return deliver(state, raw, intent, {
+    claims: [{
+      subject: "The wording",
+      verb: "matches",
+      complement: `${emotion.emotion}. ${emotion.about} I do not have a feeling of my own`,
+      status: "conversation",
+      evidence: []
+    }]
+  }, "reply", limits, started, true);
+}
+
+function replyDirection(state, raw, intent, limits, started) {
+  const before = state.session.subject?.label || null;
+  noteUser(state, raw, intent, limits);
+  if (/never mind|nevermind|forget that topic/i.test(raw)) {
+    state.session.unresolved = [];
+    return deliver(state, raw, intent, { claims: [], missing: "All right. I set that question aside." }, "reply", limits, started, true);
+  }
+  const label = state.session.subject?.label || before || "the new subject";
+  return deliver(state, raw, intent, {
+    claims: [{ subject: "The subject", verb: "is", complement: label, status: "conversation", evidence: [] }]
+  }, "reply", limits, started, true);
+}
+
+function replyClarify(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const pending = state.session.unresolved.at(-1);
+  const subject = state.session.subject?.label;
+  const text = pending?.text || (subject ? `We are on ${subject}.` : "I don't have an open question in this conversation.");
+  return deliver(state, raw, intent, { claims: [], clarify: text }, "reply", limits, started, true);
+}
+
+function replyChallenge(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const last = state.session.conclusions.at(-1);
+  if (!last) return deliver(state, raw, intent, { claims: [], missing: "I don't have a previous conclusion in this conversation to check." }, "reply", limits, started, true);
+  return deliver(state, raw, intent, {
+    claims: [{
+      subject: "The previous reply",
+      verb: "stays marked",
+      complement: `${last.status}. ${clip(last.text, 180)}`,
+      status: last.status === "verified" ? "verified" : "conversation",
+      evidence: last.evidence || []
+    }]
+  }, "reply", limits, started, true);
+}
+
+function replyHypothetical(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const clash = premiseClash(raw);
+  if (clash) {
+    return deliver(state, raw, intent, {
+      claims: [],
+      contradiction: `Those premises clash: every ${clash.noun} ${clash.prop} and this ${clash.noun} does not. Nothing follows as a fact.`,
+      missing: "I can't treat both premises as true."
+    }, "reply", limits, started, true);
+  }
+  const claim = syllogismClaim(raw);
+  if (claim) return deliver(state, raw, intent, { claims: [claim] }, "reply", limits, started, true);
+  return deliver(state, raw, intent, {
+    claims: [{ subject: "That hypothetical", verb: "is", complement: "not a stored fact", status: "hypothetical", evidence: [] }]
+  }, "reply", limits, started, true);
+}
+
+function replyAck(state, raw, intent, limits, started) {
+  noteUser(state, raw, intent, limits);
+  const saved = learnCycle(state, { text: raw.replace(/[?.!]+$/, ""), category: "user", provenance: { source: "user", locator: "statement" } });
+  return deliver(state, raw, intent, {
+    claims: [{ subject: "What you said", verb: "is stored as", complement: saved.record.text, status: "user", evidence: [] }]
+  }, "reply", limits, started, true);
+}
+
+function relationMeaning(text, state, limits) {
+  const graph = state.relations;
+  if (!graph.edges.length) return null;
+  const nodes = graph.nodes.filter((node) => contentTokens(text).some((word) => word === node.id || node.id.split(" ").includes(word)));
+  if (!nodes.length) return null;
+  const asked = text.match(/\b(?:does|do|did)\s+(.+?)\s+(?:cause|require|imply|depend)/i);
+  const focus = (asked && nodes.find((node) => asked[1].toLowerCase().includes(node.id))) || nodes[0];
+  const causeAsked = /\bcause/.test(text.toLowerCase());
+  const supportOnly = direct(graph, focus.name, "SUPPORTS");
+  const causes = causeAsked ? walk(graph, focus.name, "CAUSES", limits) : null;
+  if (causeAsked && causes && !causes.paths.length && supportOnly.length) {
+    return {
+      claims: [{
+        subject: titleCase(focus.name),
+        subjectId: focus.id,
+        verb: "is not shown to cause",
+        complement: labelOf(graph, supportOnly[0].to),
+        status: "unresolved",
+        rel: "SUPPORTS",
+        evidence: supportOnly[0].evidence || [],
+        fromGraph: true
+      }],
+      contradiction: "The stored relation is support, not a cause."
+    };
+  }
+  if (causes?.paths.length) {
+    const claims = [];
+    for (const path of causes.paths.slice(0, limits.maxCandidates)) {
+      if (path.length === 1) claims.push(edgeClaim(graph, path[0]));
+      else {
+        claims.push({
+          subject: titleCase(focus.name),
+          subjectId: focus.id,
+          verb: "reaches",
+          complement: `${labelOf(graph, path[path.length - 1].to)} by a chain of ${path.length} cause links`,
+          status: "inferred",
+          rel: "CAUSES",
+          evidence: [],
+          fromGraph: true
+        });
+      }
+    }
+    const storedDirect = graph.edges.some((edge) => edge.rel === "CAUSES" && edge.from === focus.id && edge.to === causes.paths.find((path) => path.length > 1)?.at(-1)?.to && edge.status === "verified" && !edge.inferredBy);
+    return { claims, contradiction: storedDirect ? null : (causes.paths.some((path) => path.length > 1) ? "A chain of causes is not stored as its own cause." : null), cycles: causes.cycles };
+  }
+  const isa = text.match(/\bis\s+(?:a|an)\s+.+?\s+(?:a|an)\s+/i);
+  if (isa || /\bis\b/i.test(text)) {
+    const walked = walk(graph, focus.name, "IS_A", limits);
+    if (walked.paths.length) {
+      const wanted = nodes[1];
+      const paths = wanted ? walked.paths.filter((path) => path.at(-1)?.to === wanted.id) : walked.paths;
+      if (paths.length) {
+        return { claims: paths.slice(0, 3).map((path) => path.length === 1 ? edgeClaim(graph, path[0]) : chainClaim(graph, focus, path, "IS_A")), cycles: walked.cycles };
+      }
+    }
+  }
+  for (const rel of ["REQUIRES", "DEPENDS_ON", "PART_OF", "IMPLIES", "DIFFERS_FROM", "RESEMBLES", "CONTRADICTS"]) {
+    if (!new RegExp(rel.replace("_", " ").toLowerCase().slice(0, 6), "i").test(text) && !/\b(require|depend|part|imply|differ|contradict|resembl)/i.test(text)) continue;
+    const walked = walk(graph, focus.name, rel, limits);
+    if (!walked.paths.length) continue;
+    return {
+      claims: walked.paths.slice(0, limits.maxCandidates).map((path) => path.length === 1 ? edgeClaim(graph, path[0]) : chainClaim(graph, focus, path, rel)),
+      cycles: walked.cycles,
+      followUp: state.session.unresolved.at(-1)?.text || ""
+    };
+  }
+  return null;
+}
+
+function edgeClaim(graph, edge) {
+  const verbs = VERB[edge.rel] || ["is", "are"];
+  return {
+    subject: titleCase(labelOf(graph, edge.from)),
+    subjectId: edge.from,
+    verb: verbs[0],
+    verbPlural: verbs[1],
+    complement: labelOf(graph, edge.to),
+    status: edge.status,
+    rel: edge.rel,
+    evidence: edge.evidence || [],
+    fromGraph: true
+  };
+}
+
+function chainClaim(graph, focus, path, rel) {
+  const verbs = VERB[rel] || ["is", "are"];
+  return {
+    subject: titleCase(focus.name),
+    subjectId: focus.id,
+    verb: verbs[0],
+    complement: `${labelOf(graph, path[path.length - 1].to)} through ${path.length} ${rel} links`,
+    status: "inferred",
+    rel,
+    evidence: [],
+    fromGraph: true,
+    inferredBy: { rule: "path", fromIds: path.map((edge) => edge.id) }
+  };
+}
+
+function memoryToMeaning(records) {
+  return {
+    claims: records.map((item) => ({
+      subject: item.category,
+      verb: "holds",
+      complement: item.text,
+      status: item.category,
+      evidence: item.provenance?.source ? [{ source: item.provenance.source, locator: item.provenance.locator }] : []
+    }))
+  };
+}
+
+function deliver(state, raw, intent, meaning, action, limits, started = Date.now(), noted = false) {
+  const last = state.session.turns.at(-1);
+  if (!noted && !(last?.role === "user" && last.text === raw)) noteUser(state, raw, intent, limits);
+  const mode = state.session.preferences?.mode || "concise";
+  const composed = compose(meaning, state.session, mode);
+  const checked = reflect({
+    text: composed.text,
+    intent: intent.kind,
+    claims: meaning.claims || [],
+    clarify: meaning.clarify,
+    contradiction: meaning.contradiction
+  }, { concepts: contentTokens(raw) }, limits);
+  const text = meaning.clarify || checked.text;
+  const meta = {
+    stages: [
+      { name: "interpret", ms: 0 },
+      { name: "resolve", ms: 0 },
+      { name: "compose", ms: Math.max(0, Date.now() - started) }
+    ],
+    passes: checked.meta.passes,
+    elapsedMs: Date.now() - started,
+    stopped: meaning.stopped || null,
+    cycles: meaning.cycles || []
+  };
+  state.session.lastMeta = meta;
+  noteReply(state, text, meta, limits);
+  return { action, text, state, intent, meta };
+}
+
+function mentionsStored(state, text) {
+  const words = new Set(contentTokens(text));
+  if (!words.size) return false;
+  if ((state.relations?.nodes || []).some((node) => words.has(node.id) || node.id.split(" ").some((part) => words.has(part)))) return true;
+  return (state.memory?.records || []).some((record) => !record.deleted && record.category === "verified" && (record.concepts || []).some((word) => words.has(word)));
+}
+
+function stage(name, started = Date.now()) {
+  return { stages: [{ name, ms: Math.max(0, Date.now() - started) }], passes: 0, elapsedMs: Math.max(0, Date.now() - started) };
+}
+
+export function rememberAnswer(state, text) {
+  return noteReply(state || emptyConverseState(), text, null, limitsOf());
+}
+
+export function loadLessons(text, state, options) {
+  return importLessons(text, state || emptyConverseState(), options);
+}
+
+export function searchHistory(state, query, limit) {
+  return retrieveArchive(state || emptyConverseState(), query, limit);
+}
+
+export { buildRegistry, retrieveMemory };
