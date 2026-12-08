@@ -109,16 +109,19 @@ export function noteUser(state, text, intent, limits = limitsOf()) {
   const things = entities.filter((entity) => entity.kind !== "book");
   if (books.length >= 2) {
     const members = books.slice(0, 2).map((entity) => ({ id: entity.id, name: entity.name }));
-    session.pair = { members, discussedId: members.at(-1).id };
-    session.discussedId = members.at(-1).id;
-    session.sourceName = members.at(-1).name;
+    const subject = compareSubjectId(text, members) || members[0].id;
+    session.pair = { members, discussedId: subject, focusId: subject };
+    session.discussedId = subject;
+    session.focusId = subject;
+    session.sourceName = members.find((member) => member.id === subject)?.name || members[0].name;
   } else if (books.length === 1 && /\b(compare|differ|difference|versus|vs\.?)\b/i.test(text) && session.sourceName && session.discussedId !== books[0].id) {
-    session.pair = {
-      members: [{ id: session.discussedId, name: session.sourceName }, { id: books[0].id, name: books[0].name }],
-      discussedId: books[0].id
-    };
-    session.discussedId = books[0].id;
-    session.sourceName = books[0].name;
+    const previous = { id: session.discussedId, name: session.sourceName };
+    const aboutPrevious = /\bhow does (?:the\s+)?(?:that|this|it)\b/i.test(text);
+    const focusId = aboutPrevious ? previous.id : books[0].id;
+    session.pair = { members: [previous, { id: books[0].id, name: books[0].name }], discussedId: focusId, focusId };
+    session.discussedId = focusId;
+    session.focusId = focusId;
+    if (!aboutPrevious) session.sourceName = books[0].name;
   } else if (books.length === 1) {
     session.discussedId = books[0].id;
     session.sourceName = books[0].name;
@@ -247,6 +250,13 @@ function distinctEntities(session) {
   return distinctById(session?.entities || []);
 }
 
+function compareSubjectId(text, members) {
+  const how = String(text || "").match(/\bhow does (?:the\s+)?(.+?) compare\b/i);
+  if (!how || /\b(?:that|this|it)\b/i.test(how[1])) return null;
+  const named = booksIn(how[1])[0];
+  return members.find((member) => member.id === named?.id)?.id || null;
+}
+
 function candidates(session) {
   return distinctEntities(session).filter((entity) => ["book", "place", "thing", "person"].includes(entity.kind) && goodName(entity.name));
 }
@@ -260,7 +270,7 @@ function barePointer(text) {
 }
 
 const PRONOUN = new Set("it that this they them".split(" "));
-const NOT_REFERENT = new Set("fit fits fitting work works working open opens hold holds help helps matter mean means belong belongs last lasts true safe right wrong possible heavy light ready hang hangs squeeze squeezes stay stays ride rides hide hides rest rests sit sits slide slides go goes keep keeps leave leaves put puts move moves carry carries take takes bring brings need needs want wants use uses make makes see sees look looks find finds get gets give gives come comes start starts stop stops run runs walk walks wait waits try tries let lets seem seems sound sounds big small full empty wet dry hot cold".split(" "));
+const NOT_REFERENT = new Set("fit fits fitting work works working open opens hold holds help helps matter mean means belong belongs last lasts true safe right wrong possible heavy light ready hang hangs squeeze squeezes stay stays ride rides hide hides rest rests sit sits slide slides go goes keep keeps leave leaves put puts move moves carry carries take takes bring brings need needs want wants use uses make makes see sees look looks find finds get gets give gives come comes start starts stop stops run runs walk walks wait waits try tries let lets seem seems sound sounds big small full empty wet dry hot cold drink drinks drinking eat eats eating taste tastes swallow swallows consume consumes".split(" "));
 
 function hasAntecedent(session) {
   return Boolean(session?.entities?.length || session?.subject?.label || session?.focusId || session?.pair?.members?.length);

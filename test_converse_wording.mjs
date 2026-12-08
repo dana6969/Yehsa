@@ -1,0 +1,132 @@
+// Verified wording failures, covered with more than the original sentences.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emptyConverseState, explainWhy, challengeLine, prepareTurn, rememberAnswer } from "./symbolic/converse/turn.js";
+
+function step(state, text) {
+  return prepareTurn(text, state);
+}
+
+function stored(state, pattern) {
+  return state.memory.records.find((item) => !item.deleted && pattern.test(item.text));
+}
+
+test("a plural subject keeps a plural verb when the place changes", () => {
+  let state = step(emptyConverseState(), "The spare tent pegs are in the red pouch.").state;
+  const next = step(state, "No, I meant the blue pouch.");
+  const record = stored(next.state, /pegs/i);
+  assert.match(record.text, /pegs are in the blue pouch/i);
+  assert.doesNotMatch(record.text, /pegs is /i);
+  state = step(emptyConverseState(), "The spare batteries are under the bench.").state;
+  const again = step(state, "Actually, they're in the crate.");
+  assert.match(stored(again.state, /batter/).text, /batteries are in the crate/i);
+});
+
+test("a possessive, a proper name, and a month do not grow an article", () => {
+  let state = step(emptyConverseState(), "Jo's birthday is in April.").state;
+  const next = step(state, "Correction: Jo's birthday is in May.");
+  const record = stored(next.state, /birthday/i);
+  assert.match(record.text, /Jo's birthday is in May/i);
+  assert.doesNotMatch(record.text, /The Jo|the May/i);
+  state = step(emptyConverseState(), "Sam's radio is on channel 4.").state;
+  const fixed = step(state, "No, channel 9.");
+  assert.match(stored(fixed.state, /radio/i).text, /channel 9|is 9/i);
+  assert.equal(fixed.action, "reply");
+  assert.doesNotMatch(fixed.text, /dictionary|headword/i);
+});
+
+test("the user's own determiner stays on the place", () => {
+  const state = step(emptyConverseState(), "The canoe is at the south dock.").state;
+  const record = stored(state, /canoe/i);
+  assert.match(record.text, /at the south dock/i);
+  const next = step(state, "Actually, it's at the north pier.");
+  assert.match(stored(next.state, /canoe/i).text, /at the north pier/i);
+});
+
+test("a pronoun or a short phrase revises the latest note", () => {
+  let state = step(emptyConverseState(), "The trail snack is dried fruit.").state;
+  const food = step(state, "Actually, it's beef jerky.");
+  assert.match(stored(food.state, /snack/i).text, /beef jerky/i);
+  assert.doesNotMatch(food.text, /don't have a stored note/i);
+  state = step(emptyConverseState(), "The spare coil is in the cabin.").state;
+  const place = step(state, "Actually, it's in the trunk.");
+  assert.match(stored(place.state, /coil/i).text, /in the trunk/i);
+});
+
+test("the other one is the member that is not the current focus", () => {
+  let state = step(emptyConverseState(), "What does the Tao Te Ching say about virtue?").state;
+  state = step(state, "How does that compare with the Dhammapada?").state;
+  const other = step(state, "And the other one?");
+  assert.match(other.text, /dhammapada/i);
+  assert.doesNotMatch(other.text, /tao te ching/i);
+  state = step(emptyConverseState(), "Compare the Kybalion and the Bible on cause.").state;
+  state = step(state, "How does the Bible compare on that?").state;
+  const next = step(state, "And the other one?");
+  assert.match(next.text, /kybalion/i);
+  assert.doesNotMatch(next.text, /bible/i);
+});
+
+test("why uses a cause in the answer or the source, and says so when there is none", () => {
+  const caused = explainWhy({
+    answered: true,
+    text: "Bring water to a rolling boil. Heat is what matters here.",
+    evidence: [{ source: "Water note", text: "Boiling works because it kills germs in the water." }]
+  });
+  assert.match(caused, /because it kills germs/i);
+  assert.match(caused, /Water note/);
+  assert.doesNotMatch(caused, /did not state a reason/i);
+  const onlyAnswer = explainWhy({
+    answered: true,
+    text: "A rolling boil kills germs. Let it cool covered.",
+    evidence: []
+  });
+  assert.match(onlyAnswer, /kills germs/i);
+  const none = explainWhy({ answered: true, text: "These lines are what the texts say about virtue.", evidence: [] });
+  assert.match(none, /did not state a reason/i);
+});
+
+test("a challenge uses a citation that is only in the answer text", () => {
+  const line = challengeLine({
+    answered: true,
+    text: "Hold the boil for one minute.\n\nSources: CDC; EPA.",
+    evidence: []
+  });
+  assert.match(line, /came from CDC/i);
+  assert.match(line, /what do you think is wrong/i);
+  assert.doesNotMatch(line, /Nothing stored backs it/);
+  const backed = challengeLine({ answered: true, text: "That is stored as the gate faces east.", evidence: [] });
+  assert.match(backed, /Nothing stored backs it/);
+});
+
+test("a contradiction is between claims, not the question that follows", () => {
+  const asked = step(emptyConverseState(), "Every jar on the shelf is sealed, but one is open. What does that mean?");
+  assert.match(asked.text, /clash/i);
+  assert.doesNotMatch(asked.text, /What does that mean/);
+  const quiet = step(emptyConverseState(), "All of the canteens are full, however one is empty.");
+  assert.equal(quiet.action, "reply");
+  assert.match(quiet.text, /clash|would have to give/i);
+});
+
+test("an unresolved drink question asks what it refers to, and a survival lead still passes", async () => {
+  const { ask } = await import("./symbolic/ask.js");
+  const bare = step(emptyConverseState(), "Is that safe to drink?");
+  assert.equal(bare.action, "reply");
+  assert.match(bare.text, /what does that refer to/i);
+  const led = step(emptyConverseState(), "What if I get lost in the woods at dusk?");
+  assert.equal(led.action, "pass");
+  assert.equal(led.text, "What if I get lost in the woods at dusk?");
+  const direct = ask("What if I get lost in the woods at dusk?", { agents: false });
+  assert.equal(led.text, "What if I get lost in the woods at dusk?");
+  assert.match(direct.text || "", /stop|stay/i);
+});
+
+test("a stored answer can be challenged after rememberAnswer keeps the citation", () => {
+  const state = rememberAnswer(emptyConverseState(), "Strain it, then boil it, because heat kills germs.", {
+    source: "Making water safe — a field note",
+    hits: [{ title: "Making water safe", text: "A rolling boil kills germs.", symbol: "water" }]
+  });
+  const next = step(state, "That's wrong.");
+  assert.match(next.text, /Making water safe/i);
+  assert.match(next.text, /kills germs/i);
+  assert.doesNotMatch(next.text, /Nothing stored backs it/);
+});

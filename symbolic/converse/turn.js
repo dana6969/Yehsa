@@ -7,7 +7,7 @@ import { buildRegistry, answerSelf } from "./capabilities.js";
 import { compareRewrite, emptyArchive, emptySession, noteReply, noteUser, resolveReference, retrieveArchive, unresolvedPronoun } from "./context.js";
 import { importLessons } from "./educate.js";
 import { hasQuestion, interpret, materiallyAmbiguous } from "./intent.js";
-import { reviseFact } from "./facts.js";
+import { correctionBody, reviseFact } from "./facts.js";
 import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
 import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
@@ -65,7 +65,7 @@ export function prepareTurn(text, state, opts = {}) {
     return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
   }
   const intent = interpret(raw);
-  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || unresolvedPronoun(raw, current.session)) {
+  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
   const aboutMemory = /\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw) || /\bhave you noticed\b|\ba pattern\b|\btend to\b/i.test(raw);
@@ -93,6 +93,7 @@ export function runTurn(text, state, opts = {}) {
   }
   if (premiseClash(raw) && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return replyHypothetical(current, raw, intent, limits, clock);
   if (isPlacedFact(raw)) return replyAck(current, raw, intent, limits, clock);
+  if (correctionBody(raw)) return replyCorrection(current, raw, intent, limits, clock);
   if (unresolvedPronoun(raw, current.session)) {
     noteUser(current, raw, intent, limits);
     return deliver(current, raw, intent, { claims: [], clarify: "What does that refer to?" }, "reply", limits, clock);
@@ -266,8 +267,7 @@ function replySelf(state, raw, intent, opts, limits, started) {
 
 function replyCorrection(state, raw, intent, limits, started) {
   noteUser(state, raw, intent, limits);
-  const meantMatch = raw.match(/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b[:,]?\s+(.+)$/i);
-  const next = (meantMatch?.[1] || "").replace(/[?.!]+$/, "").trim();
+  const next = correctionBody(raw) || "";
   if (!next) return replyChallenge(state, raw, intent, limits, started);
   const revised = reviseFact(state.memory.records, next);
   if (!revised) {
@@ -352,9 +352,9 @@ function replyChallenge(state, raw, intent, limits, started) {
 
 function replyHypothetical(state, raw, intent, limits, started) {
   if (questionAfterLead(raw)) {
-    const began = process.hrtime.bigint();
+    const began = nowMs();
     noteUser(state, raw, intent, limits);
-    return { action: "pass", text: raw, state, intent, meta: { stages: [{ name: "resolve", ms: Number(process.hrtime.bigint() - began) / 1e6 }], passes: 0 } };
+    return { action: "pass", text: raw, state, intent, meta: { stages: [{ name: "resolve", ms: nowMs() - began }], passes: 0 } };
   }
   noteUser(state, raw, intent, limits);
   const clash = premiseClash(raw);
@@ -492,7 +492,7 @@ function memoryToMeaning(records) {
 
 function deliver(state, raw, intent, meaning, action, limits, timing = Date.now(), noted = false) {
   const clock = timing && typeof timing === "object" && Array.isArray(timing.stages) ? timing : null;
-  const began = process.hrtime.bigint();
+  const began = nowMs();
   const last = state.session.turns.at(-1);
   if (!noted && !(last?.role === "user" && last.text === raw)) noteUser(state, raw, intent, limits);
   const mode = state.session.preferences?.mode || "concise";
@@ -508,7 +508,7 @@ function deliver(state, raw, intent, meaning, action, limits, timing = Date.now(
   if (checked.notes?.some((note) => note.startsWith("inference-labeled")) && !/inferred|hypothesis/i.test(text)) {
     text = `${text} That step is inferred, not a statement from a source.`.trim();
   }
-  const composeMs = Number(process.hrtime.bigint() - began) / 1e6;
+  const composeMs = nowMs() - began;
   if (clock?.mark) clock.mark("compose");
   const stages = clock?.stages?.length ? clock.stages : [{ name: "compose", ms: composeMs }];
   const meta = {
@@ -525,14 +525,20 @@ function deliver(state, raw, intent, meaning, action, limits, timing = Date.now(
   return { action, text, state, intent, meta };
 }
 
+function nowMs() {
+  const perf = globalThis.performance;
+  if (perf && typeof perf.now === "function") return perf.now();
+  return Date.now();
+}
+
 function startClock() {
   const stages = [];
-  let last = process.hrtime.bigint();
+  let last = nowMs();
   return {
     stages,
     mark(name) {
-      const now = process.hrtime.bigint();
-      stages.push({ name, ms: Number(now - last) / 1e6 });
+      const now = nowMs();
+      stages.push({ name, ms: now - last });
       last = now;
     }
   };
@@ -563,20 +569,27 @@ function sentencesOf(text) {
   return String(text || "").split(/(?<=[.!;])\s+|\n+/).map((part) => part.trim()).filter((part) => part.length > 12 && !/^sources?:/i.test(part));
 }
 
+const CAUSE = /\b(because|so that|kills?|kill|germs?|pathogen|prevents?|causes?|therefore|in order to|due to|as a result|which means|this is why|that is why|that's why|leads to|results in|keeps?|stops?|avoids?|since)\b/i;
+
 function causalSentence(text) {
   const parts = sentencesOf(text);
-  const cue = /\b(because|so that|kills?|kill|germs?|pathogen|prevent|causes?|reason|therefore|in order to|reliable way|makes?|first|stop|keep|avoid)\b/i;
-  return parts.find((part) => cue.test(part)) || "";
-}
-
-function noteStatement(text) {
-  return causalSentence(text) || sentencesOf(text)[0] || "";
+  return parts.find((part) => CAUSE.test(part)) || "";
 }
 
 function sourceLabel(item) {
-  const name = String(item?.source || "").trim();
-  if (!name || /\.json$|\.txt$|\//.test(name)) return String(item?.title || "").trim();
+  const name = String(item?.source || item?.title || "").trim();
+  if (!name || /\.json$|\.txt$|\//.test(name)) return String(item?.title || "").replace(/\.(json|txt)$/i, "").trim();
   return name.split(";")[0].replace(/\s+also\s+.*/i, "").trim();
+}
+
+function citationIn(text) {
+  const raw = String(text || "");
+  const sources = raw.match(/Sources?:\s*([^\n]+)/i);
+  if (sources) return sources[1].split(/[;]/)[0].trim();
+  const note = raw.match(/([A-Z][^.\n]{2,70}? — a field note)/);
+  if (note) return note[1].trim();
+  const from = raw.match(/\bFrom (?:downloaded document )?"([^"]{3,80})"/i) || raw.match(/\bFrom ([A-Z][^.\n]{2,60})/);
+  return from ? from[1].trim() : "";
 }
 
 export function explainWhy(answer) {
@@ -584,22 +597,25 @@ export function explainWhy(answer) {
     return "There was no answer to that, so there is nothing to explain.";
   }
   const evidence = answer.evidence || [];
-  const quoted = evidence.find((item) => item.text) || null;
-  const reason = quoted?.text ? noteStatement(quoted.text) : causalSentence(answer.text);
-  const source = sourceLabel(quoted) || sourceLabel(evidence[0]) || (String(answer.text).match(/Sources?:\s*(.+)$/im)?.[1] || "").split(/[;,]/)[0].trim();
-  if (reason && source) return `From ${source}: ${clip(reason, 180)}`;
-  if (reason) return clip(reason, 180);
+  const blobs = [
+    ...evidence.map((item) => ({ text: item.text || "", source: sourceLabel(item), note: true })),
+    { text: answer.text, source: citationIn(answer.text) || sourceLabel(evidence[0]), note: false }
+  ];
+  const found = blobs.map((item) => ({ ...item, reason: causalSentence(item.text) })).find((item) => item.reason)
+    || blobs.filter((item) => item.note && item.text).map((item) => ({ ...item, reason: sentencesOf(item.text)[0] || "" })).find((item) => item.reason);
+  if (found?.reason && found.source) return `From ${found.source}: ${clip(found.reason, 180)}`;
+  if (found?.reason) return clip(found.reason, 180);
+  const source = sourceLabel(evidence.find((item) => item.text) || evidence[0]) || citationIn(answer.text);
   if (source) return `${source} is the note that answer used, and it does not state a further reason.`;
   return "That answer did not state a reason I can point to, and no source note was attached.";
 }
 
 export function challengeLine(answer) {
-  const evidence = (answer?.evidence || []).filter((item) => item?.source || item?.text);
+  const evidence = (answer?.evidence || []).filter((item) => item?.source || item?.text || item?.title);
   const quoted = evidence.find((item) => item.text) || null;
-  const source = sourceLabel(quoted) || sourceLabel(evidence[0]) || (String(answer?.text || "").match(/Sources?:\s*(.+)$/im)?.[1] || "").split(/[;,]/)[0].trim();
-  const quote = clip(quoted?.text || (source ? causalSentence(answer?.text) || answer?.text : ""), 160);
+  const source = sourceLabel(quoted) || sourceLabel(evidence[0]) || citationIn(answer?.text);
   if (source || quoted?.text) {
-    const said = quote || clip(answer.text, 160);
+    const said = clip(quoted?.text || causalSentence(answer?.text) || answer?.text || "", 160);
     const from = source || "the notes on this phone";
     return `That came from ${from}, which says "${said}". I'm keeping it unless you have a source that says otherwise. What do you think is wrong?`;
   }

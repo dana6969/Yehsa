@@ -58,11 +58,18 @@ function nounNear(clause) {
   return words.find((word) => word.length > 2 && !skip.has(word)) || "";
 }
 
+function declarative(part) {
+  const text = String(part || "").trim();
+  if (text.length <= 3 || /\?\s*$/.test(text)) return false;
+  if (/^(?:what|how|why|who|when|where|which|does|do|did|is|are|can|could|should|would|will)\b/i.test(text)) return false;
+  return true;
+}
+
 function clausesOf(raw) {
   return raw
-    .split(/\s*(?:[.;]|\bbut\b|\bhowever\b|\byet\b|\bexcept\b)\s*/i)
+    .split(/\s*(?:[.;?]|\bbut\b|\bhowever\b|\byet\b|\bexcept\b)\s*/i)
     .map((part) => part.trim())
-    .filter((part) => part.length > 3 && !/^(?:is that|is this|what follows|does that|what about that)\b/i.test(part));
+    .filter(declarative);
 }
 
 export function premiseClash(text) {
@@ -81,8 +88,9 @@ export function premiseClash(text) {
   const universal = clauses.find((clause) => UNIVERSAL.test(clause));
   const nameSkip = new Set("which what when where why how this that every all none is does should could would the but and".split(" "));
   const counter = clauses.find((clause) => {
-    if (clause === universal) return false;
+    if (clause === universal || !declarative(clause)) return false;
     if (COUNTER.test(clause) || NEGATION.test(clause)) return true;
+    if (/\bone\b/i.test(clause)) return true;
     const named = clause.match(/\b[A-Z][a-z]{2,}\b/g) || [];
     return named.some((word) => !nameSkip.has(word.toLowerCase()));
   });
@@ -90,8 +98,9 @@ export function premiseClash(text) {
     const left = nounNear(universal);
     const right = nounNear(counter);
     const member = /\b(one of (?:them|those|these)|one of the|this|that|these|those)\b/i.test(counter);
+    const oneOff = /\bone\b/i.test(counter);
     const named = counter.match(/\b([A-Z][a-z]+)\b/);
-    if (left && (member || (right && sameStem(left, right)) || named || NEGATION.test(counter))) {
+    if (left && (member || oneOff || (right && sameStem(left, right)) || named || NEGATION.test(counter))) {
       return {
         noun: left,
         prop: nounNear(universal.slice(universal.toLowerCase().indexOf(left) + left.length)) || "that",

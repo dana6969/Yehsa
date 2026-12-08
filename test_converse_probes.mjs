@@ -24,8 +24,9 @@ test("P02 the other one uses the session entity list", () => {
   state = step(state, "How does that compare with the Dhammapada?").state;
   const next = step(state, "the other one");
   const shown = `${next.text} ${next.action}`;
-  assert.match(shown, /tao/i);
+  assert.match(shown, /dhammapada/i);
   assert.doesNotMatch(next.text, /only have the Dhammapada/i);
+  assert.doesNotMatch(next.text, /tao te ching/i);
 });
 
 test("P03 why names what the last answer rested on", () => {
