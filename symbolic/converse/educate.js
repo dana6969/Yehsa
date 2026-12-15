@@ -21,6 +21,32 @@ export function sourceOnDevice(provenance, extra = []) {
   return names.some((name) => normTitle(name) === title);
 }
 
+function claimWords(lesson) {
+  const claim = [lesson?.definition, ...(lesson?.principles || [])].filter(Boolean).join(" ");
+  const title = new Set(normTitle(lesson?.provenance?.title || lesson?.provenance?.source || "").split(" "));
+  return [...new Set((claim.toLowerCase().match(/[a-z][a-z'-]{3,}/g) || []).filter((word) => !title.has(word)))];
+}
+
+/**
+ * A bundled title is not enough. The lesson's own words have to show up in a passage from that source.
+ * Otherwise the lesson stays imported, not verified.
+ */
+export function lessonSupported(lesson, passages = []) {
+  const provenance = lesson?.provenance;
+  if (!sourceOnDevice(provenance)) return false;
+  const words = claimWords(lesson);
+  if (words.length < 3) return false;
+  const title = normTitle(provenance.title || provenance.source || "");
+  return (passages || []).some((row) => {
+    const name = normTitle(row?.title || row?.source || "");
+    if (!name || (name !== title && !name.includes(title) && !title.includes(name))) return false;
+    const bag = new Set(String(row.text || "").toLowerCase().match(/[a-z][a-z'-]{3,}/g) || []);
+    let shared = 0;
+    for (const word of words) if (bag.has(word)) shared += 1;
+    return shared >= 3;
+  });
+}
+
 const NEED = ["concept"];
 
 export function parseLessons(text) {
@@ -96,7 +122,7 @@ function applyLesson(state, lesson, warnings, options = {}) {
   const provenance = lesson.provenance && lesson.provenance.title
     ? { source: lesson.provenance.title, locator: lesson.provenance.locator || lesson.provenance.author || "" }
     : null;
-  const onDevice = options.ownerVerified === true || sourceOnDevice(provenance, options.sources || []);
+  const onDevice = options.ownerVerified === true || lessonSupported({ ...lesson, provenance: provenance ? { ...lesson.provenance, title: provenance.source, source: provenance.source } : lesson.provenance }, options.passages || []);
   const base = lessonRecord(provenance, onDevice);
   if (options.ownerVerified === true) base.ownerVerified = true;
   if (lesson.definition) {
@@ -116,8 +142,9 @@ function applyLesson(state, lesson, warnings, options = {}) {
       rel: rel.rel,
       from: rel.from || lesson.concept,
       to: rel.to,
-      status: verified ? "verified" : "unresolved",
-      provenance: verified ? provenance : null,
+      status: verified ? "verified" : "inferred",
+      provenance,
+      inferredBy: verified ? null : { rule: "lesson", fromIds: [] },
       evidence: rel.evidence ? [{ source: provenance?.source || "lesson", locator: provenance?.locator || "", text: String(rel.evidence) }] : []
     });
     if (!added.ok) warnings.push(added.reason);
