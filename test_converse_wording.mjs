@@ -35,6 +35,17 @@ test("a possessive, a proper name, and a month do not grow an article", () => {
   assert.doesNotMatch(fixed.text, /dictionary|headword/i);
 });
 
+test("a correction keeps the determiner the user just said", () => {
+  let state = step(emptyConverseState(), "The canoe is at the south dock.").state;
+  const moved = step(state, "No, the canoe is south dock.");
+  assert.match(stored(moved.state, /canoe/i).text, /^The canoe is south dock/i);
+  assert.doesNotMatch(stored(moved.state, /canoe/i).text, /\bat south\b/i);
+  state = step(emptyConverseState(), "The dog's name is Rex.").state;
+  const named = step(state, "Correction: the dog's name is Baxter.");
+  assert.match(stored(named.state, /name/i).text, /The dog's name is Baxter/i);
+  assert.doesNotMatch(stored(named.state, /name/i).text, /^Dog's name/i);
+});
+
 test("the user's own determiner stays on the place", () => {
   const state = step(emptyConverseState(), "The canoe is at the south dock.").state;
   const record = stored(state, /canoe/i);
@@ -58,6 +69,7 @@ test("the other one is the member that is not the current focus", () => {
   state = step(state, "How does that compare with the Dhammapada?").state;
   const other = step(state, "And the other one?");
   assert.match(other.text, /dhammapada/i);
+  assert.match(other.text, /virtue/i);
   assert.doesNotMatch(other.text, /tao te ching/i);
   state = step(emptyConverseState(), "Compare the Kybalion and the Bible on cause.").state;
   state = step(state, "How does the Bible compare on that?").state;
@@ -105,6 +117,9 @@ test("a contradiction is between claims, not the question that follows", () => {
   const quiet = step(emptyConverseState(), "All of the canteens are full, however one is empty.");
   assert.equal(quiet.action, "reply");
   assert.match(quiet.text, /clash|would have to give/i);
+  const ours = step(emptyConverseState(), "All our dogs bark, but this one never barks.");
+  assert.match(ours.text, /clash/i);
+  assert.doesNotMatch(ours.text, /the our claim/i);
 });
 
 test("an unresolved drink question asks what it refers to, and a survival lead still passes", async () => {
@@ -112,6 +127,12 @@ test("an unresolved drink question asks what it refers to, and a survival lead s
   const bare = step(emptyConverseState(), "Is that safe to drink?");
   assert.equal(bare.action, "reply");
   assert.match(bare.text, /what does that refer to/i);
+  const lasting = step(emptyConverseState(), "How long will it last?");
+  assert.equal(lasting.action, "reply");
+  assert.match(lasting.text, /what does that refer to/i);
+  const those = step(emptyConverseState(), "Should I bring those?");
+  assert.equal(those.action, "reply");
+  assert.match(those.text, /what does that refer to/i);
   const led = step(emptyConverseState(), "What if I get lost in the woods at dusk?");
   assert.equal(led.action, "pass");
   assert.equal(led.text, "What if I get lost in the woods at dusk?");
@@ -120,7 +141,7 @@ test("an unresolved drink question asks what it refers to, and a survival lead s
   assert.match(direct.text || "", /stop|stay/i);
 });
 
-test("a stored answer can be challenged after rememberAnswer keeps the citation", () => {
+test("a stored answer can be challenged after rememberAnswer keeps the citation", async () => {
   const state = rememberAnswer(emptyConverseState(), "Strain it, then boil it, because heat kills germs.", {
     source: "Making water safe — a field note",
     hits: [{ title: "Making water safe", text: "A rolling boil kills germs.", symbol: "water" }]
@@ -129,4 +150,23 @@ test("a stored answer can be challenged after rememberAnswer keeps the citation"
   assert.match(next.text, /Making water safe/i);
   assert.match(next.text, /kills germs/i);
   assert.doesNotMatch(next.text, /Nothing stored backs it/);
+  const sure = step(state, "Are you sure?");
+  assert.match(sure.text, /Making water safe|field note/i);
+  assert.doesNotMatch(sure.text, /Nothing stored backs it/);
+  const sound = step(state, "That doesn't sound right to me.");
+  assert.equal(sound.action, "reply");
+  assert.match(sound.text, /Making water safe|field note/i);
+  const chips = (await import("./symbolic/chat_turn.js")).sourceChips({
+    kind: "reference",
+    symbol: "bee_wasp_sting",
+    hits: [{ title: "Bee and wasp stings", symbol: "bee_wasp_sting", text: "Scrape the stinger." }]
+  });
+  assert.deepEqual(chips, ["Bee and wasp stings"]);
+  const wrongNote = explainWhy({
+    answered: true,
+    text: "Cook the mushroom thoroughly before you eat it.",
+    evidence: [{ source: "Fridge note", title: "Fridge outage", text: "The fridge failed because the power was out." }]
+  });
+  assert.doesNotMatch(wrongNote, /fridge|power was out/i);
+  assert.match(wrongNote, /did not state a reason/i);
 });

@@ -13,7 +13,7 @@ import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
 import { premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
 import { reflect } from "./reflect.js";
-import { clip, contentTokens, titleCase } from "./text.js";
+import { clip, contentTokens, stem, titleCase } from "./text.js";
 
 const VERB = {
   IS_A: ["is", "are"],
@@ -576,10 +576,27 @@ function causalSentence(text) {
   return parts.find((part) => CAUSE.test(part)) || "";
 }
 
+function plainLabel(value) {
+  return String(value || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
 function sourceLabel(item) {
-  const name = String(item?.source || item?.title || "").trim();
-  if (!name || /\.json$|\.txt$|\//.test(name)) return String(item?.title || "").replace(/\.(json|txt)$/i, "").trim();
-  return name.split(";")[0].replace(/\s+also\s+.*/i, "").trim();
+  const generic = /^(?:reference|field|note|symbol|kind)$/i;
+  const candidates = [item?.title, item?.source, item?.locator].map(plainLabel);
+  const name = candidates.find((value) => value && !generic.test(value) && !/\.json$|\.txt$|\//.test(value)) || "";
+  if (!name) return "";
+  const shown = name.split(";")[0].replace(/\s+also\s+.*/i, "").trim();
+  return shown.charAt(0).toUpperCase() + shown.slice(1);
+}
+
+function softStem(word) {
+  return stem(word).replace(/(?:ing|ed)$/, "");
+}
+
+function sameTopic(answerText, item) {
+  const bag = new Set(contentTokens(answerText).map(softStem));
+  const words = contentTokens(`${item?.text || ""} ${item?.title || ""}`).map(softStem);
+  return words.some((word) => word.length > 2 && bag.has(word));
 }
 
 function citationIn(text) {
@@ -596,16 +613,22 @@ export function explainWhy(answer) {
   if (!answer || answer.answered === false || !String(answer.text || "").trim()) {
     return "There was no answer to that, so there is nothing to explain.";
   }
-  const evidence = answer.evidence || [];
-  const blobs = [
-    ...evidence.map((item) => ({ text: item.text || "", source: sourceLabel(item), note: true })),
-    { text: answer.text, source: citationIn(answer.text) || sourceLabel(evidence[0]), note: false }
-  ];
-  const found = blobs.map((item) => ({ ...item, reason: causalSentence(item.text) })).find((item) => item.reason)
-    || blobs.filter((item) => item.note && item.text).map((item) => ({ ...item, reason: sentencesOf(item.text)[0] || "" })).find((item) => item.reason);
-  if (found?.reason && found.source) return `From ${found.source}: ${clip(found.reason, 180)}`;
-  if (found?.reason) return clip(found.reason, 180);
-  const source = sourceLabel(evidence.find((item) => item.text) || evidence[0]) || citationIn(answer.text);
+  const cited = citationIn(answer.text);
+  const related = (answer.evidence || []).filter((item) => item?.text && sameTopic(answer.text, item));
+  const sourceOf = (item) => (item ? sourceLabel(item) : "") || cited;
+  const own = causalSentence(answer.text);
+  const fromNote = related
+    .map((item) => ({ item, reason: causalSentence(item.text) || sentencesOf(item.text)[0] || "" }))
+    .find((row) => row.reason);
+  if (own) {
+    const source = cited || sourceOf(fromNote?.item);
+    return source ? `From ${source}: ${clip(own, 180)}` : clip(own, 180);
+  }
+  if (fromNote?.reason) {
+    const source = sourceOf(fromNote.item);
+    return source ? `From ${source}: ${clip(fromNote.reason, 180)}` : clip(fromNote.reason, 180);
+  }
+  const source = cited || sourceOf(related[0]);
   if (source) return `${source} is the note that answer used, and it does not state a further reason.`;
   return "That answer did not state a reason I can point to, and no source note was attached.";
 }

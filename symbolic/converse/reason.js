@@ -54,7 +54,7 @@ const COUNTER = /\b(one of (?:them|those|these)|one of the|this|that|these|those
 
 function nounNear(clause) {
   const words = String(clause || "").toLowerCase().match(/[a-z']+/g) || [];
-  const skip = new Set("all every each none no the a an of my this that these those is are was were not never but and or to do does did can cannot always here there them one".split(" "));
+  const skip = new Set("all every each none no the a an of my our your their his her its this that these those is are was were not never but and or to do does did can cannot always here there them one".split(" "));
   return words.find((word) => word.length > 2 && !skip.has(word)) || "";
 }
 

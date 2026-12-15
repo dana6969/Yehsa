@@ -269,8 +269,8 @@ function barePointer(text) {
   return words.length === 0;
 }
 
-const PRONOUN = new Set("it that this they them".split(" "));
-const NOT_REFERENT = new Set("fit fits fitting work works working open opens hold holds help helps matter mean means belong belongs last lasts true safe right wrong possible heavy light ready hang hangs squeeze squeezes stay stays ride rides hide hides rest rests sit sits slide slides go goes keep keeps leave leaves put puts move moves carry carries take takes bring brings need needs want wants use uses make makes see sees look looks find finds get gets give gives come comes start starts stop stops run runs walk walks wait waits try tries let lets seem seems sound sounds big small full empty wet dry hot cold drink drinks drinking eat eats eating taste tastes swallow swallows consume consumes".split(" "));
+const PRONOUN = new Set("it that this they them those these".split(" "));
+const NOT_REFERENT = new Set("fit fits fitting work works working open opens hold holds help helps matter mean means belong belongs last lasts long much many soon later often true safe right wrong possible heavy light ready hang hangs squeeze squeezes stay stays ride rides hide hides rest rests sit sits slide slides go goes keep keeps leave leaves put puts move moves carry carries take takes bring brings need needs want wants use uses make makes see sees look looks find finds get gets give gives come comes start starts stop stops run runs walk walks wait waits try tries let lets seem seems sound sounds big small full empty wet dry hot cold drink drinks drinking eat eats eating taste tastes swallow swallows consume consumes".split(" "));
 
 function hasAntecedent(session) {
   return Boolean(session?.entities?.length || session?.subject?.label || session?.focusId || session?.pair?.members?.length);
@@ -287,7 +287,7 @@ export function unresolvedPronoun(text, session) {
   }
   const withoutDeterminer = raw
     .replace(/\b(?:that|which|who)\s+(?:has|have|is|are|was|were|ticks|means)\b/gi, " ");
-  if (!/\b(it|they|them|this|that)\b/i.test(withoutDeterminer)) return false;
+  if (!/\b(it|they|them|this|that|these|those)\b/i.test(withoutDeterminer)) return false;
   const withoutContainer = withoutDeterminer.replace(/\b(?:in|into|on|onto|inside|under|from)\s+(?:my|the|a|an|our|your)\s+[a-z][a-z'-]+(?:\s+[a-z][a-z'-]+)?/gi, " ");
   const nouns = contentTokens(withoutContainer).filter((word) => !PRONOUN.has(word) && !LIGHT.has(word) && !NOT_REFERENT.has(word) && !JUNK.has(word));
   return nouns.length === 0;
@@ -323,7 +323,7 @@ export function resolveReference(text, session) {
       session.focusId = alt.id;
       session.discussedId = alt.id;
       if (session.pair) session.pair.discussedId = alt.id;
-      return { text: rewrite(raw, alt.name), referent: alt.name, clarify: null };
+      return { text: otherQuestion(raw, alt.name, session), referent: alt.name, clarify: null };
     }
     const namedNow = new Set(extractEntities(raw).map((entity) => canonicalId(entity)));
     const pool = candidates(session).filter((entity) => !namedNow.has(entity.id));
@@ -331,7 +331,7 @@ export function resolveReference(text, session) {
     if (!fallback) return { text: raw, referent: null, clarify: "I only have one thing in this conversation, so there isn't another one yet." };
     session.focusId = fallback.id;
     session.discussedId = fallback.id;
-    return { text: rewrite(raw, fallback.name), referent: fallback.name, clarify: null };
+    return { text: otherQuestion(raw, fallback.name, session), referent: fallback.name, clarify: null };
   }
   const namedBook = booksIn(raw)[0] || null;
   if (barePointer(raw) && !candidates(session).length && !namedBook) {
@@ -363,6 +363,15 @@ export function resolveReference(text, session) {
     return { text: rewrite(raw, name), referent: name, clarify: null };
   }
   return { text: raw, referent: null, clarify: null };
+}
+
+function otherQuestion(raw, name, session) {
+  const topic = session?.topic
+    || (session?.subject?.label && !booksIn(session.subject.label).length ? session.subject.label : "");
+  if (topic && !String(name).toLowerCase().includes(String(topic).toLowerCase())) {
+    return `What does ${name} say about ${topic}?`;
+  }
+  return rewrite(raw, name);
 }
 
 function rewrite(raw, name) {

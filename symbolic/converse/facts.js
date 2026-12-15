@@ -34,9 +34,11 @@ function agree(verb, plural) {
 function withDet(det, value) {
   const text = clean(value);
   if (!text) return "";
-  if (ANAPHOR.test(text) || possessive(text) || MONTHS.test(text)) return text;
+  if (ANAPHOR.test(text) || MONTHS.test(text)) return text;
   if (/^(the|a|an)\b/i.test(text)) return text;
+  // A determiner the user said stays, even on a possessive ("the dog's name").
   if (det) return `${det} ${text}`;
+  if (possessive(text)) return text;
   return text;
 }
 
@@ -181,6 +183,12 @@ export function reviseFact(records, meant) {
   if (!record) return null;
   const current = factOf(record);
   const bareValue = isBareValue(next);
+  // A full restatement keeps the user's own words and determiners. It is not spliced onto the old preposition.
+  if (current && parsed && !parsed.anaphor && parsed.subject && parsed.slot !== current.slot && shareCount(parsed.subject, current.subject) > 0) {
+    const fact = { ...parsed, subjectDet: parsed.subjectDet || current.subjectDet || "" };
+    const text = renderFact(fact);
+    if (text) return { record, text, fact };
+  }
   if (current && (parsed?.anaphor || (parsed && (parsed.slot === current.slot || !parsed.subject || shareCount(parsed.subject, current.subject) > 0)) || bareValue)) {
     const replaced = replacementValue(current, parsed, next);
     const fact = {

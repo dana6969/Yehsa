@@ -54,15 +54,28 @@ export function capabilitySummary(meta = {}) {
   return lines.join(" ");
 }
 
+function readableSource(value) {
+  const raw = String(value || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!raw || /^(?:reference|field|note|symbol|kind|facts)$/i.test(raw)) return "";
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
 export function sourceChips(result) {
-  if (Array.isArray(result?.chips) && result.chips.length) return result.chips.map(String).slice(0, 4);
-  const chips = [];
-  if (result?.kind) chips.push(String(result.kind));
-  if (result?.symbol) chips.push(String(result.symbol));
-  for (const hit of result?.hits || []) {
-    if (hit?.symbol) chips.push(String(hit.symbol));
+  if (Array.isArray(result?.chips) && result.chips.length) {
+    return [...new Set(result.chips.map(readableSource).filter(Boolean))].slice(0, 4);
   }
-  return [...new Set(chips.filter(Boolean))].slice(0, 4);
+  const chips = [];
+  for (const hit of result?.hits || []) {
+    const label = readableSource(hit?.title) || readableSource(hit?.source) || readableSource(hit?.symbol);
+    if (label) chips.push(label);
+  }
+  const named = readableSource(typeof result?.source === "string" ? result.source : result?.source?.title);
+  if (named) chips.push(named);
+  if (!chips.length) {
+    const kind = readableSource(result?.symbol) || readableSource(result?.kind);
+    if (kind) chips.push(kind);
+  }
+  return [...new Set(chips)].slice(0, 4);
 }
 
 // Only a real answer to the user's own question gets "Was this useful? Yes / Not quite".
