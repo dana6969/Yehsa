@@ -113,7 +113,8 @@ function BookView({ bookId, startPage, startFind, prefs, setPrefs, onLibrary }) 
       if (!live) return;
       if (migrated !== loaded) await saveReaderPrefs(AsyncStorage, migrated);
       prefsCache = migrated;
-      setPrefs(migrated);
+      // setPrefs is the updater from usePrefs: it calls its argument as a function.
+      setPrefs(() => migrated);
       const saved = pageFromPlace(b, migrated.places?.[bookId]);
       const want = startPage || saved || 1;
       setBook(b);
