@@ -10,7 +10,7 @@ import { navigationSentence } from "./landscape_nav.js";
 import { expandParaphrase } from "./paraphrase.js";
 import { calculate } from "./calculator.js";
 import { scripturePassages, spiritualAnswer } from "./spiritual_answer.js";
-import { routesToSpiritual } from "./spiritual_route.js";
+import { asksNamedScripture, routesToSpiritual } from "./spiritual_route.js";
 import { premiseFlag } from "./premise.js";
 import { safetyAnswer } from "./safety.js";
 import { compoundParts, dictionaryLookup, isEmergency, reassurance, shouldAbstain } from "./answer_gate.js";
@@ -142,7 +142,7 @@ export function ask(input, options = {}) {
     const got = plainBookAnswer(plainBook, loadBundledBook(plainBook.entry.id));
     if (got) return finish(question, emotion, null, { ...got, adapt: false }, options);
   }
-  if (routesToSpiritual(original, question)) {
+  if (asksNamedScripture(original) || routesToSpiritual(original, question)) {
     let spiritual = spiritualAnswer(original);
     if (meaning?.scripture) spiritual = scriptureByMeaning(meaning, original, spiritual, scripturePassages());
     if (!spiritual) return finish(question, emotion, null, { text: null, confidence: "low" }, options);
@@ -200,7 +200,7 @@ export function ask(input, options = {}) {
   const emergency = isEmergency(original) || (meaning ? detectEmergency(meaning, original).emergency : false);
   const premise = premiseFromKnowledge(original, knowledge);
   const note = nav?.sentence || [premise, knowledge?.text].filter(Boolean).join(" ");
-  let base = note || (emotion.understood && meaningInfo?.action !== "abstain" ? emotion.deduction : null);
+  let base = note || null;
   if (note && base && emergency && emotion.understood) base = `${note} ${reassurance()}`;
   if (!base && meaning?.scripture && meaningRoutesScripture(meaning, original)) {
     // The field notes had nothing, and the question reads as a question about the texts.

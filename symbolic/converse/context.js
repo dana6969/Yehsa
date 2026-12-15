@@ -123,6 +123,15 @@ export function noteUser(state, text, intent, limits = limitsOf()) {
     session.focusId = focusId;
     if (!aboutPrevious) session.sourceName = books[0].name;
   } else if (books.length === 1) {
+    const prevId = session.discussedId;
+    const prevName = session.sourceName;
+    if (prevId && prevName && prevId !== books[0].id && booksIn(prevName).length) {
+      session.pair = {
+        members: [{ id: prevId, name: prevName }, { id: books[0].id, name: books[0].name }],
+        discussedId: books[0].id,
+        focusId: books[0].id
+      };
+    }
     session.discussedId = books[0].id;
     session.sourceName = books[0].name;
   } else if (things.length >= 2) {
@@ -261,7 +270,7 @@ function candidates(session) {
   return distinctEntities(session).filter((entity) => ["book", "place", "thing", "person"].includes(entity.kind) && goodName(entity.name));
 }
 
-const LIGHT = new Set("do does did is are was were be work works working help helps matter mean means can could should would will might may that this it they them one other the a an about true".split(" "));
+const LIGHT = new Set("do does did is are was were be work works working help helps matter mean means can could should would will might may that this it they them one other the a an about true too".split(" "));
 
 function barePointer(text) {
   if (!/\b(that|this|it)\b/i.test(text)) return false;
@@ -366,16 +375,19 @@ export function resolveReference(text, session) {
 }
 
 function otherQuestion(raw, name, session) {
+  const source = booksIn(name)[0];
   const topic = session?.topic
     || (session?.subject?.label && !booksIn(session.subject.label).length ? session.subject.label : "");
-  if (topic && !String(name).toLowerCase().includes(String(topic).toLowerCase())) {
-    return `What does ${name} say about ${topic}?`;
+  // Only a real book is asked "what does X say". A lantern or a hat is just the other thing.
+  if (source && topic && !source.name.toLowerCase().includes(String(topic).toLowerCase())) {
+    return `What does ${source.name} say about ${topic}?`;
   }
   return rewrite(raw, name);
 }
 
 function rewrite(raw, name) {
   const label = name;
+  if (/\b(i don't think|i do not think|are you sure|are you certain|does(?:n't| not) sound right)\b/i.test(raw)) return raw;
   if (/^(?:why|how come)\b/i.test(raw)) return `Why ${label}?`;
   if (/\bcompare|differ|difference|versus|vs\.?\b/i.test(raw)) return raw;
   if (/^(?:that|this|it|the other one|that one|this one)\s*[?.!]*$/i.test(raw)) return label;
@@ -387,10 +399,14 @@ function rewrite(raw, name) {
 
 export function compareRewrite(text, session) {
   const raw = String(text || "").replace(/[?.!]+$/, "").trim();
-  if (!/\b(compare|differ|difference|versus|vs\.?)\b/i.test(raw)) return null;
+  if (!/\b(compare|comparison|differ|difference|versus|vs\.?)\b/i.test(raw) && !/^(?:compare|comparison)$/i.test(raw)) return null;
   const named = booksIn(raw);
   const topic = session?.topic
     || (session?.subject?.label && !booksIn(session.subject.label).length ? session.subject.label : "");
+  const pair = (session?.pair?.members || []).filter((member) => booksIn(member?.name || member?.id || "").length);
+  if (named.length < 2 && pair.length >= 2 && (named.length === 0 || /\b(them|those|the two|both)\b/i.test(raw) || /^(?:compare|comparison)$/i.test(raw))) {
+    return `How does ${pair[0].name} compare with ${pair[1].name}${topic ? ` on ${topic}` : ""}?`;
+  }
   const previous = session?.sourceName || "";
   if (named.length === 1 && /\b(that|this|it)\b/i.test(raw)) {
     const book = named[0].name;

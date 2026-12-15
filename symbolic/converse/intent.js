@@ -13,7 +13,7 @@ const ANAPHOR_VERB = /\b(?:that|this)\s+(compare|compared|mean|means|work|works|
 const BARE_ANAPHOR = /^(?:and\s+)?(?:why(?:\s+(?:though|not|is that))?|how come|what makes that so|what about (?:that|it|this)|what about the other one|the other one|that one|this one|it|that|this|what we discussed)\s*[?.!]*$/i;
 const CORRECTION = /^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b/i;
 const CLARIFY = /^(?:what do you mean|can you clarify|could you clarify|come again|which one|huh)\b/i;
-const CHALLENGE = /\b(that can't be right|that cannot be right|are you sure|i disagree|that isn't right|that is not right|that's wrong|that is wrong|you(?:'re| are) wrong|prove it|that seems wrong|that's incorrect|i don't buy that|no way that's right|that does not sound right|that doesn't sound right|doesn't sound right)\b/i;
+const CHALLENGE = /\b(that can't be right|that cannot be right|are you sure|are you certain|you certain|i disagree|that isn't right|that is not right|that's wrong|that is wrong|you(?:'re| are) wrong|prove it|that seems wrong|that's incorrect|i don't buy that|no way that's right|that does not sound right|that doesn't sound right|doesn't sound right|i don't think (?:that(?:'s| is)|this(?:'s| is))? ?right|i do not think (?:that(?:'s| is)|this(?:'s| is))? ?right)\b|\breally\?/i;
 const HYPOTHETICAL = /^(?:if|suppose|assuming|assume|what if|imagine)\b/i;
 const DIRECTION = /^(?:anyway|new topic|never mind|nevermind|back to|let's talk about|lets talk about|forget that topic)\b/i;
 const EXECUTE = /^(?:please\s+)?(?:open|show|go to|take me to|launch|download|navigate|calculate|convert|send|scan|start|plan)\b/i;
@@ -35,6 +35,10 @@ const IDIOMS = [
   { re: /\bhit the sack\b/i, gloss: "go to sleep", literal: "not striking an object" },
   { re: /\bcost(?:s)? an arm and a leg\b/i, gloss: "very expensive", literal: "not an injury" }
 ];
+
+export function isChallenge(text) {
+  return CHALLENGE.test(String(text || ""));
+}
 
 export function idiomOf(text) {
   const raw = String(text || "");

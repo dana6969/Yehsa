@@ -170,3 +170,52 @@ test("a stored answer can be challenged after rememberAnswer keeps the citation"
   assert.doesNotMatch(wrongNote, /fridge|power was out/i);
   assert.match(wrongNote, /did not state a reason/i);
 });
+
+test("the other thing is not asked as a source, and a bare compare uses the two books", () => {
+  let state = step(emptyConverseState(), "The lantern is brighter than the headlamp.").state;
+  const other = step(state, "What about the other one?");
+  assert.equal(other.action, "rewrite");
+  assert.match(other.text, /lantern/i);
+  assert.doesNotMatch(other.text, /what does/i);
+  state = step(emptyConverseState(), "What does the Tao Te Ching say about patience?").state;
+  state = step(state, "What does the Dhammapada say about patience?").state;
+  const compared = step(state, "compare them");
+  assert.equal(compared.action, "rewrite");
+  assert.match(compared.text, /Tao/i);
+  assert.match(compared.text, /Dhammapada/i);
+  assert.match(compared.text, /patience/i);
+  const swapped = step(state, "What about the other one?");
+  assert.equal(swapped.action, "rewrite");
+  assert.match(swapped.text, /Tao/i);
+  assert.match(swapped.text, /patience/i);
+  assert.doesNotMatch(swapped.text, /what does dhammapada say about patience/i);
+});
+
+test("a challenge is not rewritten, a short correction lands, and a dangling it asks", () => {
+  let state = step(emptyConverseState(), "A nosebleed stops with pressure.").state;
+  const doubt = step(state, "Hmm, I don't think that's right.");
+  assert.equal(doubt.action, "reply");
+  assert.doesNotMatch(doubt.text, /nosebleed's right|nosebleed stops is right/i);
+  const certain = step(state, "Really? Are you certain?");
+  assert.equal(certain.action, "reply");
+  assert.match(certain.text, /previous answer|pressure|checked/i);
+  const lost = step(emptyConverseState(), "Is it too heavy to move?");
+  assert.equal(lost.action, "reply");
+  assert.match(lost.text, /what does that refer to/i);
+  state = step(emptyConverseState(), "The spare coil is in the truck.").state;
+  const moved = step(state, "No wait, the grain bin.");
+  assert.equal(moved.action, "reply");
+  assert.match(stored(moved.state, /coil|bin/i).text, /grain bin/i);
+});
+
+test("a named scripture book is not answered from a survival card, and a feeling is not echoed", async () => {
+  const { ask } = await import("./symbolic/ask.js");
+  const bible = ask("Bible on patience");
+  assert.equal(bible.kind, "spiritual");
+  assert.match(bible.text, /Bible|KJV|patience/i);
+  assert.doesNotMatch(bible.text, /survival|long wait/i);
+  const felt = step(emptyConverseState(), "I'm feeling really overwhelmed tonight");
+  assert.equal(felt.action, "reply");
+  assert.match(felt.text, /a lot to carry/i);
+  assert.doesNotMatch(felt.text, /frightening|named-fear|Wording:|overwhelmed tonight/i);
+});

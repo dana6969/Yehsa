@@ -12,7 +12,7 @@ import { parseQuestion } from "./question_parse.js";
 import { expandParaphrase } from "./paraphrase.js";
 import { calculate } from "./calculator.js";
 import { premiseFlag } from "./premise.js";
-import { routesToSpiritual } from "./spiritual_route.js";
+import { asksNamedScripture, routesToSpiritual } from "./spiritual_route.js";
 import { quoteSpiritual } from "./spiritual_quote.js";
 import { compareAnswer, compareQuestion } from "./reasoning/compare_sources.js";
 import { searchPassages } from "./book_search.js";
@@ -249,7 +249,7 @@ export function askField(input, passages, options = {}) {
       });
     }
   }
-  if (routesToSpiritual(raw, question)) {
+  if (asksNamedScripture(raw) || routesToSpiritual(raw, question)) {
     const passages = scriptureList;
     let spiritual = Array.isArray(passages) ? quoteSpiritual(raw, passages) : null;
     if (meaning?.scripture && Array.isArray(passages)) spiritual = scriptureByMeaning(meaning, raw, spiritual, passages);
@@ -308,8 +308,7 @@ export function askField(input, passages, options = {}) {
   const emergency = meaning ? detectEmergency(meaning, raw).emergency : false;
   const premise = premiseFromKnowledge(raw, knowledge);
   const note = nav?.sentence || [premise, knowledge?.text].filter(Boolean).join(" ");
-  const fromFeeling = !note && emotion.understood && meaningInfo?.action !== "abstain" ? emotion.deduction : null;
-  const text = note || fromFeeling;
+  const text = note || null;
   const learnedHit = options.learned ? retrieveLearned(expanded, options.learned) : null;
   if (!text && learnedHit) {
     return fieldResult({

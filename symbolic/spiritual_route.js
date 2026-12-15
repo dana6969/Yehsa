@@ -1,6 +1,16 @@
 // Decide when a question is about the texts, not a field note.
 // No file access, so the phone shell can use the same check.
 import { isExactRef } from "./library/exact_ref.js";
+import { booksIn } from "./converse/context.js";
+
+const SCRIPTURE_IDS = new Set(["book:tao", "book:gita", "book:dhammapada", "book:kybalion", "book:hermetica", "book:barddas", "book:kjv"]);
+
+/** The question names a scripture book as what to read, rather than a field procedure. */
+export function asksNamedScripture(raw) {
+  const text = String(raw || "");
+  if (/\b(how do i|how to|what should i|tourniquet|splint|frostbite|bleeding|dehydration|survival manual|first aid|\batp\b)\b/i.test(text)) return false;
+  return booksIn(text).some((book) => SCRIPTURE_IDS.has(book.id));
+}
 
 export function isFieldLightQuestion(raw) {
   return /\b(daylight|sunlight|hours of light|summer light|winter dark|arctic|tundra|headlamp|camp(?:site)? light|field light|night light)\b/i.test(String(raw || ""));

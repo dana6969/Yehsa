@@ -13,6 +13,7 @@ import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
 import { premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
 import { reflect } from "./reflect.js";
+import { spokenFeeling } from "../emotion_read.js";
 import { clip, contentTokens, stem, titleCase } from "./text.js";
 
 const VERB = {
@@ -68,6 +69,11 @@ export function prepareTurn(text, state, opts = {}) {
   if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
+  const compared = compareRewrite(raw, current.session);
+  if (compared && compared !== raw) {
+    noteUser(current, raw, intent, limits);
+    return { action: "rewrite", text: compared, state: current, intent, meta: stage("resolve") };
+  }
   const aboutMemory = /\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw) || /\bhave you noticed\b|\ba pattern\b|\btend to\b/i.test(raw);
   const known = mentionsStored(current, raw);
   const plain = intent.kind === "explicit_question" || intent.kind === "statement" || intent.kind === "implied_question" || intent.kind === "capability" || intent.kind === "execute";
@@ -110,7 +116,12 @@ export function runTurn(text, state, opts = {}) {
   if (intent.kind === "emotional" && intent.emotional) {
     noteUser(current, raw, intent, limits);
     clock.mark("emotion");
-    return { action: "pass", text: raw, aside: feelingAside(intent.emotional, raw), state: current, intent, meta: { stages: clock.stages, passes: 0 } };
+    const aside = feelingAside(intent.emotional);
+    if (feelingOnly(raw)) {
+      noteReply(current, aside, { stages: clock.stages, passes: 0 }, limits);
+      return { action: "reply", text: aside, state: current, intent, meta: { stages: clock.stages, passes: 0 } };
+    }
+    return { action: "pass", text: raw, aside, state: current, intent, meta: { stages: clock.stages, passes: 0 } };
   }
   if (intent.kind === "direction") return replyDirection(current, raw, intent, limits, started);
   if (intent.kind === "clarification") return replyClarify(current, raw, intent, limits, started);
@@ -287,17 +298,14 @@ function replyFigurative(state, raw, intent, limits, started) {
   }, "reply", limits, started, true);
 }
 
-function feelingAside(emotion, raw) {
-  const name = emotion?.emotion || "";
-  const ack = {
-    fear: "That sounds frightening.",
-    anger: "That sounds hard.",
-    sadness: "That sounds heavy.",
-    care: "That is a kind thing to want.",
-    joy: "Good to hear that."
-  }[name] || "I hear you.";
-  const situation = contentTokens(raw).filter((word) => !["tell", "about"].includes(word)).slice(0, 8).join(" ");
-  return `${ack} I do not have a feeling of my own. If you want help with ${situation || "this"}, say what you need and I will look in the notes on this phone.`;
+const FEELING_WORDS = new Set("feel feeling felt feels really very tonight today overwhelmed overwhelm scared afraid fear fearful anxious anxiety panic sad sadness angry anger mad lonely heartbroken grateful glad hopeful curious wondering love loving i'm im i've ive it's its".split(" "));
+
+function feelingOnly(raw) {
+  return contentTokens(raw).filter((word) => !FEELING_WORDS.has(word)).length === 0;
+}
+
+function feelingAside(emotion) {
+  return spokenFeeling(emotion);
 }
 
 const MEASURE = /\b(finger|fingers|width|widths|mile|miles|meter|meters|kilometer|km|degree|degrees|hour|hours|minute|minutes|percent|pace|paces|cup|cups|contour|contours|gram|grams|ounce|ounces)\b/i;

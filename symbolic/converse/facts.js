@@ -215,7 +215,7 @@ export function correctionBody(text) {
   const raw = clean(text);
   let match = raw.match(/^(?:no[, ]+|nope[, ]+)?(?:i meant|actually|correction)\b[:,]?\s+(.+)$/i);
   if (match) return clean(match[1]);
-  match = raw.match(/^(?:no|nope)\b[:,]\s+(.+)$/i);
+  match = raw.match(/^(?:no|nope)\b(?:\s+wait)?[:,]\s+(.+)$/i);
   if (!match) return null;
   const body = clean(match[1]);
   if (!body || body.split(/\s+/).length > 6) return null;
