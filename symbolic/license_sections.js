@@ -1,4 +1,5 @@
 // Split the third-party notice into sections without dropping any of its text.
+import { APACHE_2_TEXT, MIT_TEXT } from "./oss_licenses.js";
 
 const BUCKETS = [
   ["proprietary", /proprietary|license is a draft|ownership|dana/i],
@@ -19,5 +20,7 @@ export function licenseSections(text) {
     return { bucket, title, body: part.trim() };
   });
   if (intro.trim()) sections.unshift({ bucket: "proprietary", title: "Ownership", body: intro.trim() });
+  sections.push({ bucket: "dependencies", title: "MIT License", body: MIT_TEXT });
+  sections.push({ bucket: "dependencies", title: "Apache License 2.0", body: APACHE_2_TEXT });
   return sections;
 }

@@ -10,7 +10,7 @@ import { capabilitySummary } from "./symbolic/chat_turn.js";
 import { phoneLexical, phoneMedicalSize } from "./symbolic/phone_corpus.js";
 import { THIRD_PARTY_NOTICES } from "./symbolic/third_party_notices.js";
 import { licenseSections } from "./symbolic/license_sections.js";
-import { AskTimeout, answerClock, docMayOverride, productionAsk, structureReply } from "./symbolic/production_ask.js";
+import { AskTimeout, answerClock, docMayOverride, productionAsk, structureReply, withDeadline } from "./symbolic/production_ask.js";
 import { ask } from "./symbolic/ask.js";
 
 test("the device clock is answered before any document lookup", async () => {
@@ -91,6 +91,16 @@ test("license sections keep the notice text and can be searched by bucket", () =
   assert.ok(sections.some((section) => section.bucket === "models"));
   assert.ok(sections.some((section) => section.bucket === "dependencies"));
   assert.ok(joined.length >= THIRD_PARTY_NOTICES.length * 0.9);
+  assert.match(joined, /Permission is hereby granted, free of charge/);
+  assert.match(joined, /Apache License\nVersion 2\.0/);
+  assert.match(joined, /Grant of Patent License/);
+});
+
+test("a long step is stopped at the deadline, not only between steps", async () => {
+  await assert.rejects(
+    () => withDeadline(() => new Promise(() => {}), Date.now() + 40),
+    (err) => err instanceof AskTimeout
+  );
 });
 
 test("a stored fact is still there after a fresh module load of the same file", () => {

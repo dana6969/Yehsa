@@ -20,6 +20,21 @@ export function checkDeadline(deadline) {
   if (deadline && Date.now() > deadline) throw new AskTimeout();
 }
 
+/** Stop a single long step at the same deadline, so the UI is not stuck inside one await. */
+export function withDeadline(work, deadline) {
+  const promise = Promise.resolve().then(work);
+  if (!deadline) return promise;
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.reject(new AskTimeout());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new AskTimeout()), left);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (err) => { clearTimeout(timer); reject(err); }
+    );
+  });
+}
+
 export function answerClock(text, { now = new Date(), timeZone } = {}) {
   if (!CLOCK.test(String(text || ""))) return null;
   const date = now instanceof Date ? now : new Date(now);

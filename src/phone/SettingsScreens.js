@@ -107,7 +107,7 @@ export function DiagnosticsScreen({ onBack, backLabel }) {
   }, []);
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
-      <ScreenHeader title="Ask diagnostics" lead="The last errors kept on this phone, with the stage and the engine. Nothing here is sent." onBack={onBack} backLabel={backLabel} />
+      <ScreenHeader title="Ask diagnostics" lead="Which engine answered each message, and the last errors kept on this phone. Nothing here is sent." onBack={onBack} backLabel={backLabel} />
       {!rows.length ? <Quiet>No diagnostic rows yet.</Quiet> : rows.map((row, index) => (
         <View key={`${row.at}-${index}`} style={styles.row}>
           <Text style={styles.label}>{`${row.engine || "ask"} · ${row.stage || "ask"}`}</Text>

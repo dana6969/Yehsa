@@ -28,7 +28,7 @@ export default function HuntHud({ position, onOpenTool, onOpenWind }) {
     <View style={styles.hud} accessibilityLabel="Hunt view">
       <View style={styles.row}>
         <HudCard label="Legal light" value={cards.legal.value} fresh={legalFresh} onPress={toggle} active={Boolean(open)} />
-        <HudCard label="Wind" value={cards.wind.value} fresh={windFresh} onPress={toggle} active={Boolean(open)} />
+        <HudCard label="Wind" value={cards.wind.value} fresh={windFresh} onPress={() => (onOpenWind ? onOpenWind() : onOpenTool?.("wind"))} active={Boolean(open)} />
         <HudCard label="Deer" value={cards.deer.value} onPress={toggle} active={Boolean(open)} />
       </View>
       {open ? (
@@ -99,9 +99,9 @@ function HudCard({ label, value, fresh, onPress, active }) {
 const styles = themedStyles((c) => ({
   hud: { flex: 1, minHeight: 48 },
   row: { flex: 1, flexDirection: "row", minHeight: 48, borderRadius: 12, overflow: "hidden", backgroundColor: c.surface },
-  card: { flex: 1, minWidth: 48, height: 48, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", borderRightWidth: 1, borderRightColor: c.line },
-  cardValue: { color: c.ink, fontWeight: "700" },
-  cardSub: { lineHeight: 14 },
+  card: { flex: 1, minWidth: 48, minHeight: 48, paddingHorizontal: 6, paddingVertical: 4, alignItems: "center", justifyContent: "center", borderRightWidth: 1, borderRightColor: c.line },
+  cardValue: { color: c.ink, fontWeight: "700", textAlign: "center" },
+  cardSub: {},
   fresh: { flexDirection: "row", alignItems: "center", gap: 3 },
   sheet: { position: "absolute", top: 52, left: 0, right: 0, zIndex: 8, maxHeight: 220, borderWidth: 1, borderRadius: 14, backgroundColor: c.surface, padding: 12 },
   group: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1, marginTop: 6, marginBottom: 6 },

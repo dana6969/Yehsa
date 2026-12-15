@@ -86,7 +86,7 @@ import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
 import ConverseMemoryScreen from "./ConverseMemoryScreen.js";
 import { emptyConverseState, hydrateConverse, prepareTurn, rememberAnswer, serializeConverse } from "../../symbolic/converse/turn.js";
-import { AskTimeout, answerClock, checkDeadline, docMayOverride, structureReply } from "../../symbolic/production_ask.js";
+import { AskTimeout, answerClock, checkDeadline, docMayOverride, structureReply, withDeadline } from "../../symbolic/production_ask.js";
 import { DIAGNOSTICS_KEY, logDiagnostic } from "../../symbolic/diagnostics.js";
 import { AnswerReview, LookupOffer, MISS_OFFER, liveAnswerText } from "./WebLearnCards.js";
 import { DocumentResults } from "./DocumentCards.js";
@@ -1015,6 +1015,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     if (message?.role === "yehsa" && message.text) {
       try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips, hits: message.hits })); } catch { /* the reply still shows */ }
+      if (message.engine) logDiagnostic({ stage: "answer", engine: message.engine, message: "answered" });
     }
     setTimeout(() => threadRef.current?.scrollToEnd?.({ animated: false }), 50);
     return id;
@@ -1748,7 +1749,7 @@ function converseSnapshot() {
             }
           }
           checkDeadline(deadline);
-          const found = await run();
+          const found = await withDeadline(() => run(), deadline);
           if (found?.exact) return { ...found, engine: found.engine || "ask" };
           if (!found?.answered) {
             const reasoned = structureReply(text);
@@ -1756,7 +1757,7 @@ function converseSnapshot() {
           }
           try {
             checkDeadline(deadline);
-            const fromDoc = await documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true });
+            const fromDoc = await withDeadline(() => documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true }), deadline);
             if (fromDoc && docMayOverride(text, found, fromDoc)) return { ...fromDoc, engine: "docs" };
           } catch (err) {
             if (err?.name === "AskTimeout") throw err;
@@ -2160,6 +2161,7 @@ function converseSnapshot() {
         {messages.map((item) => (
           <View key={item.id} style={item.role === "you" ? styles.bubbleYou : styles.bubbleYehsa}>
             {item.role === "yehsa" && item.parts ? <AnswerBody parts={item.parts} /> : <Text style={styles.bubbleText}>{item.text}</Text>}
+            {item.role === "yehsa" && item.engine ? <Text accessibilityLabel={`Answered by ${item.engine}`} style={styles.engineTag}>{item.engine}</Text> : null}
             {item.reasoned && item.reasonResult ? (
               <View style={styles.answerChips} accessibilityRole="radiogroup" accessibilityLabel="Answer length">
                 {[["concise", "Concise"], ["detailed", "Detailed"], ["deep", "Deep"]].map(([depth, label]) => {
@@ -3486,7 +3488,7 @@ const styles = themedStyles((colors) => ({
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: "700", textAlign: "center" },
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
   freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  huntBar: { position: "absolute", left: 8, right: 72, top: 8, height: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  huntBar: { position: "absolute", left: 8, right: 72, top: 8, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
   huntTitle: { width: 72, height: 48, borderRadius: 12, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   huntSos: { position: "absolute", left: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
   huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
@@ -3886,6 +3888,7 @@ const styles = themedStyles((colors) => ({
   bubbleYou: { alignSelf: "flex-end", maxWidth: "86%", backgroundColor: colors.youBubble, borderRadius: 16, padding: 12 },
   bubbleYehsa: { alignSelf: "flex-start", maxWidth: "86%", backgroundColor: colors.yehsaBubble, borderRadius: 16, padding: 12 },
   bubbleText: { color: colors.ink, fontSize: 16, lineHeight: 22 },
+  engineTag: { color: colors.muted, fontSize: 11, marginTop: 6 },
   typing: { color: colors.brass, marginTop: 8 },
   answerTitle: { color: colors.ink, fontSize: 15, fontWeight: "700", marginTop: 4 },
   answerSummary: { fontWeight: "700" },
