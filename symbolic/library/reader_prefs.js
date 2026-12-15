@@ -80,6 +80,9 @@ export function withPlace(prefs, bookId, page, now = Date.now(), book = null) {
     delete next.chapter;
     delete next.offset;
   }
+  // A later page turn must keep the one-time migration, or the next launch shifts the page again.
+  if (prev.migrated) next.migrated = prev.migrated;
+  if (prev.backup) next.backup = prev.backup;
   const places = { ...prefs.places, [bookId]: next };
   const ids = Object.keys(places);
   if (ids.length > MAX_BOOKS) {

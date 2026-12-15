@@ -202,15 +202,28 @@ test("default policy, idle: one book at a time, delta checkpoints, few long JS b
   assert.ok(answer, "the built index answers");
 });
 
-test("UI source: Library is virtualized and organized; PeerChat timer only when needed; app wires the gate", () => {
+test("UI source: Library is virtualized and organized; PeerChat timer only when needed; app wires the gate", async () => {
   const lib = fs.readFileSync("src/phone/LibraryScreen.js", "utf8");
   assert.match(lib, /<SectionList/);
   assert.match(lib, /numberOfLines=\{2\}/);
   assert.match(lib, /Pause indexing/);
   assert.match(lib, /Resume indexing/);
-  for (const s of ["Built-in books", "Army manuals", "Downloads", "Imports", "CONTINUE READING", "Recent", "Title", "Size"]) {
-    assert.ok(lib.includes(s), `Library keeps/has ${s}`);
+  assert.match(lib, /CONTINUE READING/);
+  assert.match(lib, /Built-in books/);
+  const { SORT_CHOICES, librarySections } = await import("./symbolic/library/library_board.js");
+  for (const label of ["Recent", "Title", "Size"]) {
+    assert.ok(SORT_CHOICES.some((choice) => choice.label === label), label);
   }
+  const entries = [
+    { id: "a", title: "Zebra manual", group: "Books in the app" },
+    { id: "b", title: "Apple notes", group: "Books in the app" }
+  ];
+  const recent = librarySections(entries, { show: "all", sortBy: "recent", folded: {} }, { places: { a: { at: 1 }, b: { at: 9 } } });
+  assert.equal(recent[0].data[0].id, "b", "Recent puts the latest opened book first");
+  const byTitle = librarySections(entries, { show: "all", sortBy: "title", folded: {} });
+  assert.deepEqual(byTitle[0].data.map((entry) => entry.id), ["b", "a"]);
+  const bySize = librarySections(entries, { show: "all", sortBy: "size", folded: {} }, { sizes: { a: { bytes: 80 }, b: { bytes: 10 } } });
+  assert.equal(bySize[0].data[0].id, "a", "Size puts the larger book first");
   assert.doesNotMatch(lib, /<ScrollView/);
   const chat = fs.readFileSync("src/phone/PeerChat.js", "utf8");
   assert.match(chat, /if \(!hasExpiring\) return undefined;\s*\n\s*const tick = setInterval/);

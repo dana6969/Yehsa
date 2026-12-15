@@ -25,6 +25,12 @@ function today(now) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** A date written in the question, otherwise the device's calendar day. */
+function dateIn(text, now) {
+  const iso = String(text || "").match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  return iso ? iso[1] : today(now);
+}
+
 function offsetMinutes(now) {
   return -new Date(now).getTimezoneOffset();
 }
@@ -271,7 +277,7 @@ function sunAnswer(text, ctx) {
   if (!where) {
     return { tool: "sun", kind: "need", text: "I need latitude and longitude, or location turned on, for sunrise and sunset. I will not guess a town.", source: "Sun times on this phone", go: { tab: "field", tile: "sun" } };
   }
-  const got = sunText(where, today(ctx.now));
+  const got = sunText(where, dateIn(text, ctx.now));
   return { tool: "sun", kind: got.ok ? "answer" : "need", text: got.text, source: "Sun times on this phone" };
 }
 
@@ -374,7 +380,7 @@ export function decideTool(text, ctx = {}) {
   if (/\b(identify this|what plant is this|camera id|identify a plant)\b/i.test(raw)) {
     return { tool: "camera", kind: "open", text: "The camera gives hints, never a verdict. Nothing is uploaded. Opening Identify.", source: "Identify", go: { tab: "field", tile: "identify" } };
   }
-  if (/\b(blood trail|public land|gmu|game management unit)\b/i.test(raw)) {
+  if (/\b(blood trail|public land|gmu|game management unit)\b/i.test(raw) && /^(?:please\s+)?(?:open|show|go to|turn on|switch on)\b/i.test(raw)) {
     return { tool: "hunt", kind: "open", text: "Those layers are on the Hunt map. Opening it. I won't draw a boundary that isn't in the pack.", source: "Hunt map", go: { tab: "map", request: "hunt" } };
   }
   if (/\b(hunt party|hunting party)\b/i.test(raw)) {
@@ -403,10 +409,12 @@ export function decideTool(text, ctx = {}) {
 
 function splitSteps(text) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
+  const ctx = { inChain: true, now: Date.now() };
+  // "How do I set it and then splint" is one medical question. Split only when every part is a tool.
   const then = raw.split(/\s*,?\s+then\s+|\s+and then\s+/i).map((part) => part.trim()).filter(Boolean);
-  if (then.length > 1) return then;
+  if (then.length > 1 && then.every((part) => decideTool(part, ctx))) return then;
   const and = raw.split(/\s+and\s+/i).map((part) => part.trim()).filter(Boolean);
-  if (and.length === 2 && decideTool(and[0], { inChain: true, now: Date.now() }) && decideTool(and[1], { inChain: true, now: Date.now() })) return and;
+  if (and.length === 2 && and.every((part) => decideTool(part, ctx))) return and;
   return [raw];
 }
 

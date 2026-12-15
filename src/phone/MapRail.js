@@ -22,7 +22,7 @@ function RailButton({ icon, word, label, hint, on, onPress, rotate = 0 }) {
       <View style={rotate ? { transform: [{ rotate: `${rotate}deg` }] } : null}>
         <Ionicons name={icon} size={22} color={on ? colors.brassInk : colors.ink} />
       </View>
-      <Text numberOfLines={1} style={[styles.word, on && styles.wordOn, { fontSize: display.size(10) }]}>{word}</Text>
+      <Text style={[styles.word, on && styles.wordOn, { fontSize: display.size(10), flexShrink: 1 }]}>{word}</Text>
     </Pressable>
   );
 }

@@ -22,7 +22,9 @@ function dropDocsIfChanged() {
 }
 
 export async function libraryEntries() {
-  await documents.load().catch(() => {});
+  // Bundled books do not wait on the sealed document catalog. A stuck read must not hide the Library.
+  const pending = documents.load().catch(() => {});
+  await Promise.race([pending, new Promise((resolve) => setTimeout(resolve, 1500))]);
   dropDocsIfChanged();
   return libraryList({ docs: documents.snapshot().catalog?.docs || [], imported: currentImported() });
 }
@@ -53,7 +55,7 @@ async function build(id) {
 export async function loadBook(id) {
   dropDocsIfChanged();
   if (cache.has(id)) return cache.get(id);
-  const job = build(String(id || "")).catch(() => null);
+  const job = build(String(id || "")).catch(() => build(String(id || "")).catch(() => null));
   cache.set(id, job);
   const book = await job;
   if (!book) cache.delete(id);

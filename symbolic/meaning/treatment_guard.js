@@ -79,6 +79,26 @@ export function isCareNote(symbol) {
 }
 
 // Returns null when the note may be attached, or a short reason when it may not.
+/**
+ * A safety question has to be answered by a note about that subject.
+ * An identification card is not an answer to "can I eat this raw mushroom",
+ * and a rain-collection note is not an answer to whether a stream is safe.
+ */
+export function topicFits(question, knowledge) {
+  if (!knowledge) return true;
+  const q = String(question || "");
+  const blob = `${knowledge.title || ""} ${knowledge.symbol || ""} ${knowledge.text || ""}`.replace(/_/g, " ");
+  const safety = /\b(safe|edible|poisonous|eat|eating|drink|drinking)\b/i.test(q);
+  const genericTitle = new Set("the and for with from woods wood plant plants mushroom mushrooms berry berries herb herbs field note notes this that wild raw safe".split(" "));
+  const titleWords = String(knowledge.title || knowledge.symbol || "").replace(/_/g, " ").split(/\W+/).filter((word) => word.length > 2 && !genericTitle.has(word.toLowerCase()));
+  const namesTitle = titleWords.some((word) => new RegExp(`\\b${word}\\b`, "i").test(q));
+  if (safety && knowledge.kind === "herbology" && !namesTitle && /\b(mushroom|fungus|berry|berries|plant)\b/i.test(q) && !/\b(look like|identify|what is this)\b/i.test(q)) return false;
+  const wantsWaterbody = /\b(stream|creek|brook|river|lake|spring)\b/i.test(q) && /\b(safe|drink|drinking|treat)\b/i.test(q);
+  const aboutSky = /\b(rain|dew|snow|tarp|condenses?)\b/i.test(blob) && !/\b(stream|creek|brook|river|lake|spring)\b/i.test(blob);
+  if (wantsWaterbody && aboutSky) return false;
+  return true;
+}
+
 export function treatmentGuard(question, symbol) {
   if (!isCareNote(symbol)) return null;
   const own = CARE_NOTES[symbol];

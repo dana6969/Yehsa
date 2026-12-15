@@ -10,7 +10,7 @@ import { navigationSentence } from "./landscape_nav.js";
 import { expandParaphrase } from "./paraphrase.js";
 import { calculate } from "./calculator.js";
 import { scripturePassages, spiritualAnswer } from "./spiritual_answer.js";
-import { routesToSpiritual } from "./spiritual_route.js";
+import { asksNamedScripture, routesToSpiritual } from "./spiritual_route.js";
 import { premiseFlag } from "./premise.js";
 import { safetyAnswer } from "./safety.js";
 import { compoundParts, dictionaryLookup, isEmergency, reassurance, shouldAbstain } from "./answer_gate.js";
@@ -19,7 +19,7 @@ import { proposeAgents } from "./agents/host.js";
 import { formatAnswerSource } from "./answer_source.js";
 import { detectEmergency, meaningReply, meaningRoutesScripture } from "./meaning/meaning_layer.js";
 import { scriptureByMeaning } from "./meaning/scripture_meaning.js";
-import { treatmentGuard } from "./meaning/treatment_guard.js";
+import { topicFits, treatmentGuard } from "./meaning/treatment_guard.js";
 import { fieldGuideAnswer } from "./field_guide.js";
 import { stripFiller } from "./answer_polish.js";
 import { expandKnowledge, namedEntryKnowledge, namedNote } from "./entries.js";
@@ -142,7 +142,7 @@ export function ask(input, options = {}) {
     const got = plainBookAnswer(plainBook, loadBundledBook(plainBook.entry.id));
     if (got) return finish(question, emotion, null, { ...got, adapt: false }, options);
   }
-  if (routesToSpiritual(original, question)) {
+  if (asksNamedScripture(original) || routesToSpiritual(original, question)) {
     let spiritual = spiritualAnswer(original);
     if (meaning?.scripture) spiritual = scriptureByMeaning(meaning, original, spiritual, scripturePassages());
     if (!spiritual) return finish(question, emotion, null, { text: null, confidence: "low" }, options);
@@ -174,7 +174,7 @@ export function ask(input, options = {}) {
   const named = namedNote(original);
   if (named?.entry) return finish(question, emotion, null, namedEntryKnowledge(named.entry), options);
   const guide = fieldGuideAnswer(original);
-  if (guide) return finish(question, emotion, null, guide, options);
+  if (guide && topicFits(original, guide)) return finish(question, emotion, null, guide, options);
   const defined = dictionaryLookup(original);
   if (defined) {
     return finish(question, emotion, null, defined, options);
@@ -193,14 +193,14 @@ export function ask(input, options = {}) {
       knowledge = reply.text ? { ...(knowledge || {}), text: reply.text, symbol: reply.symbol, kind: reply.kind, hits: reply.hits } : null;
     }
   } else if (knowledge?.symbol && treatmentGuard(original, knowledge.symbol)) {
-    // Hard rule without the model too: a care note is not attached to an unrelated injury.
     knowledge = null;
   }
+  if (knowledge && !topicFits(original, knowledge)) knowledge = null;
   if (knowledge?.symbol) knowledge = expandKnowledge(knowledge);
   const emergency = isEmergency(original) || (meaning ? detectEmergency(meaning, original).emergency : false);
   const premise = premiseFromKnowledge(original, knowledge);
   const note = nav?.sentence || [premise, knowledge?.text].filter(Boolean).join(" ");
-  let base = note || (emotion.understood && meaningInfo?.action !== "abstain" ? emotion.deduction : null);
+  let base = note || null;
   if (note && base && emergency && emotion.understood) base = `${note} ${reassurance()}`;
   if (!base && meaning?.scripture && meaningRoutesScripture(meaning, original)) {
     // The field notes had nothing, and the question reads as a question about the texts.

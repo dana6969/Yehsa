@@ -2,6 +2,14 @@
 // own reader to the library source.
 export const bookAssetsAvailable = false;
 
-export async function readBookAsset() {
+let readerOverride = null;
+
+/** Tests supply a reader for the real .ybk files. The phone build does not set this. */
+export function setBookAssetReader(fn) {
+  readerOverride = typeof fn === "function" ? fn : null;
+}
+
+export async function readBookAsset(file) {
+  if (readerOverride) return readerOverride(file);
   return null;
 }

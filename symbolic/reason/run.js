@@ -14,7 +14,6 @@ import { locatePage } from "./locate.js";
  *   passageVector(text) -> Float32Array|null
  *   book(readerId) -> Promise<book|null>                       (reader pages for verse quotes)
  *   now() -> ms
- *   deadline: ms on now()'s clock after which vectors are skipped (words only), optional
  * }
  */
 // v6: "what does Wells write about Rome" with two saved Wells documents: the one whose text is about
@@ -45,12 +44,22 @@ export function pickOneOf(plan, lib) {
   return out;
 }
 
+// Vector work is capped by how many calls the plan asks for, not by the clock.
+// A slow phone therefore reads the same passages as an idle one.
+const MAX_VECTOR_CALLS = 256;
+
 export async function runReasoning(planIn, io) {
   const plan = pickOneOf(planIn, io.lib);
   const now = io.now || (() => Date.now());
   const t0 = now();
+  let calls = 0;
+  const allowVector = () => {
+    if (calls >= MAX_VECTOR_CALLS) return false;
+    calls += 1;
+    return true;
+  };
   let qv = null;
-  if (io.queryVector && !(io.deadline && now() > io.deadline)) qv = await io.queryVector(plan.question).catch(() => null);
+  if (io.queryVector && allowVector()) qv = await io.queryVector(plan.question).catch(() => null);
   // Each part of a several-part question gets its own meaning vector, so one part's subject (and the
   // sense of a shared word, "arms" as weapons or as limbs) does not steer the passages read for another.
   let iv = null;
@@ -60,7 +69,7 @@ export async function runReasoning(planIn, io) {
   if (qv && io.queryVector) {
     iv = [];
     for (const it of plan.intents) {
-      if (io.deadline && now() > io.deadline) { iv.push(null); continue; }
+      if (!allowVector()) { iv.push(null); continue; }
       // A part that only points back ("does the Bible agree with it?") is read with what it points to:
       // its quoted line, or the part before.
       const own = new Set(contentStems(it.text));
@@ -82,7 +91,7 @@ export async function runReasoning(planIn, io) {
     for (const it of plan.intents) {
       const map = {};
       for (const [id, theme] of Object.entries(it.themeOf || {})) {
-        if (io.deadline && now() > io.deadline) break;
+        if (!allowVector()) break;
         // eslint-disable-next-line no-await-in-loop
         map[id] = await io.queryVector(theme).catch(() => null);
       }
@@ -94,12 +103,12 @@ export async function runReasoning(planIn, io) {
   const t2 = now();
   const need = gathered.needVectors;
   let embedded = 0;
-  if (qv && need.length && io.passageVectors && !(io.deadline && now() > io.deadline)) {
+  if (qv && need.length && io.passageVectors && allowVector()) {
     await io.passageVectors(need).catch(() => null);
     embedded = need.length;
   }
   // Subject words of a comparison asked in different words ("pride" and "haughty"): one vector each
-  // (a few words, only before the deadline) so the verdict compares the same subject on both sides.
+  // (a few words, inside the step cap) so the verdict compares the same subject on both sides.
   let termSim = null;
   const subjects = new Map();
   if (qv && plan.intents.length) {
@@ -112,10 +121,10 @@ export async function runReasoning(planIn, io) {
       }
     }
   }
-  if (subjects.size >= 2 && io.queryVector && !(io.deadline && now() > io.deadline)) {
+  if (subjects.size >= 2 && io.queryVector && calls < MAX_VECTOR_CALLS) {
     const vec = new Map();
     for (const [t, w] of subjects) {
-      if (io.deadline && now() > io.deadline) break;
+      if (!allowVector()) break;
       // eslint-disable-next-line no-await-in-loop
       const v = await io.queryVector(w).catch(() => null);
       if (v) vec.set(t, v);

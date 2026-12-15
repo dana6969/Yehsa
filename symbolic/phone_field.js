@@ -12,7 +12,7 @@ import { parseQuestion } from "./question_parse.js";
 import { expandParaphrase } from "./paraphrase.js";
 import { calculate } from "./calculator.js";
 import { premiseFlag } from "./premise.js";
-import { routesToSpiritual } from "./spiritual_route.js";
+import { asksNamedScripture, routesToSpiritual } from "./spiritual_route.js";
 import { quoteSpiritual } from "./spiritual_quote.js";
 import { compareAnswer, compareQuestion } from "./reasoning/compare_sources.js";
 import { searchPassages } from "./book_search.js";
@@ -21,7 +21,7 @@ import { formatLearned, retrieveLearned } from "./learned_notes.js";
 import { formatAnswerSource } from "./answer_source.js";
 import { detectEmergency, meaningReply, meaningRoutesScripture } from "./meaning/meaning_layer.js";
 import { scriptureByMeaning } from "./meaning/scripture_meaning.js";
-import { treatmentGuard } from "./meaning/treatment_guard.js";
+import { topicFits, treatmentGuard } from "./meaning/treatment_guard.js";
 import { formatImported, isCareQuestion, retrieveImported } from "./book_import.js";
 import { currentImportIndex, currentImported, currentImportedMeaning } from "./imported_registry.js";
 import { fieldGuideAnswer } from "./field_guide.js";
@@ -196,7 +196,7 @@ export function askField(input, passages, options = {}) {
   // A question that only names a thing gets the note with that exact name (same rule as ask.js).
   const named = namedNote(raw);
   const guide = named?.entry ? null : fieldGuideAnswer(raw);
-  if (guide) {
+  if (guide && topicFits(raw, guide)) {
     return fieldResult({
       settled: true,
       answered: true,
@@ -249,7 +249,7 @@ export function askField(input, passages, options = {}) {
       });
     }
   }
-  if (routesToSpiritual(raw, question)) {
+  if (asksNamedScripture(raw) || routesToSpiritual(raw, question)) {
     const passages = scriptureList;
     let spiritual = Array.isArray(passages) ? quoteSpiritual(raw, passages) : null;
     if (meaning?.scripture && Array.isArray(passages)) spiritual = scriptureByMeaning(meaning, raw, spiritual, passages);
@@ -304,12 +304,12 @@ export function askField(input, passages, options = {}) {
   } else if (knowledge?.symbol && treatmentGuard(raw, knowledge.symbol)) {
     knowledge = null;
   }
+  if (knowledge && !topicFits(raw, knowledge)) knowledge = null;
   if (knowledge?.symbol) knowledge = expandKnowledge(knowledge);
   const emergency = meaning ? detectEmergency(meaning, raw).emergency : false;
   const premise = premiseFromKnowledge(raw, knowledge);
   const note = nav?.sentence || [premise, knowledge?.text].filter(Boolean).join(" ");
-  const fromFeeling = !note && emotion.understood && meaningInfo?.action !== "abstain" ? emotion.deduction : null;
-  const text = note || fromFeeling;
+  const text = note || null;
   const learnedHit = options.learned ? retrieveLearned(expanded, options.learned) : null;
   if (!text && learnedHit) {
     return fieldResult({

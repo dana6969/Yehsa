@@ -544,6 +544,25 @@ export function createDocService(io) {
       await load();
       return body(id);
     },
+    /** Text already on the phone (an import or a test). Nothing is downloaded. */
+    async installText({ title, pages, url = "https://local.invalid/installed" } = {}) {
+      await load();
+      const textPages = (Array.isArray(pages) ? pages : [String(pages || "")]).map((page) => String(page));
+      const sections = buildSections(textPages);
+      const id = newDocId(Date.now());
+      const read = { pages: textPages, title, pageKind: "page", outline: [] };
+      const meta = docMeta({
+        id,
+        candidate: { title, url, query: title || "" },
+        read,
+        bytes: textPages.join("").length,
+        format: "txt",
+        sections
+      });
+      await saveBody(id, { pages: textPages, sections, outline: [], vectors: null, model: null });
+      await saveCatalog(addDocument(catalog, meta));
+      return meta;
+    },
     async rename(id, title) {
       const result = renameDocument(catalog, id, title);
       if (!result.ok) return result;

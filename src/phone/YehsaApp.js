@@ -27,7 +27,7 @@ import { routesToSpiritual } from "../../symbolic/spiritual_route.js";
 import { loadScriptureIndex } from "./scripture_index";
 import { prepareMeaning } from "./meaning_provider";
 import { quoteSpiritual } from "../../symbolic/spiritual_quote.js";
-import { phoneCorpusMeta } from "../../symbolic/phone_corpus.js";
+import { phoneCorpusMeta, phoneLexical, phoneMedicalSize } from "../../symbolic/phone_corpus.js";
 import { courseText, saveSessionWaypoint } from "../../symbolic/phone_land.js";
 import {
   applyConnect,
@@ -84,6 +84,10 @@ import { deleteModelKey, readModelKey, saveModelKey } from "./model_secrets.js";
 import ModelsPane from "./ModelsPane.js";
 import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
+import ConverseMemoryScreen from "./ConverseMemoryScreen.js";
+import { emptyConverseState, hydrateConverse, prepareTurn, rememberAnswer, serializeConverse } from "../../symbolic/converse/turn.js";
+import { AskTimeout, answerClock, checkDeadline, docMayOverride, structureReply, withDeadline } from "../../symbolic/production_ask.js";
+import { DIAGNOSTICS_KEY, logDiagnostic } from "../../symbolic/diagnostics.js";
 import { AnswerReview, LookupOffer, MISS_OFFER, liveAnswerText } from "./WebLearnCards.js";
 import { DocumentResults } from "./DocumentCards.js";
 import { documentIntent, documents, questionVector } from "./documents.js";
@@ -177,7 +181,7 @@ import { SETTINGS_CATEGORIES, TABS, destinationActions, settingsActions, backAct
 import FieldPane from "./FieldPane.js";
 import MorePane from "./MorePane.js";
 import { BooksPane, DownloadArea, HotspotGuide, SatSosGuide, TrustScreen } from "./screens_index.js";
-import { BuildScreen, LicensesScreen, StorageScreen } from "./SettingsScreens.js";
+import { BuildScreen, DiagnosticsScreen, LicensesScreen, StorageScreen } from "./SettingsScreens.js";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CommandSheet from "./CommandSheet.js";
 import DownloadedBooksPane from "./DownloadedBooksPane.js";
@@ -273,6 +277,7 @@ export default function YehsaApp() {
   const [actions, setActions] = useState(null);
   const [models, setModels] = useState(emptyModelSettings);
   const [learned, setLearned] = useState(emptyLearned);
+  const [converse, setConverse] = useState(emptyConverseState);
   const [owner, setOwner] = useState(null);
   const [mesh, setMesh] = useState(initialMeshSession);
   useEffect(() => { loadHunt(); }, []);
@@ -304,8 +309,17 @@ export default function YehsaApp() {
     AsyncStorage.setItem("yehsa.learned.v1", exportLearned(stamped)).catch(() => {});
   }
 
+  function storeConverse(next) {
+    setConverse(next);
+    AsyncStorage.setItem("yehsa.converse.v1", serializeConverse(next)).catch(() => {});
+  }
+
   useEffect(() => {
     let live = true;
+    AsyncStorage.getItem("yehsa.converse.v1").then((raw) => {
+      if (!live || !raw) return;
+      setConverse(hydrateConverse(raw));
+    }).catch(() => {});
     AsyncStorage.getItem("yehsa.learned.v1").then((raw) => {
       if (!live || !raw) return;
       const opened = openLearned(JSON.parse(raw), owner?.installId || null);
@@ -496,6 +510,8 @@ export default function YehsaApp() {
             ownerId={owner?.installId || null}
             learned={learned}
             setLearned={storeLearned}
+            converse={converse}
+            setConverse={storeConverse}
             onActions={setActions}
             onSummary={setAskSummary}
           />
@@ -716,6 +732,16 @@ export default function YehsaApp() {
             <BenchScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
+        {stackOpen("memory") ? (
+          <View {...pane("memory")}>
+            <ConverseMemoryScreen state={converse} onChange={storeConverse} onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
+        {stackOpen("diagnostics") ? (
+          <View {...pane("diagnostics")}>
+            <DiagnosticsScreen onBack={popScreen} backLabel={back} />
+          </View>
+        ) : null}
         <View {...pane("models")}>
           <ModelsPane
             onBack={popScreen}
@@ -794,23 +820,27 @@ export default function YehsaApp() {
           <View style={styles.sosCap} />
           <Text style={styles.sosText}>SOS</Text>
         </Pressable>
-        {peopleChat ? null : TABS.map((item) => {
-          const selected = tab === item.id;
-          return (
-            <Pressable
-              key={item.id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={item.label}
-              onPress={() => setTab(item.id)}
-              style={[styles.tab, webPointer, selected && styles.tabOn]}
-            >
-              <View style={[styles.tabMark, selected && styles.tabMarkOn]} />
-              <Ionicons name={selected ? item.icon : `${item.icon}-outline`} size={22} color={selected ? colors.brassText : colors.muted} />
-              <Text numberOfLines={1} style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
-            </Pressable>
-          );
-        })}
+        {peopleChat ? null : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabScrollContent} keyboardShouldPersistTaps="handled">
+            {TABS.map((item) => {
+              const selected = tab === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={item.label}
+                  onPress={() => setTab(item.id)}
+                  style={[styles.tab, webPointer, selected && styles.tabOn]}
+                >
+                  <View style={[styles.tabMark, selected && styles.tabMarkOn]} />
+                  <Ionicons name={selected ? item.icon : `${item.icon}-outline`} size={22} color={selected ? colors.brassText : colors.muted} />
+                  <Text numberOfLines={1} style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
       </KeyboardHidden>
       </View>
@@ -848,7 +878,7 @@ function sameQuestionKey(text) {
   return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(?:please|can|could|you|me|the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, mapPacks, onActions }) {
+function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, converse, setConverse, mapPacks, onActions }) {
   // Loads the saved "Reasoning across books (experimental)" switch (off until loaded); runAsk reads it.
   useReasoningSetting();
   // Look it up: kept web answers, and the review cards for fresh ones.
@@ -860,6 +890,13 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   const [notes, setNotes] = useState([]);
   const priorRef = useRef(null);
   const threadMem = useRef(newThread());
+  const converseRef = useRef(converse);
+  const asideRef = useRef("");
+  converseRef.current = converse;
+  function commitConverse(next) {
+    converseRef.current = next;
+    setConverse?.(next);
+  }
   // The last document search results, so "summary of kubark" right after "download kubark" offers them.
   const lastFound = useRef(null);
   useEffect(() => {
@@ -972,8 +1009,51 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     messageSeq.current += 1;
     const id = `m-${Date.now()}-${messageSeq.current}`;
     setMessages((current) => [...current, { id, ...message }]);
+    if (message?.role === "yehsa" && asideRef.current && message.text) {
+      message = { ...message, text: `${asideRef.current} ${message.text}` };
+      asideRef.current = "";
+    }
+    if (message?.role === "yehsa" && message.text) {
+      try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips, hits: message.hits })); } catch { /* the reply still shows */ }
+      if (message.engine) logDiagnostic({ stage: "answer", engine: message.engine, message: "answered" });
+    }
     setTimeout(() => threadRef.current?.scrollToEnd?.({ animated: false }), 50);
     return id;
+  }
+
+  function diag(error) {
+  const row = logDiagnostic({ stage: "prepare", engine: "converse", error });
+  AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
+    const list = raw ? JSON.parse(raw) : [];
+    list.push(row);
+    return AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
+  }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
+}
+
+function noteDiagnostic(entry) {
+  const row = logDiagnostic(entry);
+  AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
+    const list = raw ? JSON.parse(raw) : [];
+    list.push(row);
+    return AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
+  }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
+}
+
+function converseSnapshot() {
+    const provider = selectedProvider(models);
+    return {
+      models: { loaded: [], bundled: ["bge-small-en-v1.5-int8"], enabledProvider: provider?.name || null },
+      connectivity: {
+        lookUpEnabled: web?.enabled === true,
+        askPath: web?.enabled === true ? "offline until a missed question is looked up" : "offline",
+        networkOnAsk: false,
+        lastRoute: "local"
+      },
+      sensors: { location: position?.consent === true ? (position.status || "on") : "off" },
+      permissions: gateRef.current?.settings || {},
+      tasks: [],
+      errors: errorRef.current ? [String(errorRef.current)] : []
+    };
   }
 
   // The state for a link-only wildlife page, guessed on this phone from a held position. Nothing is sent.
@@ -1181,27 +1261,34 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         entries: libraryEntriesNow()
       }, compare);
       patchMessage(msg, got
-        ? { text: got.text, source: got.source, chips: sourceChips(got), reader: got.reader, feedbackEligible: false, resultKind: got.kind }
+        ? { text: got.text, source: got.source, chips: sourceChips(got), hits: got.hits, reader: got.reader, feedbackEligible: false, resultKind: got.kind }
         : { text: `I couldn't retrieve a passage from ${names} on this phone for this.` });
       if (got && speak) speakProse(got.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
     }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
   }
 
   function runAsk(raw, { speak, skipReason = false } = {}) {
-    const typed = String(raw ?? "").trim();
-    if (!typed) {
-      setPhase("empty");
-      setNotice("Type a message first.");
+    const said = String(raw ?? "").trim();
+    if (!said) { setPhase("empty"); setNotice("Type a message first."); return; }
+    let prep = null;
+    try {
+      prep = prepareTurn(said, converseRef.current, { snapshot: converseSnapshot() });
+      commitConverse(prep.state);
+    } catch (e) { diag(e); prep = null; }
+    asideRef.current = prep?.action === "reply" ? "" : (prep?.aside || "");
+    if (prep?.action === "reply") {
+      stopProse(); setQuestion(""); setNotice(null); setPhase("ready");
+      pushMessage({ role: "you", text: said });
+      pushMessage({ role: "yehsa", text: prep.text });
       return;
     }
-    // R17: an explicit command ("download X", "navigate to X", "calculate X") binds to its own handler
-    // before any subject engine reads the words (symbolic/intent/action_first.js, docs/intent-routing.md).
+    const typed = prep?.action === "rewrite" ? prep.text : said;
     const bound = preRoute(typed);
     if (bound?.family === "cannot" || bound?.family === "import") {
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: bound.family === "import"
         ? `To bring in a file that is already on this phone, open Library and tap "Import a book or ZIM" (EPUB, TXT or a Kiwix ZIM file). To get a document from the web, say "download" and its title or number.`
@@ -1210,7 +1297,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     }
     if (!preRouteSkips(bound, "map-query") && (/\b(nearest water|show water|where is water)\b/i.test(typed) || /\belevation here\b/i.test(typed))) {
       const kind = /\belevation\b/i.test(typed) ? "elevation" : "water";
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       const proposed = proposeAction(gateRef.current, {
         type: "map-query",
         id: `act-${Date.now()}`,
@@ -1238,7 +1325,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         question: correction.question || typed
       });
       setCorrection(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       const proposed = proposeAction(gateRef.current, {
         type: "save-learned",
         id: `act-${Date.now()}`,
@@ -1262,7 +1349,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       if (social.kind === "go") onGo?.(social.go);
       threadMem.current = { ...threadMem.current, turns: threadMem.current.turns + 1, offer: null };
       setPhase("ready");
@@ -1276,7 +1363,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: routeIntentReply(wantsRoute) });
       onRoute(wantsRoute);
@@ -1308,7 +1395,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         stopProse();
         setQuestion("");
         setNotice(null);
-        pushMessage({ role: "you", text: typed });
+        pushMessage({ role: "you", text: said });
         setPhase("ready");
         pushMessage({ role: "yehsa", ...reasonMessage(got.result) });
         if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
@@ -1320,7 +1407,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const { req } = wantsBook;
       if (wantsBook.ambiguous?.length) {
@@ -1362,7 +1449,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const title = namedDoc.doc.title;
       const msg = pushMessage({ role: "yehsa", text: `Reading "${title}" for this...` });
@@ -1384,7 +1471,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const msg = pushMessage({ role: "yehsa", text: "Reading across the documents, books and notes on this phone. This can take a little while..." });
       allSources(books.passages).then((sources) => {
@@ -1403,7 +1490,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const msg = pushMessage({ role: "yehsa", text: `Finding ${route.section.label}...` });
       loadBook(CONSTITUTION_BOOK_ID).catch(() => null).then((book) => documents.section(effective, { constitutionPages: book?.pages || null })).then((got) => {
@@ -1420,7 +1507,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const msg = pushMessage({ role: "yehsa", text: `Looking for what I've read about ${route.relation.labels.join(" and ")}...` });
       allSources(books.passages).then((sources) => {
@@ -1446,7 +1533,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      const youId = pushMessage({ role: "you", text: typed });
+      const youId = pushMessage({ role: "you", text: said });
       setPhase("ready");
       priorRef.current = { utterance: typed };
       const names = route.plan.sources.map((s) => s.title).join(" and ");
@@ -1473,7 +1560,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       priorRef.current = { utterance: typed };
       const names = route.compare.sources.map((s) => s.title).join(" and ");
@@ -1487,7 +1574,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: bound.object === "part"
         ? `Which book or document? For example "open ${bound.bare} of the Kybalion". Nothing was sent.`
@@ -1499,7 +1586,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       pushMessage({ role: "yehsa", text: "Which document should I look for? Say its title or its number. Nothing was sent." });
       return;
@@ -1508,7 +1595,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("ready");
       const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
@@ -1534,7 +1621,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
       stopProse();
       setQuestion("");
       setNotice(null);
-      pushMessage({ role: "you", text: typed });
+      pushMessage({ role: "you", text: said });
       setPhase("loading");
       const generation = ++askGen.current;
       (async () => {
@@ -1557,7 +1644,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     stopProse();
     setQuestion("");
     setNotice(null);
-    pushMessage({ role: "you", text: typed });
+    pushMessage({ role: "you", text: said });
     if (intent.kind !== "talk" && intent.type !== "ask-model") {
       let card = null;
       if (intent.kind === "action") {
@@ -1596,7 +1683,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           }
         }
         if (isCapabilityQuestion(text)) {
-          return { answered: true, text: capabilitySummary(phoneCorpusMeta), kind: "about", symbol: "capabilities" };
+          return { answered: true, text: capabilitySummary({ ...phoneCorpusMeta, countedHeadwords: phoneLexical().size, countedMedical: phoneMedicalSize(), lookUpEnabled: web?.enabled === true, permissions: gateRef.current?.settings || {} }), kind: "about", symbol: "capabilities", engine: "ask" };
         }
         // "What do you have for army manuals?" lists the library. It is never matched to a field note.
         if (isLibraryQuestion(text)) {
@@ -1620,7 +1707,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             spiritual,
             loadScripturePassages: loadScriptureIndex
           });
-        } catch {
+        } catch (err) {
+          noteDiagnostic({ stage: "meaning", engine: "ask", error: err });
           meaning = null;
         }
         if (!meaning) return lexical;
@@ -1639,30 +1727,51 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         return answerOne(text);
       };
       // Downloaded documents answer after the notes miss, or when the question names one ("in the canning guide").
+      const deadline = Date.now() + 20000;
       const runWithDocs = async () => {
-        // R10: "what does section 3 of the canning guide say": that exact heading in a downloaded document.
-        // An exact place in a Library book ("Tao Te Ching 59:2") is answered from that book, never from a
-        // downloaded document's "Chapter 59".
-        const partRef = isExactRef(text) ? null : parseSectionRef(text);
-        if (partRef) {
-          try {
-            // "article 1 section 8" with no document that has it: the Constitution on the phone.
-            const book = partRef.kind === "article" ? await loadBook(CONSTITUTION_BOOK_ID).catch(() => null) : null;
-            const part = await documents.section(text, { constitutionPages: book?.pages || null });
-            if (part) return part;
-          } catch {
-            // fall through to the notes
-          }
-        }
-        const found = await run();
-        if (found?.exact) return found;
         try {
-          const fromDoc = await documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true });
-          if (fromDoc) return fromDoc;
-        } catch {
-          // Documents are an extra; the notes' answer stands.
+          checkDeadline(deadline);
+          const clock = answerClock(text, { now: new Date() });
+          if (clock) return { answered: true, text: clock, engine: "date-time" };
+          // R10: "what does section 3 of the canning guide say": that exact heading in a downloaded document.
+          // An exact place in a Library book ("Tao Te Ching 59:2") is answered from that book, never from a
+          // downloaded document's "Chapter 59".
+          const partRef = isExactRef(text) ? null : parseSectionRef(text);
+          if (partRef) {
+            try {
+              checkDeadline(deadline);
+              const book = partRef.kind === "article" ? await loadBook(CONSTITUTION_BOOK_ID).catch((err) => { noteDiagnostic({ stage: "section", engine: "docs", error: err }); return null; }) : null;
+              const part = await documents.section(text, { constitutionPages: book?.pages || null });
+              if (part) return { ...part, engine: "docs" };
+            } catch (err) {
+              if (err?.name === "AskTimeout") throw err;
+              noteDiagnostic({ stage: "section", engine: "docs", error: err });
+            }
+          }
+          checkDeadline(deadline);
+          const found = await withDeadline(() => run(), deadline);
+          if (found?.exact) return { ...found, engine: found.engine || "ask" };
+          if (!found?.answered) {
+            const reasoned = structureReply(text);
+            if (reasoned) return { answered: true, text: reasoned.text, engine: "reason", scratch: reasoned.scratch };
+          }
+          try {
+            checkDeadline(deadline);
+            const fromDoc = await withDeadline(() => documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true }), deadline);
+            if (fromDoc && docMayOverride(text, found, fromDoc)) return { ...fromDoc, engine: "docs" };
+          } catch (err) {
+            if (err?.name === "AskTimeout") throw err;
+            noteDiagnostic({ stage: "documents", engine: "docs", error: err });
+          }
+          return found?.answered ? { ...found, engine: found.engine || "ask" } : { ...(found || {}), answered: false, engine: "abstain" };
+        } catch (err) {
+          if (err instanceof AskTimeout || err?.name === "AskTimeout") {
+            noteDiagnostic({ stage: "deadline", engine: "ask", error: err });
+            return { answered: true, text: err.message, engine: "abstain" };
+          }
+          noteDiagnostic({ stage: "ask", engine: "ask", error: err });
+          throw err;
         }
-        return found;
       };
       runWithDocs().then((found) => {
         if (askGen.current !== generation) return;
@@ -1710,6 +1819,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
             feedbackEligible: false,
             chips: sourceChips(result),
             source: result?.source || null,
+            hits: result?.hits || null,
             pictures: answerPictures(pictureManifest, result?.symbol).map((image) => ({
               id: image.id,
               href: imageHref(image.file),
@@ -1759,6 +1869,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
           feedbackEligible: isFeedbackEligible(result),
           chips: sourceChips(result),
           source: result?.source || null,
+          hits: result?.hits || null,
+          engine: result?.engine || "ask",
           pictures: answerPictures(pictureManifest, result?.symbol).map((image) => ({
             id: image.id,
             href: imageHref(image.file),
@@ -1946,6 +2058,16 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
 
   function patchMessage(id, patch) {
     setMessages((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+    if (patch?.text) {
+      try {
+        commitConverse(rememberAnswer(converseRef.current, String(patch.text), {
+          source: patch.source,
+          chips: patch.chips,
+          hits: patch.hits,
+          passages: patch.libraryPassages
+        }));
+      } catch { /* the reply still shows */ }
+    }
   }
 
   // Yehsa's integrated answer: verified passages from the library, added to the answer already on
@@ -2039,6 +2161,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
         {messages.map((item) => (
           <View key={item.id} style={item.role === "you" ? styles.bubbleYou : styles.bubbleYehsa}>
             {item.role === "yehsa" && item.parts ? <AnswerBody parts={item.parts} /> : <Text style={styles.bubbleText}>{item.text}</Text>}
+            {item.role === "yehsa" && item.engine ? <Text accessibilityLabel={`Answered by ${item.engine}`} style={styles.engineTag}>{item.engine}</Text> : null}
             {item.reasoned && item.reasonResult ? (
               <View style={styles.answerChips} accessibilityRole="radiogroup" accessibilityLabel="Answer length">
                 {[["concise", "Concise"], ["detailed", "Detailed"], ["deep", "Deep"]].map(([depth, label]) => {
@@ -3365,7 +3488,7 @@ const styles = themedStyles((colors) => ({
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: "700", textAlign: "center" },
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
   freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  huntBar: { position: "absolute", left: 8, right: 72, top: 8, height: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  huntBar: { position: "absolute", left: 8, right: 72, top: 8, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
   huntTitle: { width: 72, height: 48, borderRadius: 12, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   huntSos: { position: "absolute", left: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
   huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
@@ -3454,7 +3577,11 @@ const styles = themedStyles((colors) => ({
     gap: 4
   },
   pane: {
-    flex: 1
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0
   },
   hidden: {
     display: "none"
@@ -3736,12 +3863,17 @@ const styles = themedStyles((colors) => ({
   helperRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   helperAction: { marginBottom: 0, minHeight: 44, paddingVertical: 8 },
   askChipGo: { color: colors.brassText, fontSize: 15, fontWeight: "700" },
+  tabScroll: { flex: 1 },
+  tabScrollContent: { flexGrow: 1 },
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 64,
     minHeight: 64,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 8
+    paddingVertical: 8,
+    paddingHorizontal: 4
   },
   tabOn: {},
   tabMark: {
@@ -3756,6 +3888,7 @@ const styles = themedStyles((colors) => ({
   bubbleYou: { alignSelf: "flex-end", maxWidth: "86%", backgroundColor: colors.youBubble, borderRadius: 16, padding: 12 },
   bubbleYehsa: { alignSelf: "flex-start", maxWidth: "86%", backgroundColor: colors.yehsaBubble, borderRadius: 16, padding: 12 },
   bubbleText: { color: colors.ink, fontSize: 16, lineHeight: 22 },
+  engineTag: { color: colors.muted, fontSize: 11, marginTop: 6 },
   typing: { color: colors.brass, marginTop: 8 },
   answerTitle: { color: colors.ink, fontSize: 15, fontWeight: "700", marginTop: 4 },
   answerSummary: { fontWeight: "700" },
