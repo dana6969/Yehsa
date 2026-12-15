@@ -341,6 +341,15 @@ function round(value) {
   return Math.round(value * 1000) / 1000;
 }
 
+function noteSharesQuestion(question, note) {
+  const generic = new Set("water safe drink drinks drinking eat eats eating found woods nearby about there their would could should really please".split(" "));
+  const words = String(question || "").toLowerCase().match(/[a-z]{6,}/g) || [];
+  const distinctive = [...new Set(words.filter((word) => !generic.has(word)))];
+  if (!distinctive.length) return true;
+  const hay = `${note?.text || ""} ${note?.symbol || ""} ${note?.title || ""}`.toLowerCase().replace(/_/g, " ");
+  return distinctive.some((word) => hay.includes(word));
+}
+
 function noteHit(note) {
   return { kind: note.kind, symbol: note.symbol, text: note.text, title: noteTitle(note.symbol), source: note.source, score: round(note.score) };
 }
@@ -355,6 +364,12 @@ export function meaningReply(ctx, question, lexical) {
   let symbol = lexical?.symbol || null;
   let kind = lexical?.kind || null;
   let hits = lexical?.hits || [];
+  if (decision.action === "fill" || decision.action === "replace") {
+    if (!noteSharesQuestion(question, decision.note)) {
+      decision.action = "abstain";
+      decision.reason = "note shares no term with the question";
+    }
+  }
   if (decision.action === "abstain") {
     text = null;
     symbol = null;
@@ -366,8 +381,9 @@ export function meaningReply(ctx, question, lexical) {
     kind = decision.note.kind;
     hits = [noteHit(decision.note)];
   }
-  const split = decision.action === "none" && decision.reason === "no question vector" ? null : splitAnswer(ctx, question);
-  if (split) {
+  const splitRaw = decision.action === "none" && decision.reason === "no question vector" ? null : splitAnswer(ctx, question);
+  const split = splitRaw ? splitRaw.filter(({ note }) => noteSharesQuestion(question, note)) : null;
+  if (split && split.length) {
     const covered = (note) => Boolean(text) && text.includes(note.text.slice(0, 60));
     const missing = split.filter(({ note }) => !covered(note.note || note));
     const anchored = split.some(({ note }) => note.symbol === symbol);

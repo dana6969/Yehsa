@@ -14,6 +14,21 @@ export function readSyllogism(text) {
   return { set: match[1], prop: match[2], name: match[3], nameIs: match[4], askName: match[5], askIs: match[6] };
 }
 
+/** Universal plus an instance of it: "every zibble glows when wet; this narf is a zibble." */
+export function modusPonens(text) {
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  const universal = raw.match(/\b(?:if\s+)?(?:every|each|all)\s+([a-z][a-z'-]*)\s+(.+?)(?=\s*(?:\.|;|,?\s+and\s+(?:this|that|the|a)\b)|$)/i);
+  const instance = raw.match(/\b(?:this|that|a|the)\s+([a-z][a-z'-]*)\s+is(?:\s+an|\s+a)?\s+([a-z][a-z'-]*)\b/i);
+  if (!universal || !instance || NEGATION.test(instance[0])) return null;
+  const set = universal[1].toLowerCase();
+  const kind = instance[2].toLowerCase();
+  if (!sameStem(kind, set)) return null;
+  let prop = universal[2].replace(/^(?:a|an|the)\s+/i, "").replace(/[?.!,]+$/, "").trim();
+  prop = prop.replace(/^(?:is|are)\s+(?:a|an)\s+/i, "").replace(/^(?:is|are)\s+/i, "");
+  if (!prop || prop.split(/\s+/).length > 12) return null;
+  return { name: instance[1].toLowerCase(), set, prop };
+}
+
 export function syllogismClaim(text) {
   const read = readSyllogism(text);
   if (!read) return null;
@@ -100,7 +115,10 @@ export function premiseClash(text) {
     const member = /\b(one of (?:them|those|these)|one of the|this|that|these|those)\b/i.test(counter);
     const oneOff = /\bone\b/i.test(counter);
     const named = counter.match(/\b([A-Z][a-z]+)\b/);
-    if (left && (member || oneOff || (right && sameStem(left, right)) || named || NEGATION.test(counter))) {
+    // "This narf is a zibble" affirms the set. A counterexample has to deny the property ("but one is open").
+    const affirmsSet = new RegExp(`\\bis(?:\\s+an|\\s+a)?\\s+(?:an\\s+|a\\s+)?${left}\\b`, "i").test(counter);
+    const denies = NEGATION.test(counter) || /\b(?:but|however|yet|except)\b/i.test(raw);
+    if (left && denies && !affirmsSet && (member || oneOff || (right && sameStem(left, right)) || named)) {
       return {
         noun: left,
         prop: nounNear(universal.slice(universal.toLowerCase().indexOf(left) + left.length)) || "that",
@@ -200,7 +218,7 @@ export function readInputStructure(text) {
 
 export function questionAfterLead(text) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
-  if (readSyllogism(raw) || premiseClash(raw)) return null;
+  if (readSyllogism(raw) || premiseClash(raw) || modusPonens(raw)) return null;
   const match = raw.match(/^(?:anyway|new topic|never mind|nevermind|what if|suppose|supposing|assuming|assume|imagine|if)\b[,:]?\s+(.+)$/i);
   if (!match) return null;
   const rest = match[1].trim();

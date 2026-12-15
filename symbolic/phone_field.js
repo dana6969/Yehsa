@@ -21,7 +21,7 @@ import { formatLearned, retrieveLearned } from "./learned_notes.js";
 import { formatAnswerSource } from "./answer_source.js";
 import { detectEmergency, meaningReply, meaningRoutesScripture } from "./meaning/meaning_layer.js";
 import { scriptureByMeaning } from "./meaning/scripture_meaning.js";
-import { treatmentGuard } from "./meaning/treatment_guard.js";
+import { topicFits, treatmentGuard } from "./meaning/treatment_guard.js";
 import { formatImported, isCareQuestion, retrieveImported } from "./book_import.js";
 import { currentImportIndex, currentImported, currentImportedMeaning } from "./imported_registry.js";
 import { fieldGuideAnswer } from "./field_guide.js";
@@ -196,7 +196,7 @@ export function askField(input, passages, options = {}) {
   // A question that only names a thing gets the note with that exact name (same rule as ask.js).
   const named = namedNote(raw);
   const guide = named?.entry ? null : fieldGuideAnswer(raw);
-  if (guide) {
+  if (guide && topicFits(raw, guide)) {
     return fieldResult({
       settled: true,
       answered: true,
@@ -304,6 +304,7 @@ export function askField(input, passages, options = {}) {
   } else if (knowledge?.symbol && treatmentGuard(raw, knowledge.symbol)) {
     knowledge = null;
   }
+  if (knowledge && !topicFits(raw, knowledge)) knowledge = null;
   if (knowledge?.symbol) knowledge = expandKnowledge(knowledge);
   const emergency = meaning ? detectEmergency(meaning, raw).emergency : false;
   const premise = premiseFromKnowledge(raw, knowledge);

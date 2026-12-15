@@ -19,7 +19,7 @@ import { proposeAgents } from "./agents/host.js";
 import { formatAnswerSource } from "./answer_source.js";
 import { detectEmergency, meaningReply, meaningRoutesScripture } from "./meaning/meaning_layer.js";
 import { scriptureByMeaning } from "./meaning/scripture_meaning.js";
-import { treatmentGuard } from "./meaning/treatment_guard.js";
+import { topicFits, treatmentGuard } from "./meaning/treatment_guard.js";
 import { fieldGuideAnswer } from "./field_guide.js";
 import { stripFiller } from "./answer_polish.js";
 import { expandKnowledge, namedEntryKnowledge, namedNote } from "./entries.js";
@@ -174,7 +174,7 @@ export function ask(input, options = {}) {
   const named = namedNote(original);
   if (named?.entry) return finish(question, emotion, null, namedEntryKnowledge(named.entry), options);
   const guide = fieldGuideAnswer(original);
-  if (guide) return finish(question, emotion, null, guide, options);
+  if (guide && topicFits(original, guide)) return finish(question, emotion, null, guide, options);
   const defined = dictionaryLookup(original);
   if (defined) {
     return finish(question, emotion, null, defined, options);
@@ -193,9 +193,9 @@ export function ask(input, options = {}) {
       knowledge = reply.text ? { ...(knowledge || {}), text: reply.text, symbol: reply.symbol, kind: reply.kind, hits: reply.hits } : null;
     }
   } else if (knowledge?.symbol && treatmentGuard(original, knowledge.symbol)) {
-    // Hard rule without the model too: a care note is not attached to an unrelated injury.
     knowledge = null;
   }
+  if (knowledge && !topicFits(original, knowledge)) knowledge = null;
   if (knowledge?.symbol) knowledge = expandKnowledge(knowledge);
   const emergency = isEmergency(original) || (meaning ? detectEmergency(meaning, original).emergency : false);
   const premise = premiseFromKnowledge(original, knowledge);

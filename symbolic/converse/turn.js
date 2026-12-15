@@ -11,7 +11,7 @@ import { correctionBody, reviseFact } from "./facts.js";
 import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
 import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
-import { premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
+import { modusPonens, premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
 import { reflect } from "./reflect.js";
 import { spokenFeeling } from "../emotion_read.js";
 import { clip, contentTokens, stem, titleCase } from "./text.js";
@@ -66,7 +66,7 @@ export function prepareTurn(text, state, opts = {}) {
     return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
   }
   const intent = interpret(raw);
-  if (premiseClash(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
+  if (premiseClash(raw) || modusPonens(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
   const compared = compareRewrite(raw, current.session);
@@ -97,7 +97,7 @@ export function runTurn(text, state, opts = {}) {
     clock.mark("resolve");
     return { action: "pass", text: raw, state: current, intent, meta: { stages: clock.stages, passes: 0, elapsedMs: clock.stages.reduce((sum, item) => sum + item.ms, 0) } };
   }
-  if (premiseClash(raw) && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return replyHypothetical(current, raw, intent, limits, clock);
+  if ((modusPonens(raw) || premiseClash(raw)) && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return replyHypothetical(current, raw, intent, limits, clock);
   if (isPlacedFact(raw)) return replyAck(current, raw, intent, limits, clock);
   if (correctionBody(raw)) return replyCorrection(current, raw, intent, limits, clock);
   if (unresolvedPronoun(raw, current.session)) {
@@ -365,6 +365,19 @@ function replyHypothetical(state, raw, intent, limits, started) {
     return { action: "pass", text: raw, state, intent, meta: { stages: [{ name: "resolve", ms: nowMs() - began }], passes: 0 } };
   }
   noteUser(state, raw, intent, limits);
+  const follows = modusPonens(raw);
+  if (follows) {
+    const [verb, ...rest] = follows.prop.split(/\s+/);
+    return deliver(state, raw, intent, {
+      claims: [{
+        subject: `The ${follows.name}`,
+        verb,
+        complement: rest.join(" ") || "under those premises",
+        status: "hypothetical",
+        evidence: []
+      }]
+    }, "reply", limits, started, true);
+  }
   const clash = premiseClash(raw);
   if (clash && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) {
     const universal = clash.universal ? `"${clip(clash.universal, 140)}"` : `every ${clash.noun} ${clash.prop}`;

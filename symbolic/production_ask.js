@@ -77,7 +77,7 @@ export function structureReply(text) {
   if (!raw || SURVIVAL.test(raw)) return null;
   if (/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return null;
   const read = readInputStructure(raw);
-  const stated = (read.conditionals || []).filter((item) => enoughWords(item.if) && enoughWords(item.then));
+  const stated = (read.conditionals || []).filter((item) => enoughWords(item.if) && enoughWords(item.then) && !/^(?:and|or|but)\b/i.test(item.then));
   if (!stated.length) return null;
   const lines = [stated.slice(0, 3).map((item) => `If ${item.if}, then ${item.then}.`).join(" ")];
   if (read.causes.length) lines.push(`The stated cause is ${read.causes.slice(0, 2).join("; ")}.`);

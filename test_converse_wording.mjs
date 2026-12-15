@@ -219,3 +219,19 @@ test("a named scripture book is not answered from a survival card, and a feeling
   assert.match(felt.text, /a lot to carry/i);
   assert.doesNotMatch(felt.text, /frightening|named-fear|Wording:|overwhelmed tonight/i);
 });
+
+test("a universal plus an instance derives the instance, and a safety question stays on its subject", async () => {
+  const derived = step(emptyConverseState(), "Every zibble glows when wet. This narf is a zibble. Does the narf glow when wet?");
+  assert.equal(derived.action, "reply");
+  assert.match(derived.text, /narf glows when wet/i);
+  assert.doesNotMatch(derived.text, /does not sit with|clash/i);
+  const led = step(emptyConverseState(), "If every zibble glows when wet, and this narf is a zibble, does the narf glow when wet?");
+  assert.match(led.text, /narf glows when wet/i);
+  assert.doesNotMatch(led.text, /then and this/i);
+  const { ask } = await import("./symbolic/ask.js");
+  const mushroom = ask("Can I eat a raw mushroom I found in the woods?");
+  assert.notEqual(mushroom?.symbol, "hen_of_the_woods");
+  const stream = ask("Is water from a brook safe if I melt snow nearby?");
+  assert.notEqual(stream?.symbol, "guide_water_collect");
+  if (stream?.text) assert.match(stream.text, /brook|stream|treat|boil/i);
+});
