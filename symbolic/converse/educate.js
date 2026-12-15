@@ -5,7 +5,6 @@
 import { BUNDLED_BOOKS, MANUALS } from "../library/library.js";
 import { addEdge } from "./relations.js";
 import { learnCycle } from "./learn.js";
-import { limitsOf } from "./limits.js";
 
 function normTitle(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -63,7 +62,6 @@ function check(lessons) {
 }
 
 export function importLessons(text, state, options = {}) {
-  const limits = limitsOf(options.limits);
   const parsed = parseLessons(text);
   const start = options.start || 0;
   const maxItems = options.maxItems || parsed.lessons.length;
@@ -71,7 +69,6 @@ export function importLessons(text, state, options = {}) {
   let applied = 0;
   const slice = parsed.lessons.slice(start, start + maxItems);
   for (const lesson of slice) {
-    if (Date.now() - (options.startedAt || Date.now()) > limits.timeMs && applied > 0 && options.startedAt) break;
     applyLesson(state, lesson, warnings, options);
     applied += 1;
   }

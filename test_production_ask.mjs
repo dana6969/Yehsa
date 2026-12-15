@@ -132,17 +132,64 @@ test("cold and warm answer times are finite on this host", () => {
   console.log(`latency cold ${coldMs} ms, warm ${warmMs} ms`);
 });
 
-test("the hunt sheet is shared and parcel lines keep a dark halo", () => {
+function maplibreStyleKeys() {
+  const file = "node_modules/@maplibre/maplibre-react-native/lib/module/utils/getStylePropertyType.js";
+  const text = fs.readFileSync(file, "utf8");
+  const body = text.slice(text.indexOf("const STYLE_MAP"), text.indexOf("const STYLE_OVERRIDES"));
+  const keys = [...body.matchAll(/^\s+([A-Za-z]+):/gm)].map((match) => match[1]);
+  assert.ok(keys.includes("lineColor"), "installed MapLibre style list");
+  assert.equal(keys.includes("lineHaloColor"), false);
+  return new Set(keys);
+}
+
+function styleKeysIn(source) {
+  const keys = new Set();
+  for (const block of source.matchAll(/style=\{\{([\s\S]*?)\}\}/g)) {
+    for (const key of block[1].matchAll(/(?<![.\w])([A-Za-z]+)\s*:/g)) keys.add(key[1]);
+  }
+  for (const key of source.matchAll(/\b((?:fill|line|circle|raster|text|icon|symbol|heatmap|hillshade|background)[A-Z][A-Za-z0-9]*)\s*:/g)) {
+    keys.add(key[1]);
+  }
+  return [...keys];
+}
+
+test("the hunt sheet is shared and parcel lines use a valid casing layer", () => {
   const hud = fs.readFileSync("src/phone/HuntHud.js", "utf8");
   const map = fs.readFileSync("src/phone/OfflineMap.native.js", "utf8");
   const rail = fs.readFileSync("src/phone/MapRail.js", "utf8");
+  const roads = fs.readFileSync("symbolic/roads.js", "utf8");
   assert.match(hud, /LEGAL LIGHT/);
   assert.match(hud, /DEER/);
   assert.match(hud, /WIND/);
   assert.equal(hud.includes("numberOfLines={1}"), false);
   assert.equal(rail.includes("numberOfLines={1}"), false);
-  assert.match(map, /lineHaloColor: "#101611"/);
+  assert.match(map, /id="parcel-casing"/);
+  assert.doesNotMatch(map, /lineHalo/);
   assert.match(rail, /SOS|onSos|emergency/i);
+  const allowed = maplibreStyleKeys();
+  const used = [...styleKeysIn(map), ...styleKeysIn(roads)];
+  for (const key of used) assert.ok(allowed.has(key), `${key} is not a MapLibre layer style`);
   const credit = `${fs.readFileSync("src/phone/hunt_map_ui.js", "utf8")}\n${fs.readFileSync("src/phone/SettingsScreens.js", "utf8")}`;
   assert.match(credit, /OpenStreetMap/);
+});
+
+test("the clock answers a weekday and leaves a price question alone", () => {
+  const now = new Date("2026-12-08T15:04:00Z");
+  const zone = "America/New_York";
+  assert.equal(answerClock("what is today's price for a bottle of water", { now, timeZone: zone }), null);
+  assert.match(answerClock("what weekday is it today", { now, timeZone: zone }), /Tuesday/);
+  assert.match(answerClock("What's today's date?", { now, timeZone: zone }), /December/);
+  assert.equal(answerClock("What is the approximate sunrise at 0, 0 on 2026-03-20?", { now, timeZone: zone }), null);
+});
+
+test("premise reasoning needs a stated consequence, not a one-letter split", () => {
+  const rain = structureReply("If it rains for a week, what happens to the trail?");
+  assert.equal(rain, null);
+  const listed = structureReply("Suppose blorks are heavy and every zibble glows. What follows?");
+  assert.equal(listed, null);
+  const city = structureReply("Look up the capital city stored in the landscape notes and navigate there.");
+  assert.equal(city, null);
+  const made = structureReply("If every zibble glows, then the room is bright. What follows?");
+  assert.match(made.text, /If every zibble glows, then the room is bright/);
+  assert.doesNotMatch(made.text, /If e,/);
 });

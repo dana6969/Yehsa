@@ -2,9 +2,11 @@
 // Clock first, then the notes, then premise reasoning for a miss, then a document
 // only when it actually bears on the question. A deadline is checked between stages.
 
-import { questionAfterLead, readInputStructure } from "./converse/reason.js";
+import { readInputStructure } from "./converse/reason.js";
 
-const CLOCK = /\b(?:what(?:'s| is) (?:the )?(?:time|date|day|weekday)|what day is it|what time is it|what(?:'s| is) today(?:'s date)?|what time zone|what timezone|which day is it)\b/i;
+// A real date, time, weekday, or timezone question. "today" alone is not enough:
+// "what is today's price" is not the clock, and "what weekday is it today" is.
+const CLOCK = /\b(?:what(?:'s| is) the (?:time|date|day|weekday)(?: is it)?(?: today)?|what day is it(?: today)?|what time is it(?: now)?|what(?:'s| is) today(?:'s date)|what(?:'s| is) today(?!'s)|what weekday is it(?: today)?|what time ?zone(?: am i in)?|what timezone|which day is it(?: today)?)\b/i;
 const SURVIVAL = /\b(lost|bleeding|bleed|hypotherm|ice|purify|snake|frostbite|dehydrat|tourniquet|woods|drown)\b/i;
 
 export class AskTimeout extends Error {
@@ -50,24 +52,22 @@ export function docMayOverride(question, notes, doc) {
   return overlap >= 0.2 || (named && evidence >= 1);
 }
 
+function enoughWords(text) {
+  return String(text || "").trim().split(/\s+/).filter(Boolean).length >= 2;
+}
+
+/** Premise reasoning only when the user stated a real if/then, not a list of premises and not a how-to. */
 export function structureReply(text) {
   const raw = String(text || "").trim();
   if (!raw || SURVIVAL.test(raw)) return null;
-  if (questionAfterLead(raw) && /\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return null;
+  if (/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) return null;
   const read = readInputStructure(raw);
-  const rich = read.premises.length >= 2 || read.conditionals.length > 0 || read.causes.length > 0;
-  if (!rich || read.entities.length < 1) return null;
-  const lines = [];
-  if (read.conditionals.length) {
-    lines.push(read.conditionals.slice(0, 3).map((item) => `If ${item.if}, then ${item.then}.`).join(" "));
-  }
+  const stated = (read.conditionals || []).filter((item) => enoughWords(item.if) && enoughWords(item.then));
+  if (!stated.length) return null;
+  const lines = [stated.slice(0, 3).map((item) => `If ${item.if}, then ${item.then}.`).join(" ")];
   if (read.causes.length) lines.push(`The stated cause is ${read.causes.slice(0, 2).join("; ")}.`);
   if (read.constraints.length) lines.push(`The constraint is ${read.constraints.slice(0, 2).join("; ")}.`);
   if (read.unknowns.length) lines.push(`Still unknown: ${read.unknowns.slice(0, 2).join("; ")}.`);
-  if (!lines.length && read.premises.length >= 2) {
-    lines.push(`From the premises given: ${read.premises.slice(0, 3).join("; ")}.`);
-  }
-  if (!lines.length) return null;
   lines.push("That follows only from what you just said. It is not stored as a verified fact.");
   return { text: lines.join(" "), scratch: read };
 }

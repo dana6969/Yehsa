@@ -268,6 +268,7 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
         </View>
       ) : null}
       <Quiet>Offline tools available</Quiet>
+      <LibraryCard onPress={() => setOpen("library")} />
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={styles.quickTitle}>Quick access</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Edit favorites" onPress={() => setEditingFav((value) => !value)} style={styles.editFav}>

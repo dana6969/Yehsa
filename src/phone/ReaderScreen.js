@@ -69,12 +69,16 @@ function Highlighted({ text, query, style }) {
 }
 
 function Contents({ book, page, onPick }) {
-  const at = chapterAt(book.chapters, page);
+  const chapters = book.chapters || [];
+  if (!chapters.length) return <Quiet>This book has no chapter list.</Quiet>;
+  const at = chapterAt(chapters, page);
+  const index = at > 3 ? Math.min(at - 2, chapters.length - 1) : 0;
   return (
     <FlatList
-      data={book.chapters}
+      data={chapters}
       keyExtractor={(c, i) => `${i}-${c.page}`}
-      initialScrollIndex={at > 3 ? at - 2 : 0}
+      initialScrollIndex={chapters.length > index ? index : 0}
+      onScrollToIndexFailed={() => {}}
       getItemLayout={(_, i) => ({ length: 56, offset: 56 * i, index: i })}
       renderItem={({ item, index }) => (
         <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, page ${item.page}`} onPress={() => onPick(item.page)} style={({ pressed }) => [styles.tocRow, index === at && styles.tocOn, pressed && styles.pressed]}>
@@ -129,7 +133,7 @@ function BookView({ bookId, startPage, startFind, prefs, setPrefs, onLibrary }) 
 
   useBackLayer(panel != null, () => setPanel(null));
 
-  if (failed) return <View style={styles.listPad}><Quiet live>That book isn't on this phone any more.</Quiet><Action label="Library" onPress={onLibrary} /></View>;
+  if (failed) return <View style={styles.listPad}><Quiet live>That book did not open. Your saved place was left as it was.</Quiet><Action label="Library" onPress={onLibrary} /></View>;
   if (!book) return <View style={styles.listPad}><Quiet live>Opening...</Quiet></View>;
 
   const total = book.pages.length;

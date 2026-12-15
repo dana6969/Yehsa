@@ -10,7 +10,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import VoiceSearchButton from "./VoiceSearchButton.js";
 import { Action, Quiet, ScreenHeader, colors, tokens, useDisplay, themedStyles } from "./ui.js";
-import { libraryEntries, loadBook, forgetBook } from "./library_source.js";
+import { libraryEntries, libraryEntriesNow, loadBook, forgetBook } from "./library_source.js";
 import { openReader, useReaderState } from "./reader_store.js";
 import { documents, useDocuments } from "./documents.js";
 import * as importedBooks from "./imported_books.js";
@@ -22,6 +22,7 @@ import { migrateStoredReaderPrefs } from "../../symbolic/library/reader_migrate.
 import { libraryCapabilities, libraryIndexStatus } from "../../symbolic/library/index_status.js";
 import { formatIndexGate } from "../../symbolic/docs/index_gate.js";
 import { setIndexPaused, setIndexPolicy, useIndexGate } from "./index_gate.js";
+import { LIBRARY_VIEW_KEY, SHOW_CHOICES, SORT_CHOICES, librarySections, readLibraryView } from "../../symbolic/library/library_board.js";
 
 const INDEX_POLICY_CHOICES = [
   { id: "idle", label: "Whenever idle", hint: "Meaning indexes build whenever you're not using the phone, paced. (Default)" },
@@ -30,7 +31,6 @@ const INDEX_POLICY_CHOICES = [
 ];
 
 const webPointer = Platform.OS === "web" ? { cursor: "pointer" } : null;
-const GROUP_ORDER = ["Books in the app", "Army manuals", "Books you imported", "Downloaded documents"];
 
 function confirm(title, message, yes, onYes) {
   if (Platform.OS === "web") {
@@ -91,7 +91,9 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
   const imported = useImportedIndex();
   const gate = useIndexGate();
   const reader = useReaderState();
-  const [entries, setEntries] = useState(null);
+  const [entries, setEntries] = useState(() => {
+    try { return libraryEntriesNow(); } catch { return []; }
+  });
   const [prefs, setPrefs] = useState({ places: {} });
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(null); // { query, running, done, total, hits: [{ entry, pages }] }
@@ -129,26 +131,39 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
   const [sortBy, setSortBy] = useState("recent");
   const [show, setShow] = useState("all");
   const [folded, setFolded] = useState({});
+  const [viewReady, setViewReady] = useState(false);
   const [openRow, setOpenRow] = useState(null);
   const [showIndexOptions, setShowIndexOptions] = useState(false);
-  const groups = useMemo(() => {
-    const list = (entries || []).filter((e) => !words || `${e.title} ${e.author || ""} ${(e.aliases || []).join(" ")}`.toLowerCase().includes(words));
-    return GROUP_ORDER.map((name) => ({ name, items: list.filter((e) => e.group === name) }));
-  }, [entries, words]);
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(LIBRARY_VIEW_KEY).then((raw) => {
+      if (!live) return;
+      const saved = readLibraryView(raw);
+      setShow(saved.show);
+      setSortBy(saved.sortBy);
+      setFolded(saved.folded);
+      setViewReady(true);
+    }).catch(() => { if (live) setViewReady(true); });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (!viewReady) return;
+    AsyncStorage.setItem(LIBRARY_VIEW_KEY, JSON.stringify({ show, sortBy, folded })).catch(() => {});
+  }, [show, sortBy, folded, viewReady]);
   const sections = useMemo(() => {
     const byId = new Map(docList.map((d) => [d.id, d]));
-    const sizeOf = (e) => (e.kind === "document" ? byId.get(e.docId)?.bytes || 0 : 0) || (e.pageCount || 0) * 2000;
-    const recentOf = (e) => Math.max(prefs.places?.[e.id]?.at || 0, e.kind === "document" ? Date.parse(byId.get(e.docId)?.fetchedAt || "") || 0 : 0);
-    const order = {
-      recent: (a, b) => recentOf(b) - recentOf(a) || a.title.localeCompare(b.title),
-      title: (a, b) => a.title.localeCompare(b.title),
-      size: (a, b) => sizeOf(b) - sizeOf(a) || a.title.localeCompare(b.title)
-    }[sortBy];
-    return groups
-      .filter((g) => show === "all" || GROUP_FILTER[show] === g.name)
-      .filter((g) => g.items.length || !words)
-      .map((g) => ({ key: g.name, title: g.name, count: g.items.length, data: folded[g.name] ? [] : [...g.items].sort(order) }));
-  }, [groups, sortBy, show, folded, prefs, docList, words]);
+    const places = {};
+    const sizes = {};
+    for (const entry of entries || []) {
+      places[entry.id] = { at: prefs.places?.[entry.id]?.at || 0 };
+      const meta = entry.kind === "document" ? byId.get(entry.docId) : null;
+      sizes[entry.id] = {
+        bytes: meta?.bytes || 0,
+        recent: meta?.fetchedAt ? Date.parse(meta.fetchedAt) || 0 : 0
+      };
+    }
+    return librarySections(entries, { show, sortBy, folded }, { words, places, sizes });
+  }, [entries, sortBy, show, folded, prefs, docList, words]);
   const last = useMemo(() => {
     const ids = Object.keys(prefs.places || {}).filter((id) => (entries || []).some((e) => e.id === id));
     ids.sort((a, b) => (prefs.places[b].at || 0) - (prefs.places[a].at || 0));
@@ -317,7 +332,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
         <Text style={styles.chipLead}>Sort</Text>
         {SORT_CHOICES.map((c) => <Chip key={c.id} label={c.label} on={sortBy === c.id} onPress={() => setSortBy(c.id)} />)}
       </View>
-      {!entries ? <Quiet>Opening the library…</Quiet> : null}
+      {entries == null ? <Quiet>Opening the library…</Quiet> : null}
     </View>
   );
 
@@ -444,19 +459,6 @@ const SECTION_LABEL = {
   "Downloaded documents": "Downloads",
   "Books you imported": "Imports"
 };
-const GROUP_FILTER = { builtin: "Books in the app", manuals: "Army manuals", downloads: "Downloaded documents", imports: "Books you imported" };
-const SHOW_CHOICES = [
-  { id: "all", label: "All" },
-  { id: "builtin", label: "Built-in" },
-  { id: "manuals", label: "Manuals" },
-  { id: "downloads", label: "Downloads" },
-  { id: "imports", label: "Imports" }
-];
-const SORT_CHOICES = [
-  { id: "recent", label: "Recent" },
-  { id: "title", label: "Title" },
-  { id: "size", label: "Size" }
-];
 
 function Chip({ label, on, onPress }) {
   return (

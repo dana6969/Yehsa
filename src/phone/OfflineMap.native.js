@@ -237,7 +237,9 @@ export default function OfflineMap({
         {parcels?.features?.length ? (
           // Property lines: outlines only, nothing else about the land. Approximate, not a survey.
           <ShapeSource id="parcel-lines" shape={parcels}>
-            <LineLayer id="parcel-line" minZoomLevel={12} style={{ lineColor: "#ffe56a", lineWidth: ["interpolate", ["linear"], ["zoom"], 12, 1.6, 16, 3.2], lineOpacity: 1, lineHaloColor: "#101611", lineHaloWidth: 1.2 }} />
+            {/* A wider dark line underneath. Line layers have no halo paint in MapLibre 10.4. */}
+            <LineLayer id="parcel-casing" minZoomLevel={12} style={{ lineColor: "#101611", lineWidth: ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 5.6], lineOpacity: 1, lineCap: "round", lineJoin: "round" }} />
+            <LineLayer id="parcel-line" minZoomLevel={12} style={{ lineColor: "#ffe56a", lineWidth: ["interpolate", ["linear"], ["zoom"], 12, 1.6, 16, 3.2], lineOpacity: 1, lineCap: "round", lineJoin: "round" }} />
           </ShapeSource>
         ) : null}
         {huntLayers?.gmu?.lines?.features?.length ? (

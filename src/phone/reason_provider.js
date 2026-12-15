@@ -13,8 +13,8 @@ import { loadBook } from "./library_source.js";
 import { embedNotes, prepareMeaning } from "./meaning_provider";
 import { loadScriptureIndex } from "./scripture_index";
 
-// Meaning vectors are skipped (words only) once this much of the budget is gone; the whole answer
-// gives up after REASON_BUDGET_MS so the chat never waits longer than that.
+// Kept so callers and the bench can still name a budget. The answer itself is step-capped
+// inside runReasoning, so a busy phone does not drop vectors and give a different reply.
 export const REASON_VECTOR_MS = 1200;
 export const REASON_BUDGET_MS = 2500;
 
@@ -52,23 +52,21 @@ export function reasonLibrary() {
   return libraryJob;
 }
 
-function timeout(ms) {
-  return new Promise((resolve) => setTimeout(() => resolve(null), ms));
-}
-
 /**
- * The reasoned answer for a routed plan, or null when nothing could be read in time.
+ * The reasoned answer for a routed plan, or null when the library could not be read.
+ * The passages do not depend on how busy the phone is: every vector the plan asks for is embedded,
+ * up to the step cap inside runReasoning. budgetMs is kept so older callers still pass.
  * Returns { result, ms, meaning, embedded } (runReasoning) with result the chat result shape.
  */
 export async function reasonOnPhone(question, plan, { budgetMs = REASON_BUDGET_MS, now = () => Date.now() } = {}) {
   const started = now();
-  const job = (async () => {
+  void budgetMs;
+  try {
     const lib = await reasonLibrary();
     if (!lib) return null;
-    return runReasoning(plan, {
+    const got = await runReasoning(plan, {
       lib,
       now,
-      deadline: started + REASON_VECTOR_MS,
       queryVector: async (text) => {
         const ctx = await prepareMeaning(text, { spiritual: true, loadScripturePassages: loadScriptureIndex });
         if (!ctx) return null;
@@ -82,9 +80,10 @@ export async function reasonOnPhone(question, plan, { budgetMs = REASON_BUDGET_M
       passageVector: (t) => getVector(`p:${t}`),
       book: (id) => loadBook(id)
     });
-  })().catch(() => null);
-  const got = await Promise.race([job, timeout(budgetMs)]);
-  return got ? { ...got, wallMs: now() - started } : null;
+    return got ? { ...got, wallMs: now() - started } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A chat message for a reasoned result: Yehsa's labeled analysis as text, the quotes with Open buttons. */

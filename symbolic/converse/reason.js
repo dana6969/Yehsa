@@ -128,6 +128,48 @@ export function hasAnswerableQuestion(text) {
  */
 const STOP_NOUN = new Set("the a an of to for and or in on at by from with is are was were it this that if then what how why when where who should would could about into after before".split(" "));
 
+function cleanClause(text) {
+  return String(text || "").replace(/\s+/g, " ").replace(/[?.!]+$/, "").trim();
+}
+
+function questionClause(text) {
+  return /^(?:what|how|why|who|when|where|which|does|do|did|is|are|can|could|should|would|will)\b/i.test(String(text || "").trim());
+}
+
+/**
+ * Split "if … then …" on the word then, or on a comma when the part after it is a statement.
+ * A question ("what happens") is not a consequent. The if-clause is never a single letter.
+ */
+function readConditionals(raw) {
+  const out = [];
+  const re = /\bif\s+/gi;
+  let match;
+  while ((match = re.exec(raw))) {
+    const rest = raw.slice(match.index + match[0].length);
+    const thenSplit = rest.match(/^([\s\S]+?)\s*,\s*then\s+([\s\S]+)/i) || rest.match(/^([\s\S]+?)\s+then\s+([\s\S]+)/i);
+    let iff = "";
+    let then = "";
+    let consumed = 0;
+    if (thenSplit) {
+      iff = cleanClause(thenSplit[1]);
+      then = cleanClause(String(thenSplit[2]).replace(/\s+(?:what|how|why|who|when|where|which)\b[\s\S]*$/i, ""));
+      consumed = thenSplit[0].length;
+    } else {
+      const comma = rest.match(/^([^,?;]{3,}?)\s*,\s+([^.;?]{3,}?)(?=[.;?]|$)/);
+      if (comma && !questionClause(comma[2])) {
+        iff = cleanClause(comma[1]);
+        then = cleanClause(comma[2]);
+        consumed = comma[0].length;
+      }
+    }
+    if (iff.split(/\s+/).filter(Boolean).length >= 2 && then.split(/\s+/).filter(Boolean).length >= 2 && !questionClause(then) && !questionClause(iff)) {
+      out.push({ if: iff, then });
+    }
+    if (consumed > 0) re.lastIndex = match.index + match[0].length + consumed;
+  }
+  return out;
+}
+
 /** Entities, premises, causes, constraints, conditionals, and unknowns taken from the words themselves. */
 export function readInputStructure(text) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
@@ -148,9 +190,9 @@ export function readInputStructure(text) {
   }
   const causes = [];
   for (const match of raw.matchAll(/\b(?:because|so that|due to)\s+([^.;]+)/gi)) causes.push(match[1].trim());
-  for (const match of raw.matchAll(/\b([a-z][^,;]{2,40}?)\s+(?:causes|cause|leads to)\s+([^.;]+)/gi)) causes.push(`${match[1].trim()} → ${match[2].trim()}`);
+  for (const match of raw.matchAll(/\b([a-z][^,;.]{2,80})\s+(?:causes|cause|leads to)\s+([^.;]+)/gi)) causes.push(`${match[1].trim()} → ${match[2].trim()}`);
   const constraints = [...raw.matchAll(/\b(?:must|cannot|can't|only if|never|at most|at least)\b[^.;]*/gi)].map((match) => match[0].trim());
-  const conditionals = [...raw.matchAll(/\bif\s+([^,;]+?)\s*,?\s*(?:then\s+)?([^.;]+)/gi)].map((match) => ({ if: match[1].trim(), then: match[2].trim() }));
+  const conditionals = readConditionals(raw);
   const unknowns = [...raw.matchAll(/\b(?:unknown|not known|we don't know|do not know)\b[^.;]*/gi)].map((match) => match[0].trim());
   const premises = clauses.filter((clause) => !/^(?:what|how|why|who|when|where|which|does|do|is|are)\b/i.test(clause) && !/\?\s*$/.test(clause));
   return { entities, premises, causes, constraints, conditionals, unknowns, hypothetical: /\b(if|suppose|assuming|assume|what if|imagine)\b/i.test(raw) };

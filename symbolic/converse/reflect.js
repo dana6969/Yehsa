@@ -8,7 +8,7 @@ export function reflect(draft, context, limits) {
   const maxPasses = Math.max(1, limits?.passes || 1);
   let pass = 0;
   let text = String(draft?.text || "");
-  while (pass < maxPasses && Date.now() - started < (limits?.timeMs || 40)) {
+  while (pass < maxPasses) {
     pass += 1;
     const checks = [];
     const asked = [...new Set((context?.concepts || []).map((word) => String(word).toLowerCase()))];

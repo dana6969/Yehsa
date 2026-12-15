@@ -99,10 +99,12 @@ export function walk(graph, startName, rel, limits = limitsOf()) {
   const paths = [];
   const cycles = [];
   const stack = [{ id: start.id, path: [], seen: new Set([start.id]) }];
-  const started = Date.now();
+  const maxSteps = limits.maxSteps || 4096;
+  let steps = 0;
   let truncated = false;
   while (stack.length) {
-    if (Date.now() - started >= limits.timeMs) {
+    steps += 1;
+    if (steps > maxSteps) {
       truncated = true;
       break;
     }

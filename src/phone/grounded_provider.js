@@ -63,16 +63,14 @@ export function warmLibrary() {
   return libraryJob;
 }
 
-function timeout(ms) {
-  return new Promise((resolve) => setTimeout(() => resolve(null), ms));
-}
-
 /**
- * The library passages for a core answer, or null when nothing grounded is found, the answer kind
- * is one that must stay alone (safety, medical, numbers), or the budget runs out.
+ * The library passages for a core answer, or null when nothing grounded is found or the answer kind
+ * is one that must stay alone (safety, medical, numbers).
+ * Which passages are chosen does not depend on the clock. budgetMs is accepted and ignored.
  * Returns { passages, lead, ms } where passages are composeGrounded quotes.
  */
 export async function libraryPassages(question, core, { budgetMs = GROUNDED_BUDGET_MS, now = () => Date.now(), isStale = () => false, afterRender = null } = {}) {
+  void budgetMs;
   // Settings > Intelligence & Learning > "Also in your library" (on by default). Off: add nothing.
   await loadLibraryPassagesSetting();
   if (!libraryPassagesOn()) return null;
@@ -99,6 +97,6 @@ export async function libraryPassages(question, core, { budgetMs = GROUNDED_BUDG
     const composed = composeGrounded(question, core, { candidates: step.candidates, queryVector, passageVector: (t) => getVector(`p:${t}`) });
     return composed.added ? { passages: composed.quotes, lead: Boolean(composed.lead), composed } : null;
   })().catch(() => null);
-  const got = await Promise.race([job, timeout(budgetMs)]);
+  const got = await job;
   return got ? { ...got, ms: now() - started } : null;
 }

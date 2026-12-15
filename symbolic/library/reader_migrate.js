@@ -28,6 +28,8 @@ export function shiftedReaderPage(bookId, oldPage, pageCount = 0) {
 export function migratePlace(bookId, place, book = null) {
   if (!place || !STRIPPED_FRONT_PAGES[bookId]) return place;
   if (place.migrated === READER_MIGRATION && place.backup) return place;
+  // Do not move a saved page, and do not mark it migrated, until the book text is actually open.
+  if (!book?.pages?.length) return place;
   const backup = place.backup && Number.isInteger(place.backup.page)
     ? { page: place.backup.page, at: Number(place.backup.at) || 0 }
     : { page: place.page, at: Number(place.at) || 0 };

@@ -820,23 +820,27 @@ export default function YehsaApp() {
           <View style={styles.sosCap} />
           <Text style={styles.sosText}>SOS</Text>
         </Pressable>
-        {peopleChat ? null : TABS.map((item) => {
-          const selected = tab === item.id;
-          return (
-            <Pressable
-              key={item.id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={item.label}
-              onPress={() => setTab(item.id)}
-              style={[styles.tab, webPointer, selected && styles.tabOn]}
-            >
-              <View style={[styles.tabMark, selected && styles.tabMarkOn]} />
-              <Ionicons name={selected ? item.icon : `${item.icon}-outline`} size={22} color={selected ? colors.brassText : colors.muted} />
-              <Text numberOfLines={1} style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
-            </Pressable>
-          );
-        })}
+        {peopleChat ? null : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabScrollContent} keyboardShouldPersistTaps="handled">
+            {TABS.map((item) => {
+              const selected = tab === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={item.label}
+                  onPress={() => setTab(item.id)}
+                  style={[styles.tab, webPointer, selected && styles.tabOn]}
+                >
+                  <View style={[styles.tabMark, selected && styles.tabMarkOn]} />
+                  <Ionicons name={selected ? item.icon : `${item.icon}-outline`} size={22} color={selected ? colors.brassText : colors.muted} />
+                  <Text numberOfLines={1} style={[styles.tabText, selected && styles.tabTextOn]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
       </KeyboardHidden>
       </View>
@@ -3571,7 +3575,11 @@ const styles = themedStyles((colors) => ({
     gap: 4
   },
   pane: {
-    flex: 1
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0
   },
   hidden: {
     display: "none"
@@ -3853,12 +3861,17 @@ const styles = themedStyles((colors) => ({
   helperRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   helperAction: { marginBottom: 0, minHeight: 44, paddingVertical: 8 },
   askChipGo: { color: colors.brassText, fontSize: 15, fontWeight: "700" },
+  tabScroll: { flex: 1 },
+  tabScrollContent: { flexGrow: 1 },
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 64,
     minHeight: 64,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 8
+    paddingVertical: 8,
+    paddingHorizontal: 4
   },
   tabOn: {},
   tabMark: {
