@@ -235,3 +235,20 @@ test("a universal plus an instance derives the instance, and a safety question s
   assert.notEqual(stream?.symbol, "guide_water_collect");
   if (stream?.text) assert.match(stream.text, /brook|stream|treat|boil/i);
 });
+
+test("the same questions stay identical when time passes, and meaning uses one thread", async () => {
+  const { ask } = await import("./symbolic/ask.js");
+  const { meaningSessionOptions } = await import("./symbolic/meaning/embed_node.js");
+  const questions = [
+    "how do I stop heavy bleeding",
+    "Bible on patience",
+    "Every zibble glows when wet. This narf is a zibble."
+  ];
+  const first = questions.map((question) => ask(question)?.text || "");
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const second = questions.map((question) => ask(question)?.text || "");
+  assert.deepEqual(second, first);
+  const options = meaningSessionOptions();
+  if (!process.env.YEHSA_MEANING_THREADS) assert.equal(options.intraOpNumThreads, 1);
+  assert.equal(options.interOpNumThreads, 1);
+});

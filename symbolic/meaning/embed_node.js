@@ -15,6 +15,17 @@ export function modelAvailable() {
   return !process.env.YEHSA_MEANING_OFF && fs.existsSync(MODEL_PATH);
 }
 
+/** One thread unless YEHSA_MEANING_THREADS is set. Extra threads change float order between runs. */
+export function meaningSessionOptions() {
+  const asked = Number(process.env.YEHSA_MEANING_THREADS);
+  const threads = Number.isInteger(asked) && asked > 0 ? asked : 1;
+  return {
+    graphOptimizationLevel: "all",
+    intraOpNumThreads: threads,
+    interOpNumThreads: 1
+  };
+}
+
 export function loadNodeEmbedder(modelPath = MODEL_PATH) {
   if (pending) return pending;
   pending = (async () => {
@@ -25,10 +36,7 @@ export function loadNodeEmbedder(modelPath = MODEL_PATH) {
     } catch {
       return null;
     }
-    const session = await ort.InferenceSession.create(modelPath, {
-      graphOptimizationLevel: "all",
-      intraOpNumThreads: Number(process.env.YEHSA_MEANING_THREADS) || 2
-    });
+    const session = await ort.InferenceSession.create(modelPath, meaningSessionOptions());
     return createEmbedder({ ort, session });
   })().catch(() => null);
   return pending;
