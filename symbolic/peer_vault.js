@@ -254,11 +254,19 @@ export function createPeerVault(adapter) {
       }
       return this.exportBackup(session.identity, passphrase, params);
     },
-    async adoptImported(identity) {
+    async adoptImported(identity, { replace = false } = {}) {
+      // Reopening this phone's own backup must never invalidate its history key.
+      const current = await this.loadIdentity();
+      const fields = ["boxPublic", "boxSecret", "signPublic", "signSecret"];
+      if (fields.every(k => current?.[k] && current[k] === identity[k])) {
+        return { ok: true, unchanged: true, identity: current };
+      }
+      if (!replace) return { ok: false, needsConfirmation: true };
+
       await adapter.deleteData(HISTORY);
       await adapter.deleteSecret(HISTORY_KEY);
       await writeIdentity(identity);
-      return identity;
+      return { ok: true, unchanged: false, identity };
     }
   };
 }

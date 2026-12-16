@@ -177,3 +177,24 @@ test("a copied directory cannot unwrap the identity or the history", async () =>
   assert.match(attestationStatus().proves, /TEE or StrongBox/);
   assert.doesNotMatch(fs.readFileSync("symbolic/clone_guard.js", "utf8"), /getAndroidId\s*\(/);
 });
+
+test("checking a backup preserves keys and readable history until explicit replacement", async () => {
+  const adapter = memoryAdapter();
+  const vault = createPeerVault(adapter);
+  const { identity } = await vault.loadOrCreate();
+  const history = { messages: [{ text: "keep this" }], peers: {} };
+  await vault.saveHistory(history);
+  const fast = { N: 1024, r: 8, p: 1, dkLen: 32 };
+  const backup = vault.exportBackup(identity, "backup test", fast);
+  const opened = vault.importBackup(backup.file, "backup test", { approved: true }, fast);
+  const same = await vault.adoptImported(opened.identity, { replace: true });
+  assert.equal(same.unchanged, true);
+  assert.deepEqual(await createPeerVault(adapter).loadHistory(), history);
+  const other = generateIdentity();
+  assert.equal((await vault.adoptImported(other)).needsConfirmation, true);
+  assert.deepEqual(await vault.loadIdentity(), identity);
+  assert.deepEqual(await vault.loadHistory(), history);
+  assert.equal((await vault.adoptImported(other, { replace: true })).unchanged, false);
+  assert.deepEqual(await vault.loadIdentity(), other);
+  assert.equal(await vault.loadHistory(), null);
+});

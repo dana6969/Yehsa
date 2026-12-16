@@ -105,10 +105,12 @@ export async function exportPeerBackup(passphrase) {
   return vault.exportBackup(identity, passphrase);
 }
 
-export async function importPeerBackup(file, passphrase, { approved } = {}) {
+export async function importPeerBackup(file, passphrase, { approved, replace = false } = {}) {
   const opened = vault.importBackup(file, passphrase, { approved });
   if (!opened.ok) return opened;
-  await vault.adoptImported(opened.identity);
+  const result = await vault.adoptImported(opened.identity, { replace });
+  if (!result.ok) return result;
+  if (result.unchanged) return { ...result, warning: "This phone already has this identity. Your keys and chats are unchanged." };
   session = Promise.resolve({ identity: opened.identity, created: false });
   return opened;
 }
