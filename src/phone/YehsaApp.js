@@ -204,6 +204,7 @@ function AskPane({ session, owner, active }) {
   const pointerUsed = useRef(false);
   const liveRef = useRef(true);
   const askGen = useRef(0);
+  const micGen = useRef(0);
   const activeRef = useRef(active);
   phaseRef.current = phase;
   activeRef.current = active;
@@ -214,6 +215,9 @@ function AskPane({ session, owner, active }) {
   }
 
   function abortMic() {
+    micGen.current++;
+    startingRef.current = false;
+    finishing.current = false;
     const handle = handleRef.current;
     handleRef.current = null;
     pendingStop.current = false;
@@ -230,6 +234,7 @@ function AskPane({ session, owner, active }) {
 
   useEffect(() => {
     let live = true;
+    liveRef.current = true;
     probeVoice().then((plan) => {
       if (live) setVoicePlan(plan);
     }).catch(() => {
@@ -238,6 +243,7 @@ function AskPane({ session, owner, active }) {
     return () => {
       live = false;
       liveRef.current = false;
+      askGen.current++;
       abortRef.current();
       stopProse();
     };
@@ -245,12 +251,16 @@ function AskPane({ session, owner, active }) {
 
   useEffect(() => {
     if (active) return undefined;
+    askGen.current++;
+    setPhase((current) => current === "loading" ? "idle" : current);
+    setVoiceNote(null);
     abortRef.current();
     stopProse();
     return undefined;
   }, [active]);
 
   function runAsk(raw, { speak } = {}) {
+    const generation = ++askGen.current;
     const text = String(raw ?? "").trim();
     if (!text) {
       setPhase("empty");
@@ -263,7 +273,6 @@ function AskPane({ session, owner, active }) {
     setQuestion(text);
     setPhase("loading");
     setNotice(null);
-    const generation = ++askGen.current;
     setTimeout(() => {
       if (askGen.current !== generation) return;
       const run = async () => {
@@ -317,12 +326,14 @@ function AskPane({ session, owner, active }) {
   }
 
   function ask() {
+    abortMic();
     setVoiceNote(null);
     runAsk(question);
   }
 
   function finishListen() {
     if (finishing.current) return;
+    const sessionId = micGen.current;
     finishing.current = true;
     const handle = handleRef.current;
     handleRef.current = null;
@@ -330,6 +341,7 @@ function AskPane({ session, owner, active }) {
     setGestureBoth({ phase: "idle", pressedAt: null, action: "none" });
     const afterStop = handle?.stop ? handle.stop() : Promise.resolve(heardRef.current);
     Promise.resolve(afterStop).then((stopped) => {
+      if (sessionId !== micGen.current) return;
       finishing.current = false;
       if (!liveRef.current || activeRef.current === false) return;
       const text = stopped || heardRef.current;
@@ -341,8 +353,9 @@ function AskPane({ session, owner, active }) {
       setVoiceNote(null);
       runAsk(decision.text, { speak: true });
     }).catch(() => {
+      if (sessionId !== micGen.current) return;
       finishing.current = false;
-      if (!liveRef.current) return;
+      if (!liveRef.current || !activeRef.current) return;
       const decision = submitHeard(heardRef.current, errorRef.current);
       if (decision.submit) runAsk(decision.text, { speak: true });
       else if (decision.notice) setVoiceNote(decision.notice);
@@ -351,6 +364,8 @@ function AskPane({ session, owner, active }) {
 
   function beginListen({ lock, pressedAt }) {
     if (startingRef.current || voicePlan?.route === "none" || voicePlan?.route == null || phaseRef.current === "loading") return;
+    if (finishing.current) return;
+    const sessionId = ++micGen.current;
     startingRef.current = true;
     pendingStop.current = false;
     errorRef.current = null;
@@ -364,19 +379,21 @@ function AskPane({ session, owner, active }) {
     Promise.resolve(openMic({
       onDevice: voicePlan?.onDevice === true,
       onTranscript: (text) => {
+        if (sessionId !== micGen.current || !activeRef.current) return;
         heardRef.current = text;
         if (liveRef.current) setQuestion(text);
       },
       onError: (code) => {
+        if (sessionId !== micGen.current || !activeRef.current) return;
         errorRef.current = code;
       },
       onEnd: (text) => {
+        if (sessionId !== micGen.current || !activeRef.current) return;
         if (text) heardRef.current = text;
         if (gestureRef.current.phase === "locked") finishListen();
       }
     })).then((handle) => {
-      startingRef.current = false;
-      if (!liveRef.current || activeRef.current === false) {
+      if (sessionId !== micGen.current || !liveRef.current || !activeRef.current) {
         try {
           handle?.abort?.();
         } catch {
@@ -384,6 +401,7 @@ function AskPane({ session, owner, active }) {
         }
         return;
       }
+      startingRef.current = false;
       if (!handle?.started) {
         setGestureBoth({ phase: "idle", pressedAt: null, action: "none" });
         setVoiceNote(handle?.reason || recognitionErrorNotice(handle?.code || "service-not-allowed"));
@@ -399,6 +417,7 @@ function AskPane({ session, owner, active }) {
         setGestureBoth(reduceVoiceGesture(gestureRef.current, { type: "hearing" }));
       }
     }).catch(() => {
+      if (sessionId !== micGen.current) return;
       startingRef.current = false;
       setGestureBoth({ phase: "idle", pressedAt: null, action: "none" });
       setVoiceNote(recognitionErrorNotice("service-not-allowed"));
@@ -462,7 +481,17 @@ function AskPane({ session, owner, active }) {
       <Field
         label="Question"
         value={question}
-        onChangeText={setQuestion}
+        onChangeText={(text) => {
+          askGen.current++;
+          abortMic();
+          stopProse();
+          setVoiceNote(null);
+          setQuestion(text);
+          setPhase("idle");
+          setAnswer(null);
+          setCue(null);
+          setNotice(null);
+        }}
         placeholder="How do I carry drinking water?"
         multiline
       />
@@ -734,7 +763,7 @@ function PositionPane({ position, setPosition, onConsent }) {
     try {
       const reading = await readPlatformFix();
       setPosition((current) => (
-        current.consent === true ? applySatelliteReading(current, reading) : initialPosition()
+        applySatelliteReading(current, reading, position)
       ));
     } finally {
       setListening(false);

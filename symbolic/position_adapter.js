@@ -26,7 +26,10 @@ function heldFix(fix) {
  * A failed read leaves an existing consented lock in place.
  * shared stays false: transmitting is a separate step.
  */
-export function applySatelliteReading(state, reading) {
+export function applySatelliteReading(state, reading, requestedAt = state) {
+  // Position updates are immutable. A replacement means the user changed
+  // the lock or consent while the provider was still resolving.
+  if (state !== requestedAt) return state;
   const current = state || initialPosition();
   if (current.consent !== true) {
     return {

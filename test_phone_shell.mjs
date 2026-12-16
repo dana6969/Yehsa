@@ -283,10 +283,19 @@ test("satellite lock follows the provider and never locks without consent", () =
   assert.match(blocked.note, /opt-in/);
 
   const consented = setConsent(start, true);
+  const delayed = { route: "expo-location", fix: { latitude: 1, longitude: 2, accuracy: 8 } };
+  assert.equal(applySatelliteReading(consented, delayed, consented).status, "locked");
+  const revoked = setConsent(consented, false);
+  const restored = setConsent(revoked, true);
+  for (const changed of [revoked, restored, unlockPosition(consented)]) {
+    assert.equal(applySatelliteReading(changed, delayed, consented), changed);
+  }
+
   const expoFix = applySatelliteReading(consented, {
     route: "expo-location",
     fix: { latitude: 45.1, longitude: -69.2, accuracy: 8, altitude: 12 }
   });
+  assert.equal(applySatelliteReading(expoFix, delayed, consented), expoFix);
   assert.equal(expoFix.status, "locked");
   assert.equal(expoFix.source, "expo-location");
   assert.equal(expoFix.shared, false);
