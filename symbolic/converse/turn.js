@@ -116,7 +116,12 @@ export function runTurn(text, state, opts = {}) {
   if (intent.kind === "emotional" && intent.emotional) {
     noteUser(current, raw, intent, limits);
     clock.mark("emotion");
-    const aside = feelingAside(intent.emotional);
+    // Keep the practical concern when acknowledging fear, without quoting the user.
+    const worriedAboutGettingLost = intent.emotional.emotion === "fear"
+      && /\b(?:getting|becoming|being|get|am) lost\b/i.test(raw);
+    const aside = worriedAboutGettingLost
+      ? "That sounds frightening. I do not have a feeling of my own. Worried you might be lost? Stop somewhere safe and take a moment to get oriented."
+      : feelingAside(intent.emotional);
     if (feelingOnly(raw)) {
       noteReply(current, aside, { stages: clock.stages, passes: 0 }, limits);
       return { action: "reply", text: aside, state: current, intent, meta: { stages: clock.stages, passes: 0 } };

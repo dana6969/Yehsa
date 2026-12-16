@@ -117,7 +117,17 @@ export function premiseClash(text) {
     const named = counter.match(/\b([A-Z][a-z]+)\b/);
     // "This narf is a zibble" affirms the set. A counterexample has to deny the property ("but one is open").
     const affirmsSet = new RegExp(`\\bis(?:\\s+an|\\s+a)?\\s+(?:an\\s+|a\\s+)?${left}\\b`, "i").test(counter);
-    const denies = NEGATION.test(counter) || /\b(?:but|however|yet|except)\b/i.test(raw);
+    // Two sentences may imply a contrast without "but". Require the same
+    // subject and incompatible properties, not merely two different words.
+    const property = clause => clause.match(/\b(?:is|are)\s+([a-z]+)[,.!]?$/i)?.[1].toLowerCase();
+    const a = property(universal);
+    const b = property(counter);
+    const conflicts = a && b && a !== b
+      && /^(?:all|every|each)\b/i.test(universal)
+      && (sameStem(left, right) || /^one of them\b/i.test(counter))
+      && ["red orange yellow green blue purple black white", "sharp dull", "wet dry", "open closed"]
+        .some(group => group.split(" ").includes(a) && group.split(" ").includes(b));
+    const denies = conflicts || NEGATION.test(counter) || /\b(?:but|however|yet|except)\b/i.test(raw);
     if (left && denies && !affirmsSet && (member || oneOff || (right && sameStem(left, right)) || named)) {
       return {
         noun: left,

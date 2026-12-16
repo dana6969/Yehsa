@@ -56,6 +56,17 @@ export function safetyAnswer(question, search) {
     return { text: "The claim is not safe. Boiling seawater does not make it drinkable. The salt stays in the water.", symbol: "myth_correction", kind: "medical" };
   }
 
+  // Generic ranking previously answered a drinking-safety question with
+  // bottle storage advice. Address clarity directly before ranking notes.
+  if (/\b(clear|transparent|crystal-clear)\b/i.test(asked)
+      && /\b(stream|creek|river|spring)\b/i.test(asked)
+      && /\b(drink|drinking|drinkable|potable|safe to consume)\b/i.test(asked)) {
+    return {
+      kind: "water",
+      text: "Clear water can still contain harmful germs. Clarity alone cannot tell you whether stream water is safe to drink. Use a known-safe supply when possible. Boiling does not remove dissolved chemicals or salt."
+    };
+  }
+
   const badDrink = /\b(urine|seawater|sea water|salt water)\b/i.test(asked) && /\b(drink|drinking|thirsty|thirst)\b/i.test(asked);
   const urges = /\b(safe|right|fine|good|correct|how)\b/i.test(asked);
   if (badDrink && urges) {

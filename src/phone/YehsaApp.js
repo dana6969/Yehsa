@@ -1,3 +1,4 @@
+import { nextQuestion } from "../../symbolic/next_question.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -923,6 +924,8 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   const finishing = useRef(false);
   const pointerUsed = useRef(false);
   const liveRef = useRef(true);
+  // Mic callbacks can arrive after switching tabs or editing the draft.
+  const micGen = useRef(0);
   const askGen = useRef(0);
   const threadRef = useRef(null);
   const activeRef = useRef(active);
@@ -935,6 +938,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   }
 
   function abortMic() {
+    micGen.current++;
+    startingRef.current = false;
+    finishing.current = false;
     const handle = handleRef.current;
     handleRef.current = null;
     pendingStop.current = false;
@@ -951,6 +957,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
 
   useEffect(() => {
     let live = true;
+    liveRef.current = true;
     probeVoice().then((plan) => {
       if (live) setVoicePlan(plan);
     }).catch(() => {
@@ -959,6 +966,7 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
     return () => {
       live = false;
       liveRef.current = false;
+      askGen.current++;
       abortRef.current();
       stopProse();
     };
@@ -989,6 +997,9 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
 
   useEffect(() => {
     if (active) return undefined;
+    askGen.current++;
+    setPhase(current => current === "loading" ? "idle" : current);
+    setVoiceNote(null);
     abortRef.current();
     stopProse();
     return undefined;
@@ -1268,6 +1279,8 @@ function converseSnapshot() {
   }
 
   function runAsk(raw, { speak, skipReason = false } = {}) {
+    abortMic();
+    const turnId = ++askGen.current;
     const said = String(raw ?? "").trim();
     if (!said) { setPhase("empty"); setNotice("Type a message first."); return; }
     let prep = null;
@@ -1386,6 +1399,7 @@ function converseSnapshot() {
     const probe = reasoningOn && !skipReason && !preRouteSkips(bound, "book-routes") && (!route || (route.kind === "book" && route.book?.entry)) ? probePlan(effective, { entries: libraryEntriesNow() }) : null;
     if (probe) {
       reasonOnPhone(effective, probe).then((got) => {
+        if (turnId !== askGen.current) return;
         // v5: a one-source subject question (any book, manual or saved document but the first-aid
         // manual) is answered by reading that source: its quotes, or "I couldn't find a passage".
         if (!probeSaysNone(got?.result) && !(singleSourceReads(probe) && got?.result?.answered)) {
@@ -1399,7 +1413,7 @@ function converseSnapshot() {
         setPhase("ready");
         pushMessage({ role: "yehsa", ...reasonMessage(got.result) });
         if (speak) speakProse(got.result.display, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
-      }).catch(() => runAsk(raw, { speak, skipReason: true }));
+      }).catch(() => { if (turnId === askGen.current) runAsk(raw, { speak, skipReason: true }); });
       return;
     }
     const wantsBook = route?.kind === "book" ? route.book : null;
@@ -1846,6 +1860,8 @@ function converseSnapshot() {
         if (result?.kind === "learned") setLearned(recordLearnedAnswer(learned));
         priorRef.current = { utterance: text };
         const voiced = voiceReply(result, text, threadMem.current);
+        // Reuse the chat chips so a suggestion never executes by itself.
+        const followUp = result?.answered && nextQuestion(text, result.text);
         threadMem.current = voiced.thread;
         if (!result?.answered && queryAllowed(outboundQuery(text)).ok) {
           // A miss offers Look it up. With live look-ups on, it looks right away; the answer still waits for Keep or Toss.
@@ -1864,7 +1880,7 @@ function converseSnapshot() {
           role: "yehsa",
           text: voiced.text,
           parts: result?.kind === "about" || result?.kind === "calculator" ? null : voiced.parts,
-          suggestions: voiced.suggestions,
+          suggestions: followUp ? [{ label: followUp, ask: followUp }, ...(voiced.suggestions || [])] : voiced.suggestions,
           // Yes / Not quite shows only under a real answer to the user's own question.
           feedbackEligible: isFeedbackEligible(result),
           chips: sourceChips(result),
@@ -1926,6 +1942,7 @@ function converseSnapshot() {
 
   function finishListen() {
     if (finishing.current) return;
+    const sessionId = micGen.current;
     finishing.current = true;
     const handle = handleRef.current;
     handleRef.current = null;
@@ -1933,6 +1950,7 @@ function converseSnapshot() {
     setGestureBoth({ phase: "idle", pressedAt: null, action: "none" });
     const afterStop = handle?.stop ? handle.stop() : Promise.resolve(heardRef.current);
     Promise.resolve(afterStop).then((stopped) => {
+      if (sessionId !== micGen.current) return;
       finishing.current = false;
       if (!liveRef.current || activeRef.current === false) return;
       const text = stopped || heardRef.current;
@@ -1944,8 +1962,9 @@ function converseSnapshot() {
       setVoiceNote(null);
       runAsk(decision.text, { speak: true });
     }).catch(() => {
+      if (sessionId !== micGen.current) return;
       finishing.current = false;
-      if (!liveRef.current) return;
+      if (!liveRef.current || !activeRef.current) return;
       const decision = submitHeard(heardRef.current, errorRef.current);
       if (decision.submit) runAsk(decision.text, { speak: true });
       else if (decision.notice) setVoiceNote(decision.notice);
@@ -1954,6 +1973,8 @@ function converseSnapshot() {
 
   function beginListen({ lock, pressedAt }) {
     if (startingRef.current || voicePlan?.route === "none" || voicePlan?.route == null || phaseRef.current === "loading") return;
+    if (finishing.current) return;
+    const sessionId = ++micGen.current;
     startingRef.current = true;
     pendingStop.current = false;
     errorRef.current = null;
@@ -1967,19 +1988,21 @@ function converseSnapshot() {
     Promise.resolve(openMic({
       onDevice: voicePlan?.onDevice === true,
       onTranscript: (text) => {
+        if (sessionId !== micGen.current || !activeRef.current) return;
         heardRef.current = text;
         if (liveRef.current) setQuestion(text);
       },
       onError: (code) => {
+        if (sessionId !== micGen.current || !activeRef.current) return;
         errorRef.current = code;
       },
       onEnd: (text) => {
+        if (sessionId !== micGen.current || !activeRef.current) return;
         if (text) heardRef.current = text;
         if (gestureRef.current.phase === "locked") finishListen();
       }
     })).then((handle) => {
-      startingRef.current = false;
-      if (!liveRef.current || activeRef.current === false) {
+      if (sessionId !== micGen.current || !liveRef.current || !activeRef.current) {
         try {
           handle?.abort?.();
         } catch {
@@ -1987,6 +2010,7 @@ function converseSnapshot() {
         }
         return;
       }
+      startingRef.current = false;
       if (!handle?.started) {
         setGestureBoth({ phase: "idle", pressedAt: null, action: "none" });
         setVoiceNote(handle?.reason || recognitionErrorNotice(handle?.code || "service-not-allowed"));
@@ -2002,6 +2026,7 @@ function converseSnapshot() {
         setGestureBoth(reduceVoiceGesture(gestureRef.current, { type: "hearing" }));
       }
     }).catch(() => {
+      if (sessionId !== micGen.current) return;
       startingRef.current = false;
       setGestureBoth({ phase: "idle", pressedAt: null, action: "none" });
       setVoiceNote(recognitionErrorNotice("service-not-allowed"));
@@ -2264,7 +2289,10 @@ function converseSnapshot() {
         <TextInput
           accessibilityLabel="Message"
           value={question}
-          onChangeText={setQuestion}
+          onChangeText={(draft) => {
+            abortMic();
+            setQuestion(draft);
+          }}
           placeholder="Message Yehsa"
           placeholderTextColor={colors.muted}
           style={styles.composerInput}
@@ -3082,7 +3110,8 @@ function PositionPane({ position, setPosition, onConsent, onBack, backLabel }) {
     try {
       const reading = await readPlatformFix();
       setPosition((current) => (
-        current.consent === true ? applySatelliteReading(current, reading) : initialPosition()
+        // A manual lock, unlock or consent change supersedes this pending fix.
+        current === position && current.consent ? applySatelliteReading(current, reading) : current
       ));
     } finally {
       setListening(false);
