@@ -1,3 +1,4 @@
+import { nextQuestion } from "./symbolic/next_question.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -463,4 +464,30 @@ test("native ble is real on android and ios and a scan does not cancel a held li
   const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
   assert.equal(eas.build.preview.distribution, "internal");
   assert.equal(eas.build.preview.android.buildType, "apk");
+});
+
+test("clear stream questions get a direct warning even without matching notes", () => {
+  for (const notes of [passages, []]) {
+    const result = askField("Does clear stream water always mean safe drinking water?", notes);
+    assert.match(result.text, /harmful germs/);
+    assert.doesNotMatch(result.text, /bottle/i);
+  }
+  assert.notEqual(askField("How do I carry drinking water?", passages).kind, "water");
+});
+
+test("Ask next offers answerable follow-ups and stops without a loop", () => {
+  for (const [prompt, expected] of [
+    ["Does clear stream water always mean safe drinking water?", /closed bottle/i],
+    ["How do I carry drinking water?", /settled or strained/i],
+    ["How do I use a compass?", /angle between magnetic north and true north/i]
+  ]) {
+    const next = nextQuestion(prompt, askField(prompt, passages).text);
+    assert.ok(next);
+    const reply = askField(next, passages);
+    assert.match(reply.text, expected);
+    const last = nextQuestion(next, reply.text);
+    if (last) assert.equal(nextQuestion(last, askField(last, passages).text), null);
+  }
+  assert.equal(nextQuestion("Water?", null), null);
+  assert.equal(nextQuestion("What is a compass?", "A bottle"), null);
 });

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import books from "../../symbolic_memory/books_index.json";
+import { nextQuestion } from "../../symbolic/next_question.js";
 import { askField } from "../../symbolic/phone_field.js";
 import { expandParaphrase } from "../../symbolic/paraphrase.js";
 import { parseQuestion } from "../../symbolic/question_parse.js";
@@ -203,6 +204,8 @@ function AskPane({ session, owner, active }) {
   const finishing = useRef(false);
   const pointerUsed = useRef(false);
   const liveRef = useRef(true);
+  // A delayed answer or transcript can arrive after an edit or tab switch.
+  // Invalidate each operation separately so old callbacks cannot replace newer input.
   const askGen = useRef(0);
   const micGen = useRef(0);
   const activeRef = useRef(active);
@@ -271,6 +274,8 @@ function AskPane({ session, owner, active }) {
     }
     stopProse();
     setQuestion(text);
+    setAnswer(null);
+    setCue(null);
     setPhase("loading");
     setNotice(null);
     setTimeout(() => {
@@ -370,6 +375,10 @@ function AskPane({ session, owner, active }) {
     pendingStop.current = false;
     errorRef.current = null;
     heardRef.current = "";
+    setAnswer(null);
+    setCue(null);
+    setPhase("idle");
+    setNotice(null);
     silenceSpeakers();
     setGestureBoth({
       phase: lock ? "locked" : "arming",
@@ -470,6 +479,7 @@ function AskPane({ session, owner, active }) {
     canListen,
     checked: voicePlan != null
   });
+  const suggestion = phase === "ready" ? nextQuestion(question, answer) : null;
   const listening = gesture.phase === "arming" || gesture.phase === "listening" || gesture.phase === "locked";
 
   return (
@@ -544,6 +554,21 @@ function AskPane({ session, owner, active }) {
               }}
             />
           ) : null}
+        </View>
+      ) : null}
+      {suggestion && !listening ? (
+        <View style={styles.idle}>
+          <Quiet>Ask next</Quiet>
+          <Action
+            label={suggestion}
+            tone="quiet"
+            accessibilityHint="Ask this follow-up using the offline notes."
+            onPress={() => {
+              abortMic();
+              setVoiceNote(null);
+              runAsk(suggestion);
+            }}
+          />
         </View>
       ) : null}
       {notice ? (
