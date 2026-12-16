@@ -234,3 +234,19 @@ export function questionAfterLead(text) {
   const rest = match[1].trim();
   return hasAnswerableQuestion(rest) ? rest : null;
 }
+
+// Match only complete problems. The repeated unit or middle name must agree.
+export function shortProblem(raw) {
+  const groups = /^(?:i|we) (?:packed|have|bought) (\d{1,7}) (?:bags?|boxes|box|packs?|baskets?|crates?) with (\d{1,7}) ([a-z]+) each\. how many \3 (?:in total|altogether)\??$/i.exec(raw);
+  if (groups) {
+    const [, count, size, unit] = groups;
+    return count + " × " + size + " = " + Number(count) * Number(size) + " " + unit + ".";
+  }
+  const order = /^if ([a-z]+) is (taller|shorter) than ([a-z]+) and \3 is \2 than ([a-z]+),? who is (?:the )?(tallest|shortest)\??$/i.exec(raw);
+  if (!order) return null;
+  const [, first, direction, middle, last, target] = order;
+  if (new Set([first, middle, last].map(name => name.toLowerCase())).size !== 3) return null;
+  const tallestFirst = direction.toLowerCase() === "taller";
+  const answer = tallestFirst === (target.toLowerCase() === "tallest") ? first : last;
+  return answer + " is the " + target.toLowerCase() + ".";
+}

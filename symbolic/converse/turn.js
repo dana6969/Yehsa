@@ -1,3 +1,4 @@
+import { shortProblem } from "./reason.js";
 import { companionTurn } from "./companion.js";
 import { copyConversation } from "./copy.js";
 // One conversational turn. Plain questions return action "pass" so the existing
@@ -79,6 +80,26 @@ export function prepareTurn(text, state, opts = {}) {
       noteReply(current, companion.text, meta, limits);
     }
     return { action: "reply", ...companion, state: current, intent, meta };
+  }
+  const solution = shortProblem(raw);
+  if (solution) {
+    const meta = stage("reason");
+    noteUser(current, raw, intent, limits);
+    noteReply(current, solution, meta, limits);
+    return { action: "reply", text: solution, state: current, intent, meta };
+  }
+  // Read only current personal facts. Archived answers can predate a correction or deletion.
+  const color = /^what colou?r is (my [a-z][a-z -]{0,60})[?.!]*$/i.exec(raw);
+  if (color) {
+    const subject = color[1].toLowerCase().trim();
+    const matches = (current.memory?.records || []).filter(r => !r.deleted && r.category === "user" &&
+      r.fact?.verb === "is" && String(r.fact.subject).toLowerCase().replace(/^remember (?:that )?/, "") === subject);
+    const values = new Set(matches.map(r => String(r.fact.value).toLowerCase()));
+    const [value] = values;
+    const known = values.size === 1 && /^(?:(?:dark|light) )?(?:blue|orange|red|green|purple|yellow|pink|black|white|gr[ae]y|brown|teal|violet|gold|silver)$/.test(value);
+    const item = subject.slice(3);
+    return { action: "reply", transient: true, state: current, intent, meta: stage("recall"),
+      text: known ? "You told me your " + item + " is " + value + "." : "I'm unsure what color your " + item + " is." };
   }
   if (premiseClash(raw) || modusPonens(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });

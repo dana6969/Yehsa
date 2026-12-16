@@ -79,7 +79,7 @@ export function companionTurn(raw, session, snapshot) {
       return { transient: true, text: name ? "Here on this phone, you call me " + name + "." : "I'm Yehsa. You can give me a local name in Conversational memory." };
     }
   }
-  if (/^(?:what(?:'s| is) (?:nearby|around me|near me)|(?:which|what) (?:saved )?waypoint is (?:closest|nearest)(?: to me)?|(?:what(?:'s| is)|where(?:'s| is)) (?:my|the) (?:nearest|closest) (?:saved )?(?:place|waypoint))$/.test(s)) {
+  if (/^(?:what(?:'s| is) (?:nearby|around me|near me)|which of my saved (?:places|waypoints) is (?:closest|nearest)(?: to me)?|(?:which|what) (?:saved )?waypoint is (?:closest|nearest)(?: to me)?|(?:what(?:'s| is)|where(?:'s| is)) (?:my|the) (?:nearest|closest) (?:saved )?(?:place|waypoint))$/.test(s)) {
     return { text: nearby(snapshot?.nearby), transient: true };
   }
   if (/^(?:can you see (?:me|my surroundings|what i see)|what am i wearing|(?:what|who)(?:'s| is) (?:in front of|behind|next to) me|what do you see)$/.test(s)) return { text: "I can't see your surroundings from this chat. Describe what you see or open Camera to check a photo." };
@@ -87,6 +87,10 @@ export function companionTurn(raw, session, snapshot) {
   if (/^(?:are you my (?:only|best) friend|you(?:'re| are) my only friend)$/.test(s)) return { text: "I'm here to talk. I'm an AI, and you deserve support from people in your life too. Is there someone you feel comfortable reaching out to?" };
   if (/^do you know everything(?: about me)?$/.test(s)) return { text: "I don't know everything. I can use your messages, saved information and available tools. I'll need you to fill in details I can't check." };
 
+  if (/^(?:work was (?:brutal|rough|hard|tough) today|i had a rough day at work),? and i(?:'d| would) rather vent than get advice$/.test(s)) {
+    session.support = { key: "work", mode: "listen", at: now, offered: false };
+    return { text: "I'm listening. " + topics.work[1] };
+  }
   const listen = /^(?:just listen|listen|no advice|i (?:just )?(?:need|want) to (?:vent|talk)|i don't want advice|can i (?:vent|talk to you)|can you (?:just )?listen)$/.test(s);
   const statement = s.replace(/^actually,? /, "");
   const topic = topicOf(statement);

@@ -500,7 +500,7 @@ export default function YehsaApp() {
             onRoute={(intent) => { setTab("map"); setRouteRequest({ id: Date.now(), query: intent.destination, profile: intent.profile }); }}
             session={session}
             owner={owner}
-            active
+            active={visible === "ask"}
             screen={visible}
             pendingAsk={pendingAsk}
             position={position}
@@ -991,13 +991,15 @@ function AskPane({ profile, openProfile, onGo, onRoute, pendingAsk, onSummary, s
     return undefined;
   }, [mapTap]);
 
+  const handledAsk = useRef(null);
   useEffect(() => {
     // Emergency first-aid and "Ask or go" hand a question to this thread.
-    if (!pendingAsk?.text) return undefined;
+    if (!active || !pendingAsk?.text || handledAsk.current === pendingAsk) return undefined;
+    handledAsk.current = pendingAsk;
     setVoiceNote(null);
     runAsk(pendingAsk.text);
     return undefined;
-  }, [pendingAsk?.id]);
+  }, [active, pendingAsk]);
 
   useEffect(() => {
     if (active) return undefined;
@@ -1060,8 +1062,8 @@ function converseSnapshot() {
     return {
       models: { loaded: [], bundled: ["bge-small-en-v1.5-int8"], enabledProvider: provider?.name || null },
       connectivity: {
-        lookUpEnabled: web?.enabled === true,
-        askPath: web?.enabled === true ? "offline until a missed question is looked up" : "offline",
+        lookUpEnabled: web?.store?.enabled === true,
+        askPath: web?.store?.enabled === true ? "offline until a missed question is looked up" : "offline",
         networkOnAsk: false,
         lastRoute: "local"
       },
@@ -1709,7 +1711,7 @@ function converseSnapshot() {
           }
         }
         if (isCapabilityQuestion(text)) {
-          return { answered: true, text: capabilitySummary({ ...phoneCorpusMeta, countedHeadwords: phoneLexical().size, countedMedical: phoneMedicalSize(), lookUpEnabled: web?.enabled === true, permissions: gateRef.current?.settings || {} }), kind: "about", symbol: "capabilities", engine: "ask" };
+          return { answered: true, text: capabilitySummary({ ...phoneCorpusMeta, countedHeadwords: phoneLexical().size, countedMedical: phoneMedicalSize(), lookUpEnabled: web?.store?.enabled === true, permissions: gateRef.current?.settings || {} }), kind: "about", symbol: "capabilities", engine: "ask" };
         }
         // "What do you have for army manuals?" lists the library. It is never matched to a field note.
         if (isLibraryQuestion(text)) {
