@@ -1019,12 +1019,13 @@ function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active,
   function pushMessage(message) {
     messageSeq.current += 1;
     const id = `m-${Date.now()}-${messageSeq.current}`;
-    setMessages((current) => [...current, { id, ...message }]);
     if (message?.role === "yehsa" && asideRef.current && message.text) {
-      message = { ...message, text: `${asideRef.current} ${message.text}` };
+      message = { ...message, aside: asideRef.current, text: `${asideRef.current} ${message.text}` };
       asideRef.current = "";
     }
-    if (message?.role === "yehsa" && message.text) {
+    // Display the same acknowledgment that memory receives, even for rich answers.
+    setMessages((current) => [...current, { id, ...message }]);
+    if (message?.role === "yehsa" && message.text && !message.transient) {
       try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips, hits: message.hits })); } catch { /* the reply still shows */ }
       if (message.engine) logDiagnostic({ stage: "answer", engine: message.engine, message: "answered" });
     }
@@ -1060,6 +1061,7 @@ function converseSnapshot() {
         networkOnAsk: false,
         lastRoute: "local"
       },
+      nearby: session,
       sensors: { location: position?.consent === true ? (position.status || "on") : "off" },
       permissions: gateRef.current?.settings || {},
       tasks: [],
@@ -1292,7 +1294,8 @@ function converseSnapshot() {
     if (prep?.action === "reply") {
       stopProse(); setQuestion(""); setNotice(null); setPhase("ready");
       pushMessage({ role: "you", text: said });
-      pushMessage({ role: "yehsa", text: prep.text });
+      pushMessage({ role: "yehsa", text: prep.text, transient: prep.transient });
+      if (speak && !prep.transient) speakProse(prep.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
       return;
     }
     const typed = prep?.action === "rewrite" ? prep.text : said;
@@ -2185,6 +2188,7 @@ function converseSnapshot() {
         ) : null}
         {messages.map((item) => (
           <View key={item.id} style={item.role === "you" ? styles.bubbleYou : styles.bubbleYehsa}>
+            {item.parts && item.aside ? <Text style={styles.bubbleText}>{item.aside}</Text> : null}
             {item.role === "yehsa" && item.parts ? <AnswerBody parts={item.parts} /> : <Text style={styles.bubbleText}>{item.text}</Text>}
             {item.role === "yehsa" && item.engine ? <Text accessibilityLabel={`Answered by ${item.engine}`} style={styles.engineTag}>{item.engine}</Text> : null}
             {item.reasoned && item.reasonResult ? (

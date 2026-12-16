@@ -1,3 +1,4 @@
+import { copyConversation } from "../../symbolic/converse/copy.js";
 // Owner view of conversational memory: inspect, correct, delete, roll back, import a lesson.
 // Buttons use the shared Action control (48dp). Nothing is uploaded.
 import React, { useState } from "react";
@@ -27,7 +28,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
 
   function saveCorrection() {
     if (!selected) return;
-    const next = structuredClone(memory);
+    const next = copyConversation(memory);
     const result = correctRecord(next, selected, draft);
     if (!result.ok) { setNote(result.reason); return; }
     commit(next, "Saved a new revision. The previous text is still on the record.");
@@ -35,7 +36,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
 
   function removeSelected() {
     if (!selected) return;
-    const next = structuredClone(memory);
+    const next = copyConversation(memory);
     const result = deleteRecord(next, selected);
     if (!result.ok) { setNote(result.reason); return; }
     setSelected(null);
@@ -44,7 +45,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
 
   function verifySelected() {
     if (!selected) return;
-    const next = structuredClone(memory);
+    const next = copyConversation(memory);
     const result = markVerified(next, selected);
     if (!result.ok) { setNote(result.reason); return; }
     commit(next, "Marked verified by you. The earlier category stays in the revision history.");
@@ -52,7 +53,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
 
   function rollBack() {
     if (!selected) return;
-    const next = structuredClone(memory);
+    const next = copyConversation(memory);
     const result = rollbackRecord(next, selected);
     if (!result.ok) { setNote(result.reason); return; }
     setDraft(result.record.text);
@@ -60,7 +61,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
   }
 
   function importText(text) {
-    const next = structuredClone(memory);
+    const next = copyConversation(memory);
     const result = loadLessons(text, next);
     const problems = result.warnings?.length ? ` ${result.warnings.slice(0, 2).join(" ")}` : "";
     commit(next, result.applied ? `Imported ${result.applied} lesson${result.applied === 1 ? "" : "s"}.${problems}` : `Nothing imported.${problems}`);

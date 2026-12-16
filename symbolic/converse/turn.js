@@ -1,3 +1,5 @@
+import { companionTurn } from "./companion.js";
+import { copyConversation } from "./copy.js";
 // One conversational turn. Plain questions return action "pass" so the existing
 // Ask path is unchanged. References, corrections, relations, and self-knowledge
 // are answered here. getMappedAction does not import this file.
@@ -41,7 +43,10 @@ export function emptyConverseState() {
 }
 
 export function serializeConverse(state) {
-  return JSON.stringify(state || emptyConverseState());
+  const current = state || emptyConverseState();
+  if (!current.session?.support) return JSON.stringify(current);
+  const { support, ...session } = current.session;
+  return JSON.stringify({ ...current, session });
 }
 
 export function hydrateConverse(raw) {
@@ -58,7 +63,7 @@ export function hydrateConverse(raw) {
 }
 
 export function prepareTurn(text, state, opts = {}) {
-  const current = structuredClone(state || emptyConverseState());
+  const current = copyConversation(state || emptyConverseState());
   const raw = String(text || "").replace(/\s+/g, " ").trim();
   const limits = limitsOf(opts.limits);
   if (!raw) return { action: "pass", text: raw, state: current, intent: { kind: "empty" }, meta: { stages: [], passes: 0 } };
@@ -66,6 +71,15 @@ export function prepareTurn(text, state, opts = {}) {
     return deliver(current, raw, { kind: "limit" }, { claims: [], missing: "I stopped because the time limit was reached.", stopped: "time" }, "reply", limits);
   }
   const intent = interpret(raw);
+  const companion = companionTurn(raw, current.session, opts.snapshot);
+  if (companion) {
+    const meta = stage("companion");
+    if (!companion.transient) {
+      noteUser(current, raw, intent, limits);
+      noteReply(current, companion.text, meta, limits);
+    }
+    return { action: "reply", ...companion, state: current, intent, meta };
+  }
   if (premiseClash(raw) || modusPonens(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
@@ -85,7 +99,7 @@ export function prepareTurn(text, state, opts = {}) {
 }
 
 export function runTurn(text, state, opts = {}) {
-  const current = opts.alreadyCloned ? state : structuredClone(state || emptyConverseState());
+  const current = opts.alreadyCloned ? state : copyConversation(state || emptyConverseState());
   const raw = String(text || "").replace(/\s+/g, " ").trim();
   const limits = opts.limits || limitsOf(opts.limits);
   const started = Date.now();
