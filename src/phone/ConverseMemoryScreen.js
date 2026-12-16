@@ -1,3 +1,4 @@
+import { LocalProfile } from "./LocalProfile.js";
 import { copyConversation } from "../../symbolic/converse/copy.js";
 // Owner view of conversational memory: inspect, correct, delete, roll back, import a lesson.
 // Buttons use the shared Action control (48dp). Nothing is uploaded.
@@ -10,7 +11,7 @@ import { emptyConverseState, loadLessons } from "../../symbolic/converse/turn.js
 import { DEFAULT_LIMITS } from "../../symbolic/converse/limits.js";
 import { Action, Quiet, ScreenHeader, colors, themedStyles } from "./ui.js";
 
-export default function ConverseMemoryScreen({ state, onChange, onBack, backLabel }) {
+export default function ConverseMemoryScreen({ profile, state, onChange, onBack, backLabel }) {
   const memory = state || emptyConverseState();
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState("");
@@ -84,6 +85,7 @@ export default function ConverseMemoryScreen({ state, onChange, onBack, backLabe
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="Conversational memory" lead="What this phone stored from conversation and lessons. User statements stay marked as yours until a sourced lesson verifies them." onBack={onBack} backLabel={backLabel} />
+      <LocalProfile profile={profile} styles={styles} />
       <Quiet>{`${records.length} records · ${verified} verified relations · ${inferred} inferred relations`}</Quiet>
       <Quiet>{`Limits: depth ${DEFAULT_LIMITS.depth}, ${DEFAULT_LIMITS.passes} passes, ${DEFAULT_LIMITS.timeMs} ms.`}</Quiet>
       {records.length === 0 ? <Quiet>Nothing is stored in conversational memory on this phone yet.</Quiet> : null}

@@ -18,7 +18,7 @@
     "mesh:join": "node utils/mesh_utils.mjs join",
     "mesh:phone": "node utils/mesh_service.mjs",
     "test": "npm run test:knowledge && npm run test:mesh && npm run test:settings && npm run test:companion",
-    "test:companion": "node --test --test-concurrency=1 test_companion.mjs test_r19_update.mjs",
+    "test:companion": "node --test --test-concurrency=1 test_companion.mjs test_r19_update.mjs test_local_profile.mjs && node --import ./test_register_hooks.mjs test_profile_screen.mjs",
     "test:settings": "node --test --test-concurrency=1 test_settings_nav.mjs",
     "test:mesh": "node --test --test-concurrency=1 test_ble_mesh_discover.mjs test_device_owner.mjs test_mesh_service.mjs",
     "ask": "node symbolic/ask.js",

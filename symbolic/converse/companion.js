@@ -1,5 +1,6 @@
 // Session-only support. Keep ordinary questions, commands and urgent requests
 // on the existing Ask path. Never start a sensor or a network lookup here.
+import { preferredMode } from "./profile.js";
 import { compassLabel, haversineKm, initialBearingDeg } from "../landscape_math.js";
 
 function valid(p) {
@@ -67,6 +68,17 @@ export function companionTurn(raw, session, snapshot) {
   delete session.support;
   const now = Date.now();
   const active = prior && now >= prior.at && now - prior.at < 1800000 && Object.hasOwn(topics, prior.key);
+  // Name queries stay in the visible local thread, outside the archive.
+  if (snapshot && Object.hasOwn(snapshot, "profile")) {
+    if (/^(?:what do you call me|what is my nickname|what's my nickname)$/.test(s)) {
+      const name = snapshot.profile?.user;
+      return { transient: true, text: name ? "I call you " + name + "." : "Choose what I call you in Conversational memory." };
+    }
+    if (/^(?:what(?:'s| is) your name|what should i call you)$/.test(s)) {
+      const name = snapshot.profile?.name;
+      return { transient: true, text: name ? "Here on this phone, you call me " + name + "." : "I'm Yehsa. You can give me a local name in Conversational memory." };
+    }
+  }
   if (/^(?:what(?:'s| is) (?:nearby|around me|near me)|(?:which|what) (?:saved )?waypoint is (?:closest|nearest)(?: to me)?|(?:what(?:'s| is)|where(?:'s| is)) (?:my|the) (?:nearest|closest) (?:saved )?(?:place|waypoint))$/.test(s)) {
     return { text: nearby(snapshot?.nearby), transient: true };
   }
@@ -85,18 +97,29 @@ export function companionTurn(raw, session, snapshot) {
   if (!context) return null;
   const { key, person } = context;
   const [opening, prompt, step] = topics[key].map(line => line.replace("{person}", person || "loved one"));
-  const keep = (text, mode = "choice") => {
-    session.support = { key, person, mode, at: now };
+  // Only the first explicit choice after a new topic counts. Repeated
+  // prompts in one exchange and the assistant's own suggestions do not.
+  const keep = (text, mode = "choice", choice = null) => {
+    const offered = topic ? true : Boolean(active && prior.offered);
+    session.support = { key, person, mode, at: now, offered: offered && !choice };
+    if (choice && offered && snapshot?.profile?.learning && key !== "open") {
+      return { text, preferenceEvent: { type: "choice", key, mode: choice } };
+    }
     return { text };
   };
-  if (topic && active && ["listen", "more"].includes(prior.mode)) return keep(opening + " " + prompt, "listen");
-  if (topic) return keep(opening + " Would you like me to listen or help you find a next step?");
-  if (listen && active && ["listen", "more"].includes(prior.mode)) return keep("I'm listening. Take your time and share as much or as little as you want.", "more");
-  if (listen) return keep("I'm listening. " + prompt.replace(/^I'm listening\. /, ""), "listen");
+  if (topic && active && (prior.key === key || prior.key === "open") && ["listen", "more"].includes(prior.mode)) return keep(opening + " " + prompt, "listen");
+  if (topic) {
+    const mode = preferredMode(snapshot?.profile, key);
+    if (mode === "listen") return keep(opening + " " + prompt, "listen");
+    if (mode === "plan") return keep(opening + " " + step, "plan");
+    return keep(opening + " Would you like me to listen or help you find a next step?");
+  }
+  if (listen && active && ["listen", "more"].includes(prior.mode)) return keep("I'm listening. Take your time and share as much or as little as you want.", "more", "listen");
+  if (listen) return keep("I'm listening. " + prompt.replace(/^I'm listening\. /, ""), "listen", "listen");
   if (/^(?:thanks|thank you)(?: for listening)?$/.test(s)) return { text: "You're welcome. I'm glad you told me." };
   if (/^(?:can we change the subject|let's talk about something else|change the subject)$/.test(s)) return { text: "Of course. What would you like to talk about?" };
-  if (/^(?:what can i do|help me plan|a next step|i need a plan|give me advice|what should i do|next step|help me find a next step|a plan|advice)$/.test(s)) return keep(step);
-  if (key === "interview" && /^(?:can we practice|let's practice|practice)$/.test(s)) return keep(step);
+  if (/^(?:what can i do|help me plan|a next step|i need a plan|give me advice|what should i do|next step|help me find a next step|a plan|advice)$/.test(s)) return keep(step, "plan", "plan");
+  if (key === "interview" && /^(?:can we practice|let's practice|practice)$/.test(s)) return keep(step, "plan", "plan");
   if (key === "lonely" && /^(?:can you )?(?:help me )?(?:write|draft) (?:a|that|the) (?:text|message)$/.test(s)) return keep("Here's a draft you can edit. “Hey, I could use some company. Have you got a few minutes to talk?” Nothing has been sent.");
   // Only continue listening when invited. Don't repeat personal details or
   // send the user's follow-up through the web lookup fallback.

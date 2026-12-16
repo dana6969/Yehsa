@@ -13,3 +13,13 @@ Ask “I had a rough day at work”, then “Just listen”, then “They talked
 The first 66 companion checks are development examples written before implementation. They include 12 situations with three interaction patterns each, 14 location cases, eight capability and support questions and eight multi-turn sequences. The before score counts a handoff to another tool as a miss because these checks require a direct answer from prepareTurn. Seven further tests exercise follow-ups, routing, location privacy, expiry and compatibility. These numbers measure specific expected behaviors, not general intelligence. The original scenarios overlap with the earlier R19 tests.
 
 On a phone, verify speech playback, rich answer acknowledgments, GPS revocation, and behavior after restarting. Testing on a host cannot confirm these.
+
+## Personalization and pairing
+
+Open **Personalize Yehsa** in an empty Ask thread or **Conversational memory** in Settings. Save an optional local companion name and nickname. Ask “What do you call me?” or “What's your name?” from the composer. These names are separate from the public pairing card.
+
+Choose **Learn from my choices** to enable adaptation. For example, after mentioning a rough day at work, say “Just listen.” Repeat on another occasion. When two consecutive first choices match, Yehsa starts that way for that topic. Saying “Help me plan” overrides listening for the current turn. Different choices suspend the learned default until two match again. An explicit style takes priority over learned defaults. One conversation can include several topics. A new topic opening starts a new opportunity to choose.
+
+The profile contains only names, style, an enable flag and up to three listen/plan choices per topic. It uses device-only secure storage on a recognized native installation. The web adapter lasts only for that tab. Pausing preserves previous choices. Forget a topic or reset the profile to remove them. These controls leave chat records, lessons, pairing keys and contacts alone. Ordinary chat history is stored separately. No profile is copied into a pairing card. People still uses the existing independent phone keys.
+
+Run `npm run test:companion` and `node test_identity_keys.mjs`. Verify persistence after closing and reopening the app on a real phone and check People pairing between devices before release.

@@ -1,3 +1,4 @@
+import { useLocalProfile } from "./LocalProfile.js";
 import { nextQuestion } from "../../symbolic/next_question.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -280,6 +281,7 @@ export default function YehsaApp() {
   const [learned, setLearned] = useState(emptyLearned);
   const [converse, setConverse] = useState(emptyConverseState);
   const [owner, setOwner] = useState(null);
+  const profile = useLocalProfile(owner);
   const [mesh, setMesh] = useState(initialMeshSession);
   useEffect(() => { loadHunt(); }, []);
   usePartyTicker({ position, mesh, setMesh });
@@ -477,6 +479,8 @@ export default function YehsaApp() {
       <View style={styles.body}>
         <View {...pane("ask")}>
           <AskPane
+            profile={profile}
+            openProfile={() => openScreen("memory")}
             onGo={(target) => {
               if (target && typeof target === "object") {
                 if (target.sos) { go({ type: "openSos" }); return; }
@@ -735,7 +739,7 @@ export default function YehsaApp() {
         ) : null}
         {stackOpen("memory") ? (
           <View {...pane("memory")}>
-            <ConverseMemoryScreen state={converse} onChange={storeConverse} onBack={popScreen} backLabel={back} />
+            <ConverseMemoryScreen profile={profile} state={converse} onChange={storeConverse} onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
         {stackOpen("diagnostics") ? (
@@ -879,7 +883,7 @@ function sameQuestionKey(text) {
   return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(?:please|can|could|you|me|the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function AskPane({ onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, converse, setConverse, mapPacks, onActions }) {
+function AskPane({ profile, openProfile, onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, converse, setConverse, mapPacks, onActions }) {
   // Loads the saved "Reasoning across books (experimental)" switch (off until loaded); runAsk reads it.
   useReasoningSetting();
   // Look it up: kept web answers, and the review cards for fresh ones.
@@ -1280,14 +1284,19 @@ function converseSnapshot() {
     }).catch(() => patchMessage(msg, { text: `I couldn't read ${names} on this phone just now.` }));
   }
 
-  function runAsk(raw, { speak, skipReason = false } = {}) {
+  function runAsk(raw, { speak, skipReason = false, direct = false } = {}) {
     abortMic();
     const turnId = ++askGen.current;
     const said = String(raw ?? "").trim();
     if (!said) { setPhase("empty"); setNotice("Type a message first."); return; }
     let prep = null;
     try {
-      prep = prepareTurn(said, converseRef.current, { snapshot: converseSnapshot() });
+      // Only typed and spoken choices teach preferences. Incoming messages,
+      // suggested chips and automatic retries cannot train the local profile.
+      const snapshot = converseSnapshot();
+      if (direct) snapshot.profile = profile?.value;
+      prep = prepareTurn(said, converseRef.current, { snapshot });
+      if (direct && prep.preferenceEvent) profile?.apply?.(prep.preferenceEvent);
       commitConverse(prep.state);
     } catch (e) { diag(e); prep = null; }
     asideRef.current = prep?.action === "reply" ? "" : (prep?.aside || "");
@@ -1924,7 +1933,7 @@ function converseSnapshot() {
 
   function ask() {
     setVoiceNote(null);
-    runAsk(question);
+    runAsk(question, { direct: true });
   }
 
   // A whole-book answer as a chat message: the text, its pages, and the reader button.
@@ -1963,13 +1972,13 @@ function converseSnapshot() {
         return;
       }
       setVoiceNote(null);
-      runAsk(decision.text, { speak: true });
+      runAsk(decision.text, { speak: true, direct: true });
     }).catch(() => {
       if (sessionId !== micGen.current) return;
       finishing.current = false;
       if (!liveRef.current || !activeRef.current) return;
       const decision = submitHeard(heardRef.current, errorRef.current);
-      if (decision.submit) runAsk(decision.text, { speak: true });
+      if (decision.submit) runAsk(decision.text, { speak: true, direct: true });
       else if (decision.notice) setVoiceNote(decision.notice);
     });
   }
@@ -2172,11 +2181,12 @@ function converseSnapshot() {
 
   return (
     <View style={styles.chatWrap}>
-      <ScreenHeader compact title="Ask" />
+      <ScreenHeader compact title={profile?.value?.name ? "Ask " + profile.value.name : "Ask"} />
       <ScrollView ref={threadRef} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
         {messages.length === 0 ? (
           <View style={styles.bubbleYehsa}>
-            <Text style={styles.bubbleText}>I'm Yehsa. I work on this phone, offline. Ask me something, and I'll check with you before I change a thing.</Text>
+            <Text style={styles.bubbleText}>{profile?.value?.user ? "Hi, " + profile.value.user + ". " : ""}I'm {profile?.value?.name || "Yehsa"}. I work on this phone, offline. Ask me something, and I'll check with you before I change a thing.</Text>
+            <Action label="Personalize Yehsa" tone="quiet" onPress={openProfile} />
             <View style={styles.chips}>
               {["I need shelter", "Stop heavy bleeding", "What's the weather trend?"].map((starter) => (
                 <Pressable key={starter} accessibilityRole="button" accessibilityLabel={starter} onPress={() => runAsk(starter)} style={styles.suggestChip}>
@@ -2284,6 +2294,7 @@ function converseSnapshot() {
             ) : null}
           </View>
         ))}
+        {profile?.error ? <Quiet>{profile.error}</Quiet> : null}
         {phase === "loading" ? <Text style={styles.typing}>Looking through the notes…</Text> : null}
         {notice ? <Quiet>{notice}</Quiet> : null}
         {voiceNote ? <Quiet>{voiceNote}</Quiet> : null}
