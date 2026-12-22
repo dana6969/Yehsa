@@ -3,12 +3,11 @@ import { copyConversation } from "../../symbolic/converse/copy.js";
 // Owner view of conversational memory: inspect, correct, delete, roll back, import a lesson.
 // Buttons use the shared Action control (48dp). Nothing is uploaded.
 import React, { useState } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
-import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import { ScrollView, Text, TextInput, View } from "react-native";
 import { correctRecord, deleteRecord, markVerified, rollbackRecord } from "../../symbolic/converse/learn.js";
-import { emptyConverseState, loadLessons } from "../../symbolic/converse/turn.js";
+import { emptyConverseState, exportConverseMemory, loadLessons } from "../../symbolic/converse/turn.js";
 import { DEFAULT_LIMITS } from "../../symbolic/converse/limits.js";
+import { parseBackupJson, pickUtf8File, writeAndShareFile } from "./file_share.js";
 import { Action, Quiet, ScreenHeader, colors, themedStyles } from "./ui.js";
 
 export default function ConverseMemoryScreen({ profile, state, onChange, onBack, backLabel }) {
@@ -68,15 +67,22 @@ export default function ConverseMemoryScreen({ profile, state, onChange, onBack,
     commit(next, result.applied ? `Imported ${result.applied} lesson${result.applied === 1 ? "" : "s"}.${problems}` : `Nothing imported.${problems}`);
   }
 
+  async function exportMemory() {
+    const body = exportConverseMemory(memory);
+    const shared = await writeAndShareFile("yehsa-converse-memory.json", body, { dialogTitle: "Yehsa conversational memory" });
+    setNote(shared.ok ? "Memory file handed to you. Yehsa did not upload it." : (shared.reason || "Nothing was exported."));
+  }
+
   function importFile() {
-    DocumentPicker.getDocumentAsync({ type: ["application/json", "application/jsonl", "text/plain"], copyToCacheDirectory: true })
-      .then(async (picked) => {
-        const asset = picked?.assets?.[0];
-        if (picked?.canceled || !asset?.uri) return;
+    pickUtf8File({ types: ["application/json", "application/jsonl", "text/plain"] })
+      .then((picked) => {
+        if (picked.canceled) return;
+        if (!picked.ok) { setNote(picked.reason || "That file could not be read. Nothing changed."); return; }
         try {
-          importText(await FileSystem.readAsStringAsync(asset.uri));
+          parseBackupJson(picked.text);
+          importText(picked.text);
         } catch {
-          setNote("That file could not be read. Nothing changed.");
+          try { importText(picked.text); } catch { setNote("That file could not be read. Nothing changed."); }
         }
       })
       .catch(() => setNote("The file picker did not open."));
@@ -113,6 +119,8 @@ export default function ConverseMemoryScreen({ profile, state, onChange, onBack,
       <Action label="Delete" tone="clay" onPress={removeSelected} disabled={!selected} />
       <Action label="Roll back" tone="quiet" onPress={rollBack} disabled={!selected} />
       <Action label="Mark verified" tone="quiet" onPress={verifySelected} disabled={!selected} />
+      <Text style={styles.label}>Memory file</Text>
+      <Action label="Export memory" tone="quiet" onPress={exportMemory} />
       <Text style={styles.label}>Lesson import</Text>
       <TextInput
         value={lesson}
@@ -121,10 +129,12 @@ export default function ConverseMemoryScreen({ profile, state, onChange, onBack,
         placeholderTextColor={colors.muted}
         style={[styles.input, { minHeight: 96 }]}
         multiline
+        autoCapitalize="none"
+        autoCorrect={false}
         accessibilityLabel="Lesson JSON"
       />
       <Action label="Import pasted lesson" onPress={() => importText(lesson)} disabled={!lesson.trim()} />
-      {Platform.OS !== "web" ? <Action label="Import a lesson file" tone="quiet" onPress={importFile} /> : null}
+      <Action label="Import a lesson file" tone="quiet" onPress={importFile} />
       {note ? <Quiet live>{note}</Quiet> : null}
     </ScrollView>
   );

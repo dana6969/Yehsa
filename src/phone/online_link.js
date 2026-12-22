@@ -200,3 +200,9 @@ export function restartOnline() {
   starting = null;
   ensureOnline();
 }
+
+/** Drop sealed Online state left by a throwaway first-launch identity, then reopen. */
+export async function restartOnlineAfterIdentityChange() {
+  try { await onlineVault.clear(); } catch { /* already empty */ }
+  restartOnline();
+}

@@ -54,7 +54,14 @@ export const InteractionManager = { runAfterInteractions: (fn) => { fn?.(); retu
 export const PanResponder = { create: () => ({ panHandlers: {} }) };
 export const Alert = { alert() {} };
 export const Linking = { openURL: async () => {}, addEventListener: () => ({ remove() {} }), canOpenURL: async () => false };
-export const Share = { share: async () => ({}) };
+export const Share = {
+  share: async (opts) => {
+    globalThis.__yehsaShareText = opts;
+    return { action: "sharedAction" };
+  },
+  dismissedAction: "dismissedAction",
+  sharedAction: "sharedAction"
+};
 export const Vibration = { vibrate() {} };
 export const PermissionsAndroid = { request: async () => "granted", PERMISSIONS: {}, RESULTS: { GRANTED: "granted" } };
 export const NativeModules = {};

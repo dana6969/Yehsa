@@ -158,6 +158,7 @@ import PeerChat from "./PeerChat.js";
 import LibraryScreen from "./LibraryScreen.js";
 import { mapFreshness, nextSheetFraction } from "../../symbolic/map_chrome.js";
 import PeerSecurity from "./PeerSecurity.js";
+import FullBackupScreen from "./FullBackupScreen.js";
 import EmergencyScreen from "./EmergencyScreen.js";
 import ReaderScreen from "./ReaderScreen.js";
 import { onLibraryRequest, openReader } from "./reader_store.js";
@@ -665,6 +666,23 @@ export default function YehsaApp() {
               <ScreenHeader title="Chat keys" lead="The keys that keep People chats private." onBack={popScreen} backLabel={back} />
               <PeerSecurity />
             </ScrollView>
+          </View>
+        ) : null}
+        {stackOpen("transfer") ? (
+          <View {...pane("transfer")}>
+            <FullBackupScreen
+              onBack={popScreen}
+              backLabel={back}
+              onRestored={() => {
+                AsyncStorage.getItem("yehsa.learned.v1").then((raw) => {
+                  if (!raw) return;
+                  setLearned(openLearned(JSON.parse(raw), owner?.installId || null));
+                }).catch(() => {});
+                AsyncStorage.getItem("yehsa.converse.v1").then((raw) => {
+                  if (raw) setConverse(hydrateConverse(raw));
+                }).catch(() => {});
+              }}
+            />
           </View>
         ) : null}
         {stackOpen("imports") ? (

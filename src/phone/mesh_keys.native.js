@@ -100,7 +100,13 @@ export async function loadPeerHistory() {
 }
 
 export async function exportPeerBackup(passphrase) {
-  const identity = await vault.loadIdentity();
+  let identity;
+  try {
+    identity = await vault.loadIdentity();
+  } catch (err) {
+    if (err?.code === "unwrap-failed") return { ok: false, reason: "This phone cannot open the stored key. Import a backup to replace it." };
+    throw err;
+  }
   if (!identity) return { ok: false, reason: "No key is stored yet." };
   return vault.exportBackup(identity, passphrase);
 }
@@ -108,9 +114,20 @@ export async function exportPeerBackup(passphrase) {
 export async function importPeerBackup(file, passphrase, { approved, replace = false } = {}) {
   const opened = vault.importBackup(file, passphrase, { approved });
   if (!opened.ok) return opened;
-  const result = await vault.adoptImported(opened.identity, { replace });
+  let result;
+  try {
+    result = await vault.adoptImported(opened.identity, { replace });
+  } catch (err) {
+    if (err?.code === "unwrap-failed" && replace === true) {
+      result = await vault.adoptImported(opened.identity, { replace: true });
+    } else if (err?.code === "unwrap-failed") {
+      return { ok: false, needsConfirmation: true, identity: null };
+    } else {
+      throw err;
+    }
+  }
   if (!result.ok) return result;
   if (result.unchanged) return { ...result, warning: "This phone already has this identity. Your keys and chats are unchanged." };
   session = Promise.resolve({ identity: opened.identity, created: false });
-  return opened;
+  return { ...opened, ...result, identity: opened.identity };
 }
