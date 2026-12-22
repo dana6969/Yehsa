@@ -224,6 +224,11 @@ test("UI source: Library is virtualized and organized; PeerChat timer only when 
   assert.deepEqual(byTitle[0].data.map((entry) => entry.id), ["b", "a"]);
   const bySize = librarySections(entries, { show: "all", sortBy: "size", folded: {} }, { sizes: { a: { bytes: 80 }, b: { bytes: 10 } } });
   assert.equal(bySize[0].data[0].id, "a", "Size puts the larger book first");
+  const byChars = librarySections(
+    [{ id: "big", title: "Big", group: "Books in the app", chars: 9000 }, { id: "small", title: "Small", group: "Books in the app", bytes: 100 }],
+    { show: "all", sortBy: "size", folded: {} }
+  );
+  assert.equal(byChars[0].data[0].id, "big", "Size uses char/byte length when page count is absent");
   assert.doesNotMatch(lib, /<ScrollView/);
   const chat = fs.readFileSync("src/phone/PeerChat.js", "utf8");
   assert.match(chat, /if \(!hasExpiring\) return undefined;\s*\n\s*const tick = setInterval/);

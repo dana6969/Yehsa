@@ -118,11 +118,18 @@ function lessonRecord(provenance, onDevice) {
   };
 }
 
+function lessonProvenance(lesson) {
+  const title = lesson?.provenance?.title || lesson?.provenance?.source || lesson?.source || "";
+  if (!String(title).trim()) return null;
+  return {
+    source: String(title).trim(),
+    locator: lesson?.provenance?.locator || lesson?.provenance?.author || lesson?.locator || ""
+  };
+}
+
 function applyLesson(state, lesson, warnings, options = {}) {
-  const provenance = lesson.provenance && lesson.provenance.title
-    ? { source: lesson.provenance.title, locator: lesson.provenance.locator || lesson.provenance.author || "" }
-    : null;
-  const onDevice = options.ownerVerified === true || lessonSupported({ ...lesson, provenance: provenance ? { ...lesson.provenance, title: provenance.source, source: provenance.source } : lesson.provenance }, options.passages || []);
+  const provenance = lessonProvenance(lesson);
+  const onDevice = options.ownerVerified === true || lessonSupported({ ...lesson, provenance: provenance ? { ...(lesson.provenance || {}), title: provenance.source, source: provenance.source } : lesson.provenance }, options.passages || []);
   const base = lessonRecord(provenance, onDevice);
   if (options.ownerVerified === true) base.ownerVerified = true;
   if (lesson.definition) {
@@ -131,7 +138,7 @@ function applyLesson(state, lesson, warnings, options = {}) {
   for (const principle of lesson.principles || []) {
     learnCycle(state, { ...base, text: String(principle), concepts: lesson.concept });
   }
-  for (const rel of lesson.relationships || []) {
+  for (const rel of lesson.relationships || lesson.relations || []) {
     const known = ["IS_A", "PART_OF", "CAUSES", "REQUIRES", "CONTRADICTS", "SUPPORTS", "PRECEDES", "IMPLIES", "RESEMBLES", "DIFFERS_FROM", "DEPENDS_ON"];
     if (!known.includes(String(rel.rel || "").toUpperCase())) {
       warnings.push(`Skipped an unknown relation on ${lesson.concept}.`);

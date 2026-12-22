@@ -65,7 +65,7 @@ export function indexContext(docs, imported) {
   try { importedStatus = importedBooks.importedIndexStatus(); } catch { importedStatus = null; }
   return {
     docs,
-    imported,
+    imported: { ...imported, ...(currentImported() || {}) },
     docStatus: (id) => { try { return documents.indexStatus(id); } catch { return null; } },
     importedStatus
   };
@@ -78,11 +78,15 @@ async function renameImported(bookId, title) {
   return { ok: r.ok, reason: r.reason };
 }
 
-async function reindexImported() {
+async function reindexImported(entry) {
   await importedBooks.bootImportedBooks();
   const store = currentImported();
   await importedBooks.saveEditedImported(store);
-  return { ok: true, passages: store?.notes?.length || 0 };
+  const bookId = String(entry?.id || "").startsWith("imported:") ? entry.id.slice("imported:".length) : null;
+  const passages = bookId
+    ? (store?.notes || []).filter((note) => note.bookId === bookId).length
+    : (store?.notes?.length || 0);
+  return { ok: true, passages };
 }
 
 export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScreen, onAsk }) {
@@ -157,8 +161,9 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
     for (const entry of entries || []) {
       places[entry.id] = { at: prefs.places?.[entry.id]?.at || 0 };
       const meta = entry.kind === "document" ? byId.get(entry.docId) : null;
+      const importedBook = entry.kind === "imported" ? (currentImported()?.books || []).find((book) => `imported:${book.id}` === entry.id) : null;
       sizes[entry.id] = {
-        bytes: meta?.bytes || 0,
+        bytes: meta?.bytes || importedBook?.bytes || entry.bytes || entry.chars || ((entry.pageCount || 0) * 2000) || 0,
         recent: meta?.fetchedAt ? Date.parse(meta.fetchedAt) || 0 : 0
       };
     }
@@ -205,9 +210,9 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
     setBusy(entry.id);
     const r = entry.kind === "document"
       ? await documents.reindex(entry.docId).catch(() => ({ ok: false, reason: "Re-indexing failed. The document is unchanged." }))
-      : await reindexImported().catch(() => ({ ok: false, reason: "Re-indexing failed. Your books are unchanged." }));
+      : await reindexImported(entry).catch(() => ({ ok: false, reason: "Re-indexing failed. Your books are unchanged." }));
     setMsg(r.ok
-      ? (entry.kind === "document" ? `Word index rebuilt: ${r.sections} sections. The meaning index follows in the background.` : `Word index rebuilt for your imported books (${r.passages} passages).`)
+      ? (entry.kind === "document" ? `Word index rebuilt: ${r.sections} sections. The meaning index follows in the background.` : `Word index rebuilt for ${entry.title} (${r.passages} passages).`)
       : r.reason);
     setBusy(null);
   }

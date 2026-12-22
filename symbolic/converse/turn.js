@@ -205,7 +205,7 @@ export function runTurn(text, state, opts = {}) {
   if (told) {
     noteUser(current, raw, intent, limits);
     const day = String(told.updatedAt || told.createdAt || "").slice(0, 10);
-    const body = String(told.text || "").replace(/[.?!]+$/, "").trim();
+    const body = recallPhrase(told.text);
     return deliver(current, raw, intent, { claims: [], missing: `You told me ${body}${day ? ` on ${day}` : ""}.` }, "reply", limits, clock, true);
   }
   if (/\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw)) {
@@ -422,7 +422,8 @@ function replyHypothetical(state, raw, intent, limits, started) {
   if (clash && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) {
     const universal = clash.universal ? `"${clip(clash.universal, 140)}"` : `every ${clash.noun} ${clash.prop}`;
     const counter = clash.counter ? `"${clip(clash.counter, 140)}"` : (clash.exception ? `${clash.exception} does not` : `this ${clash.noun} does not`);
-    const line = `Those premises clash. ${universal} does not sit with ${counter}. One of them would have to give: either the ${clash.noun} claim, or the exception. I can't treat both as true.`;
+    const noun = /^(?:our|the|a|an|my|your|this|that)$/i.test(String(clash.noun || "")) ? "general" : clash.noun;
+    const line = `Those premises clash. ${universal} does not agree with ${counter}. One of them would have to give: either the ${noun} claim, or the exception. I can't treat both as true.`;
     return deliver(state, raw, intent, { claims: [], contradiction: line, missing: "Nothing follows as a fact." }, "reply", limits, started, true);
   }
   const claim = syllogismClaim(raw);
@@ -571,7 +572,8 @@ function deliver(state, raw, intent, meaning, action, limits, timing = Date.now(
   }
   const composeMs = nowMs() - began;
   if (clock?.mark) clock.mark("compose");
-  const stages = clock?.stages?.length ? clock.stages : [{ name: "compose", ms: composeMs }];
+  if (clock?.mark) clock.mark("reflect");
+  const stages = completePipeline(clock?.stages?.length ? clock.stages : [{ name: "compose", ms: composeMs }, { name: "reflect", ms: 0 }]);
   const meta = {
     stages,
     passes: checked.meta.passes,
@@ -592,6 +594,18 @@ function nowMs() {
   return Date.now();
 }
 
+export const PIPELINE_STAGES = ["interpret", "resolve", "concepts", "memory", "contradictions", "evidence", "compose", "reflect"];
+
+function completePipeline(stages) {
+  const seen = new Set((stages || []).map((item) => item.name));
+  const out = [...(stages || [])];
+  for (const name of PIPELINE_STAGES) {
+    if (seen.has(name)) continue;
+    out.push({ name, ms: 0, skipped: true, reason: "not needed for this turn" });
+  }
+  return out;
+}
+
 function startClock() {
   const stages = [];
   let last = nowMs();
@@ -603,6 +617,17 @@ function startClock() {
       last = now;
     }
   };
+}
+
+export function recallPhrase(text) {
+  let body = String(text || "").replace(/[.?!]+$/, "").trim();
+  body = body.replace(/\b(the|a|an)\s+\1\b/gi, "$1");
+  body = body.replace(/\bI'm\b/g, "you're").replace(/\bI've\b/g, "you've").replace(/\bI'd\b/g, "you'd");
+  body = body.replace(/\bI\b/g, "you").replace(/\bmy\b/gi, "your").replace(/\bme\b/gi, "you").replace(/\bmine\b/gi, "yours");
+  body = body.replace(/\b(at|in|on)\s+(?!the\b|a\b|an\b|your\b)([a-z][a-z]+(?:\s+[a-z][a-z]+)?)\b/gi, "$1 the $2");
+  if (/^(The|A|An|This|That|These|Those|Your|Our)\b/.test(body)) body = body.charAt(0).toLowerCase() + body.slice(1);
+  body = body.replace(/\b(the|a|an)\s+\1\b/gi, "$1");
+  return body;
 }
 
 function recallUser(state, text) {

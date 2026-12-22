@@ -69,6 +69,38 @@ test("an unseen multi-turn correction and a pronoun with no subject", () => {
   assert.match(hanging.text, /what does that refer to/i);
 });
 
+test("imported lessons keep provenance.title or top-level source, and relations or relationships", () => {
+  const titled = importLessons(JSON.stringify({
+    concept: "tinder",
+    definition: "dry inner bark catches a spark",
+    provenance: { title: "Camp notes" },
+    relationships: [{ rel: "CAUSES", from: "spark", to: "flame", evidence: "a spark lights tinder" }]
+  }), emptyConverseState());
+  assert.equal(titled.state.memory.records.at(-1).provenance.source, "Camp notes");
+  assert.equal(titled.state.relations.edges.some((edge) => edge.rel === "CAUSES"), true);
+
+  const sourced = importLessons(JSON.stringify({
+    concept: "tinder",
+    definition: "dry inner bark catches a spark",
+    source: "Field handbook",
+    relations: [{ rel: "REQUIRES", from: "tinder", to: "spark" }]
+  }), emptyConverseState());
+  assert.equal(sourced.state.memory.records.at(-1).provenance.source, "Field handbook");
+  assert.notEqual(sourced.state.memory.records.at(-1).provenance.source, "user");
+  assert.equal(sourced.state.relations.edges.some((edge) => edge.rel === "REQUIRES"), true);
+});
+
+test("recall phrasing stays mid-sentence and pipeline stages are recorded", () => {
+  let state = prepareTurn("The spare coil is at south dock.", emptyConverseState()).state;
+  const recalled = prepareTurn("Where is the spare coil?", state);
+  assert.match(recalled.text, /You told me the spare coil is at the south dock/i);
+  assert.doesNotMatch(recalled.text, /You told me The /);
+  const names = (recalled.meta?.stages || []).map((item) => item.name);
+  for (const stage of ["interpret", "resolve", "concepts", "memory", "contradictions", "evidence", "compose", "reflect"]) {
+    assert.ok(names.includes(stage), stage);
+  }
+});
+
 test("JSONL import builds a concept, not a stored question and answer", () => {
   const line = JSON.stringify({
     concept: "tinder",
