@@ -78,9 +78,56 @@ export function openLearned(stored, deviceId) {
   };
 }
 
-export function importLearned(stored, deviceId) {
+function noteStamp(note) {
+  const at = Date.parse(note?.date);
+  return Number.isFinite(at) ? at : 0;
+}
+
+function noteContentKey(note) {
+  return `${String(note?.title || "").trim().toLowerCase()}\n${String(note?.text || "").trim().toLowerCase()}`;
+}
+
+/** Import notes from a file. Default is merge: keep notes already on this phone, and keep the newer copy of a duplicate. */
+export function importLearned(stored, deviceId, current = null, { replace = false } = {}) {
   const opened = openLearned({ ...(stored || {}), deviceId: null }, null);
-  return { ...opened, deviceId: deviceId || null, rejected: false };
+  const incoming = { ...opened, deviceId: deviceId || null, rejected: false };
+  if (replace || !current || current.rejected) return incoming;
+  const byId = new Map();
+  const byContent = new Map();
+  const kept = [];
+  const remember = (note) => {
+    byId.set(note.id, note);
+    byContent.set(noteContentKey(note), note);
+  };
+  for (const note of current.notes || []) {
+    kept.push(note);
+    remember(note);
+  }
+  for (const note of incoming.notes || []) {
+    const existing = byId.get(note.id) || byContent.get(noteContentKey(note));
+    if (!existing) {
+      kept.push(note);
+      remember(note);
+      continue;
+    }
+    const winner = noteStamp(note) >= noteStamp(existing) ? { ...note, id: existing.id } : existing;
+    const index = kept.findIndex((item) => item.id === existing.id);
+    if (index >= 0) kept[index] = winner;
+    remember(winner);
+  }
+  const phrases = [...(current.phrases || [])];
+  for (const pair of incoming.phrases || []) {
+    if (!pair?.from || !pair?.to) continue;
+    if (!phrases.some((item) => item.from === pair.from && item.to === pair.to)) phrases.push(pair);
+  }
+  return {
+    deviceId: deviceId || current.deviceId || null,
+    notes: kept.slice(-200),
+    phrases: phrases.slice(-80),
+    feedback: [...(current.feedback || []), ...(incoming.feedback || [])].slice(-80),
+    stats: current.stats || incoming.stats,
+    rejected: false
+  };
 }
 
 export function exportLearned(store) {

@@ -88,11 +88,14 @@ export function topicFits(question, knowledge) {
   if (!knowledge) return true;
   const q = String(question || "");
   const blob = `${knowledge.title || ""} ${knowledge.symbol || ""} ${knowledge.text || ""}`.replace(/_/g, " ");
-  const safety = /\b(safe|edible|poisonous|eat|eating|drink|drinking)\b/i.test(q);
+  const safety = /\b(safe|edible|poisonous|eat|eating|drink|drinking|taste)\b/i.test(q);
   const genericTitle = new Set("the and for with from woods wood plant plants mushroom mushrooms berry berries herb herbs field note notes this that wild raw safe".split(" "));
-  const titleWords = String(knowledge.title || knowledge.symbol || "").replace(/_/g, " ").split(/\W+/).filter((word) => word.length > 2 && !genericTitle.has(word.toLowerCase()));
+  // Titles on herbology notes are often just "notes". The symbol still names the card.
+  const titleWords = String(`${knowledge.title || ""} ${knowledge.symbol || ""}`).replace(/_/g, " ").split(/\W+/).filter((word) => word.length > 2 && !genericTitle.has(word.toLowerCase()));
   const namesTitle = titleWords.some((word) => new RegExp(`\\b${word}\\b`, "i").test(q));
-  if (safety && knowledge.kind === "herbology" && !namesTitle && /\b(mushroom|fungus|berry|berries|plant)\b/i.test(q) && !/\b(look like|identify|what is this)\b/i.test(q)) return false;
+  // A caution note about unidentified plants is on subject. An identification card is not.
+  const caution = /\b(do not eat|have not identified|not identified|do not taste|not taste|never taste)\b/i.test(blob);
+  if (safety && knowledge.kind === "herbology" && !namesTitle && !caution && /\b(mushroom|fungus|berry|berries|plant)\b/i.test(q) && !/\b(look like|identify|identified|what is this)\b/i.test(q)) return false;
   const wantsWaterbody = /\b(stream|creek|brook|river|lake|spring)\b/i.test(q) && /\b(safe|drink|drinking|treat)\b/i.test(q);
   const aboutSky = /\b(rain|dew|snow|tarp|condenses?)\b/i.test(blob) && !/\b(stream|creek|brook|river|lake|spring)\b/i.test(blob);
   if (wantsWaterbody && aboutSky) return false;

@@ -51,10 +51,18 @@ export async function loadPeerHistory() {
   return vault.loadHistory();
 }
 
-export async function exportPeerBackup() {
-  return { ok: false, demo: true, reason: DEMO };
+export async function exportPeerBackup(passphrase) {
+  const loaded = await vault.loadOrCreate();
+  if (!loaded.identity) return { ok: false, demo: true, reason: DEMO };
+  return vault.exportBackup(loaded.identity, passphrase);
 }
 
-export async function importPeerBackup() {
-  return { ok: false, demo: true, identity: null, reason: DEMO };
+export async function importPeerBackup(file, passphrase, { approved, replace = false } = {}) {
+  const opened = vault.importBackup(file, passphrase, { approved });
+  if (!opened.ok) return opened;
+  const result = await vault.adoptImported(opened.identity, { replace });
+  if (!result.ok) return result;
+  if (result.unchanged) return { ...result, demo: true, warning: "This phone already has this identity. Your keys and chats are unchanged." };
+  session = Promise.resolve({ identity: opened.identity, created: false, demo: true });
+  return { ...opened, ...result, demo: true, identity: opened.identity };
 }

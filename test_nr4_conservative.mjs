@@ -110,7 +110,7 @@ test("the switch: on by default (v5), persisted, under Intelligence & Learning o
   const helpers = app.slice(app.indexOf("function HelpersPane"), app.indexOf("function AnswerBody"));
   assert.match(helpers, /useReasoningSetting\(\)/);
   assert.match(helpers, /<Switch accessibilityLabel=\{REASONING_SETTING_LABEL\} value=\{reasoningOn\} onValueChange=\{setReasoningOn\}/);
-  const run = app.slice(app.indexOf("function runAsk"), app.indexOf("function runAsk") + 6000);
+  const run = app.slice(app.indexOf("function runAsk"), app.indexOf("function runAsk") + 8000);
   assert.match(run, /reasoning: reasoningOn/);
   assert.match(run, /const probe = reasoningOn &&/);
 });

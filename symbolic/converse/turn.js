@@ -11,7 +11,7 @@ import { compareRewrite, emptyArchive, emptySession, noteReply, noteUser, resolv
 import { importLessons } from "./educate.js";
 import { hasQuestion, interpret, materiallyAmbiguous } from "./intent.js";
 import { correctionBody, reviseFact } from "./facts.js";
-import { correctRecord, deleteRecord, emptyMemory, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
+import { correctRecord, deleteRecord, emptyMemory, indexAdd, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
 import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
 import { modusPonens, premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
@@ -205,7 +205,7 @@ export function runTurn(text, state, opts = {}) {
   if (told) {
     noteUser(current, raw, intent, limits);
     const day = String(told.updatedAt || told.createdAt || "").slice(0, 10);
-    const body = String(told.text || "").replace(/[.?!]+$/, "").trim();
+    const body = recallPhrase(told.text);
     return deliver(current, raw, intent, { claims: [], missing: `You told me ${body}${day ? ` on ${day}` : ""}.` }, "reply", limits, clock, true);
   }
   if (/\bwhat did (?:i|we) (?:say|discuss)\b/i.test(raw)) {
@@ -422,7 +422,8 @@ function replyHypothetical(state, raw, intent, limits, started) {
   if (clash && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) {
     const universal = clash.universal ? `"${clip(clash.universal, 140)}"` : `every ${clash.noun} ${clash.prop}`;
     const counter = clash.counter ? `"${clip(clash.counter, 140)}"` : (clash.exception ? `${clash.exception} does not` : `this ${clash.noun} does not`);
-    const line = `Those premises clash. ${universal} does not sit with ${counter}. One of them would have to give: either the ${clash.noun} claim, or the exception. I can't treat both as true.`;
+    const noun = /^(?:our|the|a|an|my|your|this|that)$/i.test(String(clash.noun || "")) ? "general" : clash.noun;
+    const line = `Those premises clash. ${universal} does not agree with ${counter}. One of them would have to give: either the ${noun} claim, or the exception. I can't treat both as true.`;
     return deliver(state, raw, intent, { claims: [], contradiction: line, missing: "Nothing follows as a fact." }, "reply", limits, started, true);
   }
   const claim = syllogismClaim(raw);
@@ -571,7 +572,8 @@ function deliver(state, raw, intent, meaning, action, limits, timing = Date.now(
   }
   const composeMs = nowMs() - began;
   if (clock?.mark) clock.mark("compose");
-  const stages = clock?.stages?.length ? clock.stages : [{ name: "compose", ms: composeMs }];
+  if (clock?.mark) clock.mark("reflect");
+  const stages = completePipeline(clock?.stages?.length ? clock.stages : [{ name: "compose", ms: composeMs }, { name: "reflect", ms: 0 }]);
   const meta = {
     stages,
     passes: checked.meta.passes,
@@ -592,6 +594,18 @@ function nowMs() {
   return Date.now();
 }
 
+export const PIPELINE_STAGES = ["interpret", "resolve", "concepts", "memory", "contradictions", "evidence", "compose", "reflect"];
+
+function completePipeline(stages) {
+  const seen = new Set((stages || []).map((item) => item.name));
+  const out = [...(stages || [])];
+  for (const name of PIPELINE_STAGES) {
+    if (seen.has(name)) continue;
+    out.push({ name, ms: 0, skipped: true, reason: "not needed for this turn" });
+  }
+  return out;
+}
+
 function startClock() {
   const stages = [];
   let last = nowMs();
@@ -603,6 +617,17 @@ function startClock() {
       last = now;
     }
   };
+}
+
+export function recallPhrase(text) {
+  let body = String(text || "").replace(/[.?!]+$/, "").trim();
+  body = body.replace(/\b(the|a|an)\s+\1\b/gi, "$1");
+  body = body.replace(/\bI'm\b/g, "you're").replace(/\bI've\b/g, "you've").replace(/\bI'd\b/g, "you'd");
+  body = body.replace(/\bI\b/g, "you").replace(/\bmy\b/gi, "your").replace(/\bme\b/gi, "you").replace(/\bmine\b/gi, "yours");
+  body = body.replace(/\b(at|in|on)\s+(?!the\b|a\b|an\b|your\b)([a-z][a-z]+(?:\s+[a-z][a-z]+)?)\b/gi, "$1 the $2");
+  if (/^(The|A|An|This|That|These|Those|Your|Our)\b/.test(body)) body = body.charAt(0).toLowerCase() + body.slice(1);
+  body = body.replace(/\b(the|a|an)\s+\1\b/gi, "$1");
+  return body;
 }
 
 function recallUser(state, text) {
@@ -737,7 +762,102 @@ export function rememberAnswer(state, text, extra = {}) {
   return noteReply(current, text, { status: evidence.length ? "sourced" : "conversation" }, limitsOf(), evidence);
 }
 
+export function rebuildMemoryIndex(memory) {
+  const index = {};
+  for (const record of memory?.records || []) {
+    if (record?.deleted) continue;
+    indexAdd(index, record.id, record.concepts || []);
+  }
+  return index;
+}
+
+export function exportConverseMemory(state) {
+  const current = state || emptyConverseState();
+  return JSON.stringify({
+    schema: "yehsa.converse.v1",
+    seq: current.seq || 0,
+    records: current.memory?.records || [],
+    deleted: current.memory?.deleted || [],
+    relations: current.relations || emptyRelations(),
+    archive: current.archive || emptyArchive(),
+    preferences: current.session?.preferences || null
+  });
+}
+
+function recordStamp(record) {
+  const at = Date.parse(record?.updatedAt || record?.createdAt);
+  return Number.isFinite(at) ? at : 0;
+}
+
+/** Merge an exported memory file into the phone's store. Unrelated local records stay. */
+export function mergeConverseMemory(local, incoming, { replace = false } = {}) {
+  const current = copyConversation(local || emptyConverseState());
+  const data = typeof incoming === "string" ? JSON.parse(incoming) : incoming;
+  if (!data || typeof data !== "object") return current;
+  if (replace) {
+    const next = emptyConverseState();
+    next.seq = data.seq || 0;
+    next.memory.records = Array.isArray(data.records) ? data.records : (data.memory?.records || []);
+    next.memory.deleted = Array.isArray(data.deleted) ? data.deleted : (data.memory?.deleted || []);
+    next.memory.index = rebuildMemoryIndex(next.memory);
+    next.relations = data.relations || emptyRelations();
+    next.archive = data.archive || emptyArchive();
+    if (data.preferences) next.session.preferences = data.preferences;
+    return next;
+  }
+  const incomingRecords = data.records || data.memory?.records || [];
+  const incomingDeleted = data.deleted || data.memory?.deleted || [];
+  const byId = new Map((current.memory.records || []).map((record) => [record.id, record]));
+  for (const record of incomingRecords) {
+    if (!record?.id) continue;
+    const existing = byId.get(record.id);
+    if (!existing) {
+      byId.set(record.id, record);
+      continue;
+    }
+    if (String(existing.text || "") === String(record.text || "")) {
+      if (recordStamp(record) >= recordStamp(existing)) byId.set(record.id, record);
+      continue;
+    }
+    // Another phone can reuse r-1 for a different note. Keep both.
+    let nextId = `${record.id}-import`;
+    let n = 2;
+    while (byId.has(nextId)) {
+      nextId = `${record.id}-import-${n}`;
+      n += 1;
+    }
+    byId.set(nextId, { ...record, id: nextId });
+  }
+  current.memory.records = [...byId.values()];
+  const deleted = new Map((current.memory.deleted || []).map((item) => [item.id || item, item]));
+  for (const item of incomingDeleted) deleted.set(item.id || item, item);
+  current.memory.deleted = [...deleted.values()];
+  current.memory.index = rebuildMemoryIndex(current.memory);
+  const edges = [...(current.relations?.edges || [])];
+  for (const edge of data.relations?.edges || []) {
+    const same = edges.find((item) => item.rel === edge.rel && item.from === edge.from && item.to === edge.to);
+    if (!same) edges.push(edge);
+  }
+  const nodes = [...(current.relations?.nodes || [])];
+  for (const node of data.relations?.nodes || []) {
+    if (!nodes.some((item) => item.id === node.id)) nodes.push(node);
+  }
+  current.relations = { nodes, edges };
+  current.seq = Math.max(current.seq || 0, data.seq || 0);
+  return current;
+}
+
 export function loadLessons(text, state, options) {
+  const raw = String(text || "").trim();
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && (parsed.schema === "yehsa.converse.v1" || Array.isArray(parsed.records))) {
+      const next = mergeConverseMemory(state || emptyConverseState(), parsed, { replace: options?.replace === true });
+      return { state: next, applied: (parsed.records || []).length, warnings: [], done: true, next: (parsed.records || []).length, total: (parsed.records || []).length };
+    }
+  } catch {
+    // Lesson JSONL is not a single JSON object.
+  }
   return importLessons(text, state || emptyConverseState(), options);
 }
 

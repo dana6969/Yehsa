@@ -56,7 +56,7 @@ export const FIELD_GROUPS = [
       { id: "ballistics", label: "Ballistics", sub: "Drop and wind you enter", icon: "analytics-outline" },
       { id: "legal", label: "Legal light", sub: "On the Hunt map", icon: "sunny-outline" },
       { id: "deer", label: "Deer movement estimate", sub: "On the Hunt map", icon: "paw-outline" },
-      { id: "blood", label: "Blood trail", sub: "Opens the Hunt map. Untested.", icon: "git-commit-outline" },
+      { id: "blood", label: "Blood trail", sub: "Opens the Hunt map", icon: "git-commit-outline" },
       { id: "dressing", label: "Field dressing", sub: "Pictures guide, hunting domain", icon: "images-outline" }
     ]
   },

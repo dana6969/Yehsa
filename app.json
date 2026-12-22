@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.dana6969.axi0net",
-      "versionCode": 1,
+      "versionCode": 2,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

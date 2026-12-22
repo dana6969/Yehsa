@@ -126,7 +126,7 @@ test("Library is in Field with read, find, download, rename, delete, re-index", 
   assert.match(library, /documents\.indexStatus\(id\)/, "uses the indexing workstream's document status when present");
   assert.match(library, /importedBooks\.importedIndexStatus\(\)/, "and its imported-books status");
   assert.match(library, /documents\.reindex\(entry\.docId\)/);
-  assert.match(library, /reindexImported\(\)/);
+  assert.match(library, /reindexImported\(entry\)/);
   assert.match(library, /removeOneBook\(entry\.id\)/);
   assert.match(library, /documents\.clearForeign\(\)/, "documents sealed on another phone can still be cleared");
   assert.match(library, /<StatusLine state=\{status\.word\.state\}/);

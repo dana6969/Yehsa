@@ -58,7 +58,14 @@ export function libraryIndexStatus(entry, { docs = null, imported = null, docSta
     if (st?.word && st?.meaning) return { word: fromWord(st.word, "sections"), meaning: fromMeaning(st.meaning) };
   }
   if (kind === "imported" && importedStatus?.word && importedStatus?.meaning) {
-    return { word: fromWord(importedStatus.word, "passages"), meaning: fromMeaning(importedStatus.meaning) };
+    const word = fromWord(importedStatus.word, "passages");
+    const bookId = String(entry.id || "").startsWith("imported:") ? entry.id.slice("imported:".length) : null;
+    const book = (imported?.books || imported?.store?.books || []).find((item) => item.id === bookId);
+    const perBook = book?.notes ?? (imported?.notes || imported?.store?.notes || []).filter((note) => note.bookId === bookId).length;
+    if (word?.state === "ready" && Number.isFinite(perBook) && perBook > 0) {
+      return { word: { state: "ready", label: `Word index: ready (${perBook} passages)` }, meaning: fromMeaning(importedStatus.meaning) };
+    }
+    return { word, meaning: fromMeaning(importedStatus.meaning) };
   }
   if (kind === "document") {
     const meta = (docs?.catalog?.docs || []).find((d) => d.id === entry.docId) || null;

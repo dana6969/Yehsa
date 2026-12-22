@@ -158,6 +158,7 @@ import PeerChat from "./PeerChat.js";
 import LibraryScreen from "./LibraryScreen.js";
 import { mapFreshness, nextSheetFraction } from "../../symbolic/map_chrome.js";
 import PeerSecurity from "./PeerSecurity.js";
+import FullBackupScreen from "./FullBackupScreen.js";
 import EmergencyScreen from "./EmergencyScreen.js";
 import ReaderScreen from "./ReaderScreen.js";
 import { onLibraryRequest, openReader } from "./reader_store.js";
@@ -667,6 +668,23 @@ export default function YehsaApp() {
             </ScrollView>
           </View>
         ) : null}
+        {stackOpen("transfer") ? (
+          <View {...pane("transfer")}>
+            <FullBackupScreen
+              onBack={popScreen}
+              backLabel={back}
+              onRestored={() => {
+                AsyncStorage.getItem("yehsa.learned.v1").then((raw) => {
+                  if (!raw) return;
+                  setLearned(openLearned(JSON.parse(raw), owner?.installId || null));
+                }).catch(() => {});
+                AsyncStorage.getItem("yehsa.converse.v1").then((raw) => {
+                  if (raw) setConverse(hydrateConverse(raw));
+                }).catch(() => {});
+              }}
+            />
+          </View>
+        ) : null}
         {stackOpen("imports") ? (
           <View {...pane("imports")}>
             <BooksPane title="Import books" lead="Add EPUB or TXT books, or open a Kiwix ZIM file, from this phone. They show up in Field, Library." onBack={popScreen} backLabel={back} />
@@ -892,6 +910,14 @@ function AskPane({ profile, openProfile, onGo, onRoute, pendingAsk, onSummary, s
   const [phase, setPhase] = useState("idle");
   const [messages, setMessages] = useState([]);
   const [gate, setGate] = useState({ settings: { waypoint: true, measure: true, "position-hold": true, "position-unlock": true, "mesh-scan": true, calculate: true, speak: true, "field-note": true }, log: [], pending: null });
+  useEffect(() => {
+    AsyncStorage.getItem("yehsa.actions.gate.v1").then((raw) => {
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== "object") return;
+      rememberGate({ ...gateRef.current, settings: { ...gateRef.current.settings, ...saved } });
+    }).catch(() => {});
+  }, []);
   const [notes, setNotes] = useState([]);
   const priorRef = useRef(null);
   const threadMem = useRef(newThread());
@@ -913,6 +939,7 @@ function AskPane({ profile, openProfile, onGo, onRoute, pendingAsk, onSummary, s
   function rememberGate(next) {
     gateRef.current = next;
     setGate(next);
+    AsyncStorage.setItem("yehsa.actions.gate.v1", JSON.stringify(next?.settings || {})).catch(() => {});
   }
   const [notice, setNotice] = useState(null);
   const [voicePlan, setVoicePlan] = useState(null);
@@ -2460,6 +2487,15 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const [tilePort, setTilePort] = useState(null);
   const [elevNote, setElevNote] = useState("");
   const [mapStyle, setMapStyle] = useState("standard");
+  useEffect(() => {
+    AsyncStorage.getItem("yehsa.map.style.v1").then((raw) => {
+      if (raw === "standard" || raw === "terrain" || raw === "simple" || raw === "night") setMapStyle(raw);
+    }).catch(() => {});
+  }, []);
+  const storeMapStyle = (next) => {
+    setMapStyle(next);
+    AsyncStorage.setItem("yehsa.map.style.v1", String(next)).catch(() => {});
+  };
   // Terrain shading (R7): a real switch on the relief drawn into the packs, kept on this phone.
   const [shading, setShading] = useState(true);
   useEffect(() => {
@@ -2874,7 +2910,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
               areas={areaState.areas}
               downloads={downloads}
               style={mapStyle}
-              onStyle={setMapStyle}
+              onStyle={storeMapStyle}
               onShowPack={showBox}
               onClose={() => setLayersOpen(false)}
             />
@@ -2898,11 +2934,18 @@ function HudCard({ label, value, sub }) {
 // Maintenance checks stay out of the field screens. Off until someone turns it on here.
 function DeveloperRow({ onOpen }) {
   const [on, setOn] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem("yehsa.developer.checks.v1").then((raw) => { if (raw === "on") setOn(true); }).catch(() => {});
+  }, []);
+  const toggleDev = (value) => {
+    setOn(value === true);
+    AsyncStorage.setItem("yehsa.developer.checks.v1", value ? "on" : "off").catch(() => {});
+  };
   return (
     <View style={{ gap: 8, marginTop: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 }}>
         <Text style={styles.bubbleText} accessibilityRole="header">Developer</Text>
-        <Switch accessibilityLabel="Show developer checks" value={on} onValueChange={setOn} />
+        <Switch accessibilityLabel="Show developer checks" value={on} onValueChange={toggleDev} />
       </View>
       {on ? <CorpusHealth /> : <Quiet>Checks for the people who build Yehsa. Off by default.</Quiet>}
       {on && onOpen ? <Action label="AI speed test (airplane mode)" tone="quiet" onPress={() => onOpen("bench")} /> : null}

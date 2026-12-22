@@ -50,7 +50,7 @@ export function librarySections(entries, view, { words = "", places = {}, sizes 
   const needle = String(words || "").trim().toLowerCase();
   const list = (entries || []).filter((entry) => !needle || `${entry.title} ${entry.author || ""} ${(entry.aliases || []).join(" ")}`.toLowerCase().includes(needle));
   const recentOf = (entry) => Math.max(places[entry.id]?.at || 0, sizes[entry.id]?.recent || 0);
-  const sizeOf = (entry) => sizes[entry.id]?.bytes || (entry.pageCount || 0) * 2000;
+  const sizeOf = (entry) => sizes[entry.id]?.bytes || entry.bytes || entry.chars || (entry.pageCount || 0) * 2000;
   const order = {
     recent: (a, b) => recentOf(b) - recentOf(a) || a.title.localeCompare(b.title),
     title: (a, b) => a.title.localeCompare(b.title),

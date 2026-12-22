@@ -13,6 +13,7 @@ import { findByLabel, flush, textOf } from "./test_render_setup.mjs";
 import { migratePlace, READER_MIGRATION } from "./symbolic/library/reader_migrate.js";
 import { emptyReaderPrefs, pageFromPlace, READER_KEY, readReaderPrefs, withPlace } from "./symbolic/library/reader_prefs.js";
 import { closeReader } from "./src/phone/reader_store.js";
+import { stopOnline } from "./src/phone/online_link.js";
 import { LIBRARY_VIEW_KEY } from "./symbolic/library/library_board.js";
 
 setBookAssetReader(async (file) => fs.readFileSync(`assets/books/${file}.ybk`, "utf8"));
@@ -169,6 +170,7 @@ test("the app opens a book from each group without throwing", async () => {
     process.removeListener("uncaughtException", trap);
     process.removeListener("unhandledRejection", trap);
     try { tree?.unmount(); } catch { /* the screen is already gone */ }
+    stopOnline();
   }
 });
 

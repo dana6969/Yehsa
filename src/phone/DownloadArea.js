@@ -4,6 +4,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import {
   RADIUS_CHOICES_KM,
@@ -30,6 +31,16 @@ function planFor(choice, center, box) {
 
 export default function DownloadArea({ center, visibleBox, areas, listRef, onCommit, drawing, pending, onRemove, onUndo, fetchImpl, onShow }) {
   const [choice, setChoice] = useState(visibleBox ? "visible" : 10);
+  useEffect(() => {
+    AsyncStorage.getItem("yehsa.map.radius.v1").then((raw) => {
+      const km = Number(raw);
+      if (RADIUS_CHOICES_KM.includes(km)) setChoice(km);
+    }).catch(() => {});
+  }, []);
+  const pickChoice = (item) => {
+    setChoice(item);
+    if (item !== "visible") AsyncStorage.setItem("yehsa.map.radius.v1", String(item)).catch(() => {});
+  };
   const [active, setActive] = useState(null);
   const [note, setNote] = useState(null);
   const abort = useRef(null);
@@ -129,7 +140,7 @@ export default function DownloadArea({ center, visibleBox, areas, listRef, onCom
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={label}
-              onPress={() => setChoice(item)}
+              onPress={() => pickChoice(item)}
               style={[styles.chip, selected && styles.chipOn]}
             >
               {selected ? <Ionicons name="checkmark" size={16} color={colors.brassInk} /> : null}

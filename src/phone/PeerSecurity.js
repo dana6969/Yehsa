@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Share, Switch, Text, TextInput, View } from "react-native";
+import { Switch, Text, TextInput, View } from "react-native";
 import { publicCard } from "../../symbolic/peer_chat.js";
 import { safetyNumber } from "../../symbolic/online/safety.js";
 import {
@@ -10,8 +10,12 @@ import {
   resetPeerIdentity,
   setChatUnlock
 } from "./mesh_keys.js";
+import { parseBackupJson, pickUtf8File, readClipboardText, writeAndShareFile } from "./file_share.js";
 import { restartOnline } from "./online_link.js";
+import { onlineVault } from "./sealed_stores.js";
 import { Action, Quiet, colors } from "./ui.js";
+
+const REPLACE_NOTE = "This backup has a different chat identity than the one currently on this phone. Tap again to replace it and clear old local peer chats, or Cancel to keep this phone's identity.";
 
 export default function PeerSecurity() {
   const [fingerprint, setFingerprint] = useState("");
@@ -54,6 +58,11 @@ export default function PeerSecurity() {
     setAuth(value === true);
   }
 
+  async function afterIdentityChange() {
+    try { await onlineVault.clear(); } catch { /* a missing online store is already empty */ }
+    restartOnline();
+  }
+
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: colors.ink, fontSize: 18, fontWeight: "600" }}>Chat keys</Text>
@@ -77,14 +86,14 @@ export default function PeerSecurity() {
             setNote(result.warning || result.reason);
             const next = await loadOrCreateIdentity();
             if (next.identity) setFingerprint(safetyNumber(publicCard(next.identity), publicCard(next.identity)));
-            if (result.ok) restartOnline();
+            if (result.ok) await afterIdentityChange();
           }} />
           <Action label="Decline" tone="clay" onPress={() => setResetOffer(false)} />
         </View>
       ) : null}
       {exportOffer ? (
         <View style={{ gap: 8 }}>
-          <TextInput accessibilityLabel="Backup passphrase" value={passphrase} onChangeText={value => { setConfirmation(null); setPassphrase(value); }} placeholder="Passphrase" placeholderTextColor={colors.muted} secureTextEntry style={fieldStyle()} />
+          <TextInput accessibilityLabel="Backup passphrase" value={passphrase} onChangeText={value => { setConfirmation(null); setPassphrase(value); }} placeholder="Passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={fieldStyle()} />
           <Action label="Approve export" onPress={async () => {
             const result = await exportPeerBackup(passphrase);
             if (!result?.ok) {
@@ -92,13 +101,10 @@ export default function PeerSecurity() {
               return;
             }
             const text = JSON.stringify(result.file);
-            if (Platform.OS === "web" && typeof document !== "undefined") {
-              const link = document.createElement("a");
-              link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-              link.download = "yehsa-peer-backup.json";
-              link.click();
-            } else {
-              await Share.share({ message: text });
+            const shared = await writeAndShareFile("yehsa-peer-backup.json", text, { dialogTitle: "Yehsa chat key backup" });
+            if (!shared.ok) {
+              setNote(shared.reason || "Nothing was exported.");
+              return;
             }
             setExportOffer(false);
             setPassphrase("");
@@ -109,13 +115,37 @@ export default function PeerSecurity() {
       ) : null}
       {importOffer ? (
         <View style={{ gap: 8 }}>
-          <TextInput accessibilityLabel="Backup file" value={backupText} onChangeText={value => { setConfirmation(null); setBackupText(value); }} placeholder="Paste the backup" placeholderTextColor={colors.muted} style={fieldStyle()} />
-          <TextInput accessibilityLabel="Import passphrase" value={passphrase} onChangeText={value => { setConfirmation(null); setPassphrase(value); }} placeholder="Passphrase" placeholderTextColor={colors.muted} secureTextEntry style={fieldStyle()} />
+          <Action label="Pick backup file" tone="quiet" onPress={async () => {
+            const picked = await pickUtf8File();
+            if (picked.canceled) return;
+            if (!picked.ok) { setNote(picked.reason || "That file could not be read."); return; }
+            setConfirmation(null);
+            setBackupText(picked.text);
+            setNote("Backup file loaded. Enter the passphrase, then check the backup.");
+          }} />
+          <Action label="Paste backup" tone="quiet" onPress={async () => {
+            const clip = await readClipboardText();
+            if (!clip.ok) { setNote(clip.reason); return; }
+            setConfirmation(null);
+            setBackupText(clip.text);
+          }} />
+          <TextInput
+            accessibilityLabel="Backup file"
+            value={backupText}
+            onChangeText={value => { setConfirmation(null); setBackupText(value); }}
+            placeholder="Paste the backup"
+            placeholderTextColor={colors.muted}
+            multiline
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[fieldStyle(), { minHeight: 96, textAlignVertical: "top" }]}
+          />
+          <TextInput accessibilityLabel="Import passphrase" value={passphrase} onChangeText={value => { setConfirmation(null); setPassphrase(value); }} placeholder="Passphrase" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={fieldStyle()} />
           <Quiet>A key backup restores your identity only. Keep the backup and passphrase private. A contact’s safety number verifies the pairing.</Quiet>
-          {replace ? <Quiet>This backup differs from the current identity or the current key is unavailable. Continuing deletes local peer chat history. Contacts may need to verify you again.</Quiet> : null}
+          {replace ? <Quiet>{REPLACE_NOTE}</Quiet> : null}
           <Action label={replace ? "Replace identity and delete local peer chats" : "Check backup"} onPress={async () => {
             let file;
-            try { file = JSON.parse(backupText); } catch { setNote("That file is not a Yehsa key backup."); return; }
+            try { file = parseBackupJson(backupText); } catch { setNote("That file is not a Yehsa key backup."); return; }
             let result;
             try {
               result = await importPeerBackup(file, passphrase, { approved: true, replace });
@@ -125,17 +155,17 @@ export default function PeerSecurity() {
               return;
             }
             setConfirmation(result.needsConfirmation ? { text: backupText, passphrase } : null);
-            if (result.needsConfirmation) { setNote(""); return; }
+            if (result.needsConfirmation) { setNote(REPLACE_NOTE); return; }
             setNote(result.warning || result.reason);
             if (result.ok) {
               setFingerprint(safetyNumber(publicCard(result.identity), publicCard(result.identity)));
-              if (!result.unchanged) restartOnline();
+              if (!result.unchanged) await afterIdentityChange();
               setImportOffer(false);
               setBackupText("");
               setPassphrase("");
             }
           }} />
-          <Action label="Decline" tone="clay" onPress={() => { clearBackup(); setImportOffer(false); }} />
+          <Action label="Cancel" tone="clay" onPress={() => { clearBackup(); setImportOffer(false); }} />
         </View>
       ) : null}
       {note ? <Quiet>{note}</Quiet> : null}

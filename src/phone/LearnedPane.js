@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import VoiceSearchButton from "./VoiceSearchButton.js";
-import { Platform, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
-import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import { Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { parseBackupJson, pickUtf8File, writeAndShareFile } from "./file_share.js";
 import {
   confirmLearned,
   deleteLearned,
@@ -25,36 +24,31 @@ export default function LearnedPane({ store, deviceId, onChange, onShare, onBack
   const [share, setShare] = useState(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [fileNote, setFileNote] = useState("");
+  const [replaceAll, setReplaceAll] = useState(false);
   const notes = searchLearned(store, query).filter((note) => !note.hidden);
   const total = (store?.notes || []).filter((note) => !note.hidden).length;
 
-  function exportFile() {
+  async function exportFile() {
     const body = exportLearned(store);
-    if (Platform.OS === "web" && typeof document !== "undefined") {
-      const blob = new Blob([body], { type: "application/json" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "yehsa-learned-notes.json";
-      link.click();
-      setFileNote("Saved yehsa-learned-notes.json. It stays with you; nothing was uploaded.");
-      return;
-    }
-    // On the phone, the share sheet is the save dialog. The person picks Files, Drive, or a chat; Yehsa sends nothing itself.
-    Share.share({ title: "Yehsa learned notes", message: body })
-      .then((result) => setFileNote(result?.action === Share.dismissedAction ? "Not saved." : "Shared from this phone. Only where you chose."))
-      .catch(() => setFileNote("I couldn't open the share sheet on this phone."));
+    const shared = await writeAndShareFile("yehsa-learned-notes.json", body, { dialogTitle: "Yehsa learned notes" });
+    setFileNote(shared.ok
+      ? (shared.via === "download" ? "Saved yehsa-learned-notes.json. It stays with you; nothing was uploaded." : "Shared from this phone. Only where you chose.")
+      : (shared.reason || "I couldn't open the share sheet on this phone."));
+  }
+
+  function applyImport(parsed) {
+    onChange(importLearned(parsed, deviceId, store, { replace: replaceAll }));
+    setFileNote(replaceAll ? "Notes on this phone were replaced from the file." : "Notes merged with the ones already on this phone.");
   }
 
   function importFile() {
     if (Platform.OS !== "web" || typeof document === "undefined") {
-      DocumentPicker.getDocumentAsync({ type: ["application/json", "text/plain"], copyToCacheDirectory: true })
-        .then(async (picked) => {
-          const asset = picked?.assets?.[0];
-          if (picked?.canceled || !asset?.uri) return;
+      pickUtf8File({ types: ["application/json", "text/plain"] })
+        .then((picked) => {
+          if (picked.canceled) return;
+          if (!picked.ok) { setFileNote(picked.reason || "I couldn't open the file picker on this phone."); return; }
           try {
-            const parsed = JSON.parse(await FileSystem.readAsStringAsync(asset.uri));
-            onChange(importLearned(parsed, deviceId));
-            setFileNote("Notes added to this phone.");
+            applyImport(parseBackupJson(picked.text));
           } catch {
             setFileNote("That file isn't a Yehsa notes file. Nothing changed.");
           }
@@ -71,9 +65,7 @@ export default function LearnedPane({ store, deviceId, onChange, onShare, onBack
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result || ""));
-          onChange(importLearned(parsed, deviceId));
-          setFileNote("Notes added to this phone.");
+          applyImport(parseBackupJson(String(reader.result || "")));
         } catch {
           setFileNote("That file isn't a Yehsa notes file. Nothing changed.");
         }
@@ -164,6 +156,10 @@ export default function LearnedPane({ store, deviceId, onChange, onShare, onBack
       <View style={styles.row}>
         <Action label="Save to a file" tone="quiet" onPress={exportFile} />
         <Action label="Add from a file" tone="quiet" onPress={importFile} />
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={styles.body}>Replace all notes from the file</Text>
+        <Switch accessibilityLabel="Replace all notes from the file" value={replaceAll} onValueChange={setReplaceAll} />
       </View>
       {fileNote ? <Quiet>{fileNote}</Quiet> : null}
     </ScrollView>

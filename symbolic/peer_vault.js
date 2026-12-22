@@ -256,17 +256,25 @@ export function createPeerVault(adapter) {
     },
     async adoptImported(identity, { replace = false } = {}) {
       // Reopening this phone's own backup must never invalidate its history key.
-      const current = await this.loadIdentity();
+      let current = null;
+      let unreadable = false;
+      try {
+        current = await this.loadIdentity();
+      } catch (err) {
+        if (err?.code !== "unwrap-failed") throw err;
+        unreadable = true;
+      }
       const fields = ["boxPublic", "boxSecret", "signPublic", "signSecret"];
-      if (fields.every(k => current?.[k] && current[k] === identity[k])) {
+      if (!unreadable && fields.every(k => current?.[k] && current[k] === identity[k])) {
         return { ok: true, unchanged: true, identity: current };
       }
       if (!replace) return { ok: false, needsConfirmation: true };
 
-      await adapter.deleteData(HISTORY);
-      await adapter.deleteSecret(HISTORY_KEY);
+      try { await adapter.deleteData(HISTORY); } catch { /* unreadable history is replaced below */ }
+      try { await adapter.deleteSecret(HISTORY_KEY); } catch { /* overwrite the unreadable slot */ }
+      try { await adapter.deleteSecret(IDENTITY); } catch { /* overwrite the unreadable slot */ }
       await writeIdentity(identity);
-      return { ok: true, unchanged: false, identity };
+      return { ok: true, unchanged: false, identity, recovered: unreadable };
     }
   };
 }

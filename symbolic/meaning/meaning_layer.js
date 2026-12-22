@@ -14,7 +14,7 @@
 import { base64ToBytes, dot, scoreAll, topK, unpackIndex } from "./int8_index.js";
 import { BLOCKING_INTENTS, FIELD_INTENTS } from "./prototypes.js";
 import { entryHeadHit } from "../entries.js";
-import { isCareNote, namesOwnCondition, replyAddressesCondition, treatmentGuard } from "./treatment_guard.js";
+import { isCareNote, namesOwnCondition, replyAddressesCondition, topicFits, treatmentGuard } from "./treatment_guard.js";
 
 export const THRESHOLDS = Object.freeze({
   fill: 0.6,
@@ -342,12 +342,17 @@ function round(value) {
 }
 
 function noteSharesQuestion(question, note) {
-  const generic = new Set("water safe drink drinks drinking eat eats eating found woods nearby about there their would could should really please".split(" "));
-  const words = String(question || "").toLowerCase().match(/[a-z]{6,}/g) || [];
-  const distinctive = [...new Set(words.filter((word) => !generic.has(word)))];
-  if (!distinctive.length) return true;
-  const hay = `${note?.text || ""} ${note?.symbol || ""} ${note?.title || ""}`.toLowerCase().replace(/_/g, " ");
-  return distinctive.some((word) => hay.includes(word));
+  // Only refuse a meaning fill when a safety question would land on an off-subject
+  // identification or care card. Ordinary semantic fills are not held to a 6-letter substring.
+  const q = String(question || "");
+  const safety = /\b(safe|edible|poisonous|eat|eating|drink|drinking|taste)\b/i.test(q);
+  if (!safety) return true;
+  return topicFits(q, {
+    title: note?.title || noteTitle(note?.symbol),
+    symbol: note?.symbol,
+    text: note?.text,
+    kind: note?.kind
+  });
 }
 
 function noteHit(note) {

@@ -38,7 +38,7 @@ export const SETTINGS_CATEGORIES = [
       { id: "privacy", label: "Privacy", hint: "Nothing leaves the phone unless you approve", words: "privacy data share upload", go: { kind: "screen", screen: "privacy" } },
       { id: "actions", label: "What I may do", hint: "Permission toggles", words: "actions settings permissions allow approve", go: { kind: "screen", screen: "actions" } },
       { id: "location", label: "Location and consent", hint: "Off until you turn it on", words: "location position consent gps lock share coordinates", go: { kind: "screen", screen: "location" } },
-      { id: "keys", label: "Chat keys and security", hint: "Your key fingerprint and resets", words: "keys chat keys fingerprint security safety number encryption reset", go: { kind: "screen", screen: "keys" } },
+      { id: "keys", label: "Chat keys and security", hint: "Your key fingerprint, backup, and resets", words: "keys chat keys fingerprint security safety number encryption reset backup export import transfer new phone", go: { kind: "screen", screen: "keys" } },
       { id: "trust", label: "No-account pledge", hint: "What Yehsa never collects", words: "pledge account privacy data collect trust", go: { kind: "screen", screen: "trust" } }
     ]
   },
@@ -92,7 +92,8 @@ export const SETTINGS_CATEGORIES = [
       { id: "downloads", label: "Downloaded books", hint: "Sizes on this phone; remove to free space", words: "downloaded downloads books documents remove delete undownload storage space free", go: { kind: "screen", screen: "downloads" } },
       { id: "mappacks", label: "Map packs and areas", hint: "Offline map storage · on the Map", words: "map packs areas tiles elevation offline maps storage", go: { kind: "tab", target: "map", request: "layers" } },
       { id: "imports", label: "Import books and Kiwix files", hint: "EPUB, TXT, and ZIM from this phone", words: "import epub txt zim kiwix file add book", go: { kind: "screen", screen: "imports" } },
-      { id: "backup", label: "Back up learned notes", hint: "Export or import your notes as a file", words: "backup back up export import restore file notes", go: { kind: "screen", screen: "learned" } }
+      { id: "backup", label: "Back up learned notes", hint: "Export or import your notes as a file", words: "backup back up export import restore file notes", go: { kind: "screen", screen: "learned" } },
+      { id: "transfer", label: "Move Yehsa to a new phone", hint: "Passphrase-locked file for a new phone", words: "transfer move backup export import new phone restore migrate", go: { kind: "screen", screen: "transfer" } }
     ]
   },
   {
@@ -165,6 +166,7 @@ export const SCREEN_TITLES = {
   imports: "Import books",
   storage: "Storage use",
   keys: "Chat keys",
+  transfer: "Move Yehsa to a new phone",
   satsos: "Satellite SOS",
   hotspot: "Hotspot and mesh",
   trust: "Trust",
@@ -293,7 +295,8 @@ export const DESTINATIONS = [
   { id: "build", label: "Version and build", kind: "screen", words: "version build number" },
   { id: "licenses", label: "Licenses", kind: "screen", words: "licenses license credits third party notices attribution copyright" },
   { id: "downloads", label: "Downloaded books", kind: "screen", words: "downloaded downloads books documents remove delete undownload storage space free" },
-  { id: "keys", label: "Chat keys", kind: "screen", words: "keys chat keys fingerprint security" },
+  { id: "keys", label: "Chat keys", kind: "screen", words: "keys chat keys fingerprint security backup export import transfer new phone" },
+  { id: "transfer", label: "Move Yehsa to a new phone", kind: "screen", words: "transfer move backup export import new phone restore" },
   { id: "family", label: "Family card", kind: "screen", words: "family card contacts medical" },
   { id: "satsos", label: "Satellite SOS guide", kind: "screen", words: "satellite sos iphone pixel messages no signal" },
   { id: "hotspot", label: "Hotspot and mesh", kind: "screen", words: "hotspot wifi tether share network" },

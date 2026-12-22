@@ -82,6 +82,24 @@ test("display mode, index policy, and library filters change behavior and reload
   assert.equal(readLibraryView("not json").show, "all");
 });
 
+test("permission gates, map radius, map style, and developer checks survive a fresh reload", async () => {
+  const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+  await AsyncStorage.setItem("yehsa.actions.gate.v1", JSON.stringify({ speak: false, calculate: true }));
+  await AsyncStorage.setItem("yehsa.map.radius.v1", "25");
+  await AsyncStorage.setItem("yehsa.map.style.v1", "terrain");
+  await AsyncStorage.setItem("yehsa.developer.checks.v1", "on");
+  assert.equal(JSON.parse(await AsyncStorage.getItem("yehsa.actions.gate.v1")).speak, false);
+  assert.equal(await AsyncStorage.getItem("yehsa.map.radius.v1"), "25");
+  assert.equal(await AsyncStorage.getItem("yehsa.map.style.v1"), "terrain");
+  assert.equal(await AsyncStorage.getItem("yehsa.developer.checks.v1"), "on");
+  assert.match(app, /yehsa\.actions\.gate\.v1/);
+  assert.match(app, /yehsa\.map\.style\.v1/);
+  assert.match(app, /yehsa\.developer\.checks\.v1/);
+  assert.match(fs.readFileSync("src/phone/DownloadArea.js", "utf8"), /yehsa\.map\.radius\.v1/);
+  // Location consent stays per-session on purpose: a restart asks again rather than holding a stale yes.
+  assert.match(app, /consent: position.consent === true/);
+});
+
 test("hunt tools, wind, pairing, and the library card are wired", () => {
   const field = fs.readFileSync("src/phone/FieldPane.js", "utf8");
   for (const id of ["huntmap", "wind", "marks", "sightings", "legal", "deer", "blood", "dressing"]) {

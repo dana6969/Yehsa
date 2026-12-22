@@ -409,7 +409,7 @@ export function libraryList({ docs = [], imported = null } = {}) {
   const out = [];
   for (const m of MANUALS) out.push({ id: m.id, title: m.title, kind: "manual", group: "Army manuals", aliases: m.aliases });
   for (const b of BUNDLED_BOOKS) out.push({ id: b.id, title: b.title, kind: "book", group: "Books in the app", aliases: b.aliases, author: b.author });
-  for (const b of imported?.books || []) out.push({ id: `imported:${b.id}`, title: b.title, kind: "imported", group: "Books you imported", aliases: [], author: b.author || "" });
+  for (const b of imported?.books || []) out.push({ id: `imported:${b.id}`, title: b.title, kind: "imported", group: "Books you imported", aliases: [], author: b.author || "", bytes: b.bytes || 0, notes: b.notes || 0 });
   for (const d of docs || []) out.push({ id: `doc:${d.id}`, docId: d.id, title: d.title, kind: "document", group: "Downloaded documents", aliases: [], query: d.query || "", pageCount: d.pageCount });
   return out;
 }
