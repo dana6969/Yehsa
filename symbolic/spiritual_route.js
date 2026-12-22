@@ -9,6 +9,11 @@ const SCRIPTURE_IDS = new Set(["book:tao", "book:gita", "book:dhammapada", "book
 export function asksNamedScripture(raw) {
   const text = String(raw || "");
   if (/\b(how do i|how to|what should i|tourniquet|splint|frostbite|bleeding|dehydration|survival manual|first aid|\batp\b)\b/i.test(text)) return false;
+  // "Tell me about read the Bible" asks how reading works in Yehsa, not for a verse.
+  if (/\b(reading scripture|read the bible|how (?:does|do) (?:reading|yehsa)|(?:bible|scripture|texts?) in yehsa)\b/i.test(text)
+    && !/\b\d{1,3}:\d{1,3}\b/.test(text)
+    && !/\bwhat does\b/i.test(text)
+    && !/\bon\b/i.test(text)) return false;
   return booksIn(text).some((book) => SCRIPTURE_IDS.has(book.id));
 }
 

@@ -364,16 +364,17 @@ export async function restorePhoneBackup(phone, file, passphrase, options = {}) 
     await writeHunt(phone, payload.hunt);
 
     if (includeIdentity) {
-      if (origin.samePhone) {
-        // Keep this phone's identity and chat history.
-      } else {
-        phone.identity = payload.identity;
-        phone.history = payload.history || null;
-        phone.online = payload.online || null;
-        if (payload.history && phone.historyKey) {
+      if (!origin.samePhone) phone.identity = payload.identity;
+      // History and online contacts travel with the backup on both same-phone and new-phone restores.
+      if (payload.history) {
+        phone.history = payload.history;
+        if (phone.historyKey) {
           await phone.setItem("yehsa.peer.data.history", JSON.stringify(sealAtRest(payload.history, phone.historyKey)));
         }
-        if (payload.online && phone.onlineKey) {
+      }
+      if (payload.online) {
+        phone.online = payload.online;
+        if (phone.onlineKey) {
           await phone.setItem("online-state", JSON.stringify(sealAtRest(payload.online, phone.onlineKey)));
         }
       }

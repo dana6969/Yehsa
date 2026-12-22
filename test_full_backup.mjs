@@ -132,11 +132,13 @@ test("same-phone backup keeps identity and history; another phone is labeled", a
   const preview = await previewPhoneBackup(phone, packed.file, "correct horse", { params: FAST_SCRYPT });
   assert.equal(preview.origin.samePhone, true);
   assert.equal(preview.origin.message, SAME_PHONE_NOTE);
-  const historyBefore = await phone.getItem("yehsa.peer.data.history");
   const restored = await restorePhoneBackup(phone, packed.file, "correct horse", { params: FAST_SCRYPT });
   assert.equal(restored.ok, true);
   assert.equal(phone.identity.boxPublic, identity.boxPublic);
-  assert.equal(await phone.getItem("yehsa.peer.data.history"), historyBefore);
+  const historyAfter = JSON.parse(await phone.getItem("yehsa.peer.data.history"));
+  const openedHistory = (await import("./symbolic/peer_chat.js")).openAtRest(historyAfter, phone.historyKey);
+  assert.equal(openedHistory.messages[0].text, "chat Note A");
+  assert.equal(phone.online.contacts[0].name, "Sam");
 
   const other = createMemoryPhone({ installId: "other-phone", identity: generateIdentity() });
   const otherPreview = await previewPhoneBackup(other, packed.file, "correct horse", { params: FAST_SCRYPT });
@@ -276,6 +278,54 @@ test("LearnedPane export file imports and merges with a note already on the phon
   assert.equal(store.notes.some((note) => note.title === "Note A"), true);
   assert.equal(store.notes.some((note) => note.title === "Note B"), true);
   await act(async () => tree.unmount());
+});
+
+test("live restore keeps online state, same-phone history, and rolls back a failed write", async () => {
+  const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+  const { getOrCreateIdentity, replaceIdentity } = await import("./src/phone/identity.js");
+  const { savePeerHistory, loadPeerHistory } = await import("./src/phone/mesh_keys.js");
+  const { onlineVault } = await import("./src/phone/sealed_stores.js");
+  const { exportLiveBackup, restoreLiveBackup } = await import("./src/phone/backup_phone.js");
+  const { stopOnline } = await import("./src/phone/online_link.js");
+  await AsyncStorage.clear();
+  const first = await loadOrCreateIdentity();
+  const history = { messages: [{ id: "m1", text: "kept chat", at: 1 }], contacts: [] };
+  await savePeerHistory(history);
+  const online = { contacts: [{ id: "c1", name: "Sam" }], sessions: { c1: { n: 1 } }, held: [{ id: "h1", text: "held" }] };
+  await onlineVault.save(online);
+  await AsyncStorage.setItem("yehsa.map.style.v1", "night");
+  await AsyncStorage.setItem("yehsa.hunt.saved", JSON.stringify([{ id: "s1", name: "ridge" }]));
+  const packed = await exportLiveBackup("correct horse", { includeIdentity: true, params: FAST_SCRYPT });
+
+  const same = await restoreLiveBackup(packed.file, "correct horse", { params: FAST_SCRYPT });
+  assert.equal(same.ok, true);
+  assert.equal(same.origin.samePhone, true);
+  assert.equal((await loadPeerHistory()).messages[0].text, "kept chat");
+  assert.equal((await onlineVault.open()).value.contacts[0].name, "Sam");
+
+  await replaceIdentity({ approved: true });
+  await onlineVault.clear();
+  await savePeerHistory({ messages: [], contacts: [] });
+  const moved = await restoreLiveBackup(packed.file, "correct horse", { params: FAST_SCRYPT, replaceIdentity: true });
+  assert.equal(moved.ok, true);
+  assert.equal(moved.replacedIdentity, true);
+  const reopened = await onlineVault.open();
+  assert.equal(reopened.status, "ok");
+  assert.equal(reopened.value.contacts[0].name, "Sam");
+  assert.equal(reopened.value.sessions.c1.n, 1);
+  assert.equal(reopened.value.held[0].text, "held");
+  assert.equal((await loadPeerHistory()).messages[0].text, "kept chat");
+  assert.equal((await getOrCreateIdentity()).identity.boxPublic, first.identity.boxPublic);
+
+  await AsyncStorage.setItem("yehsa.map.style.v1", "day");
+  await AsyncStorage.setItem("yehsa.hunt.saved", JSON.stringify([{ id: "keep" }]));
+  await AsyncStorage.setItem("yehsa.learned.v1", JSON.stringify({ notes: [{ id: "local" }] }));
+  const failed = await restoreLiveBackup(packed.file, "correct horse", { params: FAST_SCRYPT, replaceIdentity: true, failAfterWrite: true });
+  assert.equal(failed.ok, false);
+  assert.equal(await AsyncStorage.getItem("yehsa.map.style.v1"), "day");
+  assert.equal(await AsyncStorage.getItem("yehsa.hunt.saved"), JSON.stringify([{ id: "keep" }]));
+  assert.equal(JSON.parse(await AsyncStorage.getItem("yehsa.learned.v1")).notes[0].id, "local");
+  stopOnline();
 });
 
 void openFullBackup;

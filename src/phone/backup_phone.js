@@ -4,14 +4,14 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
-import { collectPayload, restorePhoneBackup, previewPhoneBackup, sealFullBackup } from "../../symbolic/full_backup.js";
+import { collectPayload, restorePhoneBackup, previewPhoneBackup, sealFullBackup, PLAIN_KEYS, SETTING_KEYS, HUNT_PLAIN, HUNT_SEALED } from "../../symbolic/full_backup.js";
 import { keyFromText, keyToText } from "../../symbolic/hunt/secure_box.js";
 import { KEY_NAME } from "../../symbolic/hunt/hunt_key.js";
 import { profileOf } from "../../symbolic/converse/profile.js";
 import { createAdapter } from "./secure_adapter";
 import { peerVault, loadPeerHistory, savePeerHistory } from "./mesh_keys.js";
 import { onlineVault } from "./sealed_stores.js";
-import { restartOnlineAfterIdentityChange } from "./online_link.js";
+import { reloadOnlineFromVault, restartOnlineAfterIdentityChange } from "./online_link.js";
 import { INSTALL_KEY } from "./install_owner.js";
 
 const companion = createAdapter("yehsa.companion");
@@ -91,22 +91,54 @@ export async function previewLiveBackup(file, passphrase, params) {
   return previewPhoneBackup(phone, file, passphrase, { params });
 }
 
+export function restoreTouchKeys() {
+  return [
+    ...PLAIN_KEYS,
+    ...SETTING_KEYS,
+    "yehsa.library.view.v1",
+    "yehsa.peer.data.history",
+    ...HUNT_PLAIN.map((name) => `yehsa.hunt.${name}`),
+    ...HUNT_SEALED.map((name) => `yehsa.hunt.${name}`)
+  ];
+}
+
+async function snapshotLive(phone) {
+  const data = {};
+  for (const key of restoreTouchKeys()) data[key] = await AsyncStorage.getItem(key);
+  return {
+    data,
+    identity: phone.identity,
+    history: phone.history,
+    online: phone.online,
+    profile: phone.profile,
+    installId: phone.installId
+  };
+}
+
+async function rollbackLive(snap) {
+  for (const [key, value] of Object.entries(snap.data || {})) {
+    if (value == null) await AsyncStorage.removeItem(key);
+    else await AsyncStorage.setItem(key, value);
+  }
+  if (snap.identity) {
+    try { await peerVault().adoptImported(snap.identity, { replace: true }); } catch { /* keep going */ }
+  }
+  if (snap.history) await savePeerHistory(snap.history).catch(() => {});
+  if (snap.online) await onlineVault.save(snap.online).catch(() => {});
+  else await onlineVault.clear().catch(() => {});
+  if (snap.profile && snap.installId) {
+    await companion.setSecret(`profile.v1.${snap.installId}`, JSON.stringify(snap.profile)).catch(() => {});
+  }
+  await reloadOnlineFromVault();
+}
+
 export async function restoreLiveBackup(file, passphrase, options = {}) {
   const phone = await livePhone();
-  const snapKeys = [];
-  const before = {};
-  const keys = [
-    "yehsa.learned.v1", "yehsa.converse.v1", "yehsa.reader.v1", "yehsa.library.view.v1",
-    "yehsa.contacts.v1", "yehsa.tripplan.v1", "yehsa.beforeyougo.ticks.v1", "yehsa.beforeyougo.packlist.v1"
-  ];
-  for (const key of keys) before[key] = await AsyncStorage.getItem(key);
-  const identityBefore = phone.identity;
-  const historyBefore = phone.history;
-  const onlineBefore = phone.online;
-  const profileBefore = phone.profile;
+  const snap = await snapshotLive(phone);
   const result = await restorePhoneBackup(phone, file, passphrase, options);
   if (!result.ok) return result;
   try {
+    if (options.failAfterWrite) throw new Error("forced restore failure");
     if (phone.profile && phone.installId) {
       await companion.setSecret(`profile.v1.${phone.installId}`, JSON.stringify(phone.profile));
     }
@@ -114,24 +146,17 @@ export async function restoreLiveBackup(file, passphrase, options = {}) {
       const vault = peerVault();
       const adopted = await vault.adoptImported(phone.identity, { replace: true });
       if (!adopted.ok) throw new Error(adopted.reason || "identity");
-      if (phone.history) await savePeerHistory(phone.history);
-      if (phone.online) await onlineVault.save(phone.online);
-      await restartOnlineAfterIdentityChange();
+    }
+    if (phone.history) await savePeerHistory(phone.history);
+    if (phone.online) {
+      await onlineVault.save(phone.online);
+      await reloadOnlineFromVault();
+    } else if (result.replacedIdentity) {
+      await restartOnlineAfterIdentityChange({ clear: true });
     }
     return result;
   } catch (err) {
-    for (const key of keys) {
-      if (before[key] == null) await AsyncStorage.removeItem(key);
-      else await AsyncStorage.setItem(key, before[key]);
-    }
-    if (identityBefore) {
-      try { await peerVault().adoptImported(identityBefore, { replace: true }); } catch { /* keep going */ }
-    }
-    if (historyBefore) await savePeerHistory(historyBefore).catch(() => {});
-    if (onlineBefore) await onlineVault.save(onlineBefore).catch(() => {});
-    if (profileBefore && phone.installId) {
-      await companion.setSecret(`profile.v1.${phone.installId}`, JSON.stringify(profileBefore)).catch(() => {});
-    }
+    await rollbackLive(snap);
     return { ok: false, reason: "Restore failed. Nothing on this phone was changed." };
   }
 }

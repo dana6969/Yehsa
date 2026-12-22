@@ -65,6 +65,10 @@ export function startOnline({ WebSocketImpl = globalThis.WebSocket, onChange, on
 export function stopOnline() {
   started?.then((result) => result.ok && result.relay.close?.());
   started = null;
+  if (heartbeat) {
+    clearInterval(heartbeat);
+    heartbeat = null;
+  }
 }
 
 // ---- One shared link for People, Hunt party and the party ticker. ----
@@ -202,7 +206,14 @@ export function restartOnline() {
 }
 
 /** Drop sealed Online state left by a throwaway first-launch identity, then reopen. */
-export async function restartOnlineAfterIdentityChange() {
-  try { await onlineVault.clear(); } catch { /* already empty */ }
+export async function restartOnlineAfterIdentityChange({ clear = true } = {}) {
+  if (clear) {
+    try { await onlineVault.clear(); } catch { /* already empty */ }
+  }
   restartOnline();
+}
+
+/** Stop the in-memory Online transport and reopen it from the sealed store already on disk. */
+export function reloadOnlineFromVault() {
+  return restartOnlineAfterIdentityChange({ clear: false });
 }
