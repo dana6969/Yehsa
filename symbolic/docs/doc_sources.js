@@ -21,6 +21,8 @@ export const JFK_RELEASES = ["2025/0318", "2023", "2022", "2021", "2018", "2017"
 export const ARMYPUBS_SERIES = ["FM", "ATP", "TC", "AR", "ADP"];
 
 const RECORD_LIMITS = { maxBytes: 3 * 1024 * 1024, timeoutMs: 12000, maxRedirects: 3 };
+// loc.gov search JSON is often slower than the other record APIs.
+const LOC_LIMITS = { ...RECORD_LIMITS, timeoutMs: 40000 };
 const HEAD_LIMITS = { maxRedirects: 3, timeoutMs: 8000 };
 
 // A title that reads as an archival record. Words about kinds of records and the agencies and bodies
@@ -175,15 +177,36 @@ function decodeHtml(text) {
 }
 
 /** Catalog records are not files or verified evidence until read and checked. */
+function locItemUrl(value) {
+  let raw = String(value || "").trim();
+  if (!raw) return null;
+  if (raw.startsWith("//")) raw = `https:${raw}`;
+  raw = raw.replace(/^http:\/\//i, "https://");
+  let url;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  const host = url.hostname.toLowerCase();
+  const item = /^\/item\/([A-Za-z0-9._-]+)\/?$/.exec(url.pathname);
+  if ((host === "www.loc.gov" || host === "loc.gov") && item) return `https://www.loc.gov/item/${item[1]}/`;
+  const lccn = /^\/([A-Za-z0-9._-]+)\/?$/.exec(url.pathname);
+  if (host === "lccn.loc.gov" && lccn) return `https://www.loc.gov/item/${lccn[1]}/`;
+  return null;
+}
+
 export function parseLoc(json) {
   const out = [];
+  const seen = new Set();
   for (const r of Array.isArray(json?.results) ? json.results.slice(0, 8) : []) {
-    const raw = String(r?.id || r?.url || "").replace(/^http:\/\//i, "https://");
-    let url;
-    try { url = new URL(raw); } catch { continue; }
-    if (url.protocol !== "https:" || url.hostname !== "www.loc.gov" || !/^\/item\//.test(url.pathname) || url.username || url.password) continue;
     if (typeof r.title !== "string" || !r.title.trim()) continue;
-    out.push({ url: url.toString(), title: r.title.trim(), cls: "record", downloadable: false, note: "Catalog entry; check the item's rights and available formats." });
+    const candidates = [r?.id, r?.url, ...(Array.isArray(r?.aka) ? r.aka : [])];
+    let href = null;
+    for (const candidate of candidates) {
+      href = locItemUrl(candidate);
+      if (href) break;
+    }
+    if (!href || seen.has(href)) continue;
+    seen.add(href);
+    out.push({ url: href, title: r.title.trim(), cls: "record", downloadable: false, note: "Catalog entry; check the item's rights and available formats." });
   }
   return out;
 }
@@ -285,8 +308,8 @@ export function parsePatentPage(html) {
 
 // ---------- asking each source ----------
 
-async function getText(fetchImpl, url, kind) {
-  return guardedFetch({ fetchImpl, url, group: "records", kind, limits: RECORD_LIMITS });
+async function getText(fetchImpl, url, kind, limits = RECORD_LIMITS) {
+  return guardedFetch({ fetchImpl, url, group: "records", kind, limits });
 }
 
 function parseJson(got) {
@@ -352,7 +375,7 @@ async function runStep(fetchImpl, step) {
     return { ok: true, results: tag(rows) };
   }
   const kind = step.id === "arxiv" ? "xml" : step.id === "courtlistener" ? "html" : "json";
-  const got = await getText(fetchImpl, step.urls[0], kind);
+  const got = await getText(fetchImpl, step.urls[0], kind, step.id === "loc" ? LOC_LIMITS : RECORD_LIMITS);
   if (refused(got)) return { ok: false, blocked: true, results: tag([blockedRow(step)]), reason: got.reason || "The site asked for a human check." };
   if (!got.ok) return { ok: false, results: [], reason: got.reason };
   const data = kind === "json" ? parseJson(got) : got.text;

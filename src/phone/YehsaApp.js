@@ -1651,7 +1651,7 @@ function converseSnapshot() {
       setPhase("ready");
       const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
-        ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Tap Download on the one you want, and I'll read it and learn from it on this phone.`, docFound: found })
+        ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Catalog records open in the browser. A file is saved only if you tap Download.`, docFound: found })
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
       return;
     }
