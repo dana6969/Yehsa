@@ -1,0 +1,2495 @@
+[
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2018/104-10414-10124.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "7364140",
+   "last-modified": "Tue, 17 Apr 2018 21:04:15 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 47,
+  "fetchedAt": "2026-12-01T15:48:17.615Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2025/0318/104-10414-10124.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "7575602",
+   "last-modified": "Fri, 30 Jan 2026 14:58:59 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 89,
+  "fetchedAt": "2026-12-01T15:48:17.618Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2023/104-10414-10124.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "14192850",
+   "last-modified": "Tue, 27 Jun 2023 12:35:32 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 58,
+  "fetchedAt": "2026-12-01T15:48:17.624Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2017/104-10414-10124.pdf",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "8022",
+   "last-modified": "Wed, 21 Oct 2026 19:55:03 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 78,
+  "fetchedAt": "2026-12-01T15:48:17.647Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2022/104-10414-10124.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "14151367",
+   "last-modified": "Thu, 15 Dec 2022 18:31:09 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 91,
+  "fetchedAt": "2026-12-01T15:48:17.658Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2021/104-10414-10124.pdf",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "8022",
+   "last-modified": "Wed, 21 Oct 2026 19:55:03 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 102,
+  "fetchedAt": "2026-12-01T15:48:17.670Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=104-10414-10124%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/03554315730dd17f.gz",
+  "bytes": 35619,
+  "ms": 378,
+  "fetchedAt": "2026-12-01T15:48:17.948Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/db/104-10414-10124_%28JFK%2C_April_26%2C_2018_release%29.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "7364140",
+   "last-modified": "Wed, 02 May 2018 23:48:40 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 32,
+  "fetchedAt": "2026-12-01T15:48:17.993Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2025/0318/104-10414-10124.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "7575602",
+   "last-modified": "Fri, 30 Jan 2026 14:58:59 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 52,
+  "fetchedAt": "2026-12-01T15:48:18.012Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://commons.wikimedia.org/wiki/Special:FilePath/104-10414-10124_(JFK%2C_April_26%2C_2018_release).pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://commons.wikimedia.org/wiki/Special:Redirect/file/104-10414-10124_(JFK,_April_26,_2018_release).pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 63,
+  "fetchedAt": "2026-12-01T15:48:18.025Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/104-10414-10124_(JFK,_April_26,_2018_release).pdf",
+  "status": 301,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "0",
+   "location": "https://upload.wikimedia.org/wikipedia/commons/d/db/104-10414-10124_%28JFK%2C_April_26%2C_2018_release%29.pdf?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+   "last-modified": "Tue, 01 Dec 2026 15:48:18 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 75,
+  "fetchedAt": "2026-12-01T15:48:18.100Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.guvnir.com/documents/23858f8ee78d93e6e60704a4223dcdb3/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 146,
+  "fetchedAt": "2026-12-01T15:48:18.109Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/db/104-10414-10124_%28JFK%2C_April_26%2C_2018_release%29.pdf?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "7364140",
+   "last-modified": "Wed, 02 May 2018 23:48:40 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 28,
+  "fetchedAt": "2026-12-01T15:48:18.128Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.history-matters.com/archive/jfk/cia/russholmes/104-10414/104-10414-10124/html/104-10414-10124_0048a.htm",
+  "status": 202,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "266"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 286,
+  "fetchedAt": "2026-12-01T15:48:18.249Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://catalog.archives.gov/proxy/records/search?q=%22Mexico%20City%20Station%22&availableOnline=true",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "bodies/e078b0631e41f558.gz",
+  "bytes": 1229364,
+  "ms": 82,
+  "fetchedAt": "2026-12-01T15:48:18.347Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=Mexico%20City%20Station%20file%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/a2ea77ec7f934d7f.gz",
+  "bytes": 32773,
+  "ms": 341,
+  "fetchedAt": "2026-12-01T15:48:18.608Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/advancedsearch.php?q=%22Mexico%20City%20Station%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/c871c43b7b7176a8.gz",
+  "bytes": 1551,
+  "ms": 402,
+  "fetchedAt": "2026-12-01T15:48:18.668Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-00286914",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/ac7db6bb4e8e0859.gz",
+  "bytes": 13183,
+  "ms": 305,
+  "fetchedAt": "2026-12-01T15:48:18.980Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-00564046",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/0e8041789fb99adf.gz",
+  "bytes": 28909,
+  "ms": 328,
+  "fetchedAt": "2026-12-01T15:48:19.003Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-06623542",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/aee24e45f9e75c96.gz",
+  "bytes": 50397,
+  "ms": 394,
+  "fetchedAt": "2026-12-01T15:48:19.068Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://metrocdmx.org/en/mexico-city-metro-map/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "last-modified": "Tue, 01 Dec 2026 15:41:03 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 82,
+  "fetchedAt": "2026-12-01T15:48:19.152Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://metrocdmx.net/wp-content/uploads/Mapa-Red-Metro-CDMX.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "48343",
+   "last-modified": "Sat, 03 Oct 2026 21:48:12 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 88,
+  "fetchedAt": "2026-12-01T15:48:19.157Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://en.mapamexicodf360.com.mx/mexico-metro-map",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 96,
+  "fetchedAt": "2026-12-01T15:48:19.167Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-06623542/06623542.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn720005.ca.archive.org/0/items/cia-readingroom-document-06623542/06623542.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 149,
+  "fetchedAt": "2026-12-01T15:48:19.218Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-00286914/00286914.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn720608.ca.archive.org/0/items/cia-readingroom-document-00286914/00286914.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 156,
+  "fetchedAt": "2026-12-01T15:48:19.225Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://mexicometro.org/wp-content/uploads/Mexico-City-Metro-Map-October-2015.pdf",
+  "status": 202,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "230"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 160,
+  "fetchedAt": "2026-12-01T15:48:19.229Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-00564046/00564046.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn721502.ca.archive.org/0/items/cia-readingroom-document-00564046/00564046.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 213,
+  "fetchedAt": "2026-12-01T15:48:19.282Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://mapa-metro.com/en/mexico/cdmx/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 373,
+  "fetchedAt": "2026-12-01T15:48:19.445Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://railwaynews.net/mexico-city-metro-map.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 534,
+  "fetchedAt": "2026-12-01T15:48:19.604Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn720608.ca.archive.org/0/items/cia-readingroom-document-00286914/00286914.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "225985",
+   "last-modified": "Wed, 11 Mar 2026 21:53:07 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 434,
+  "fetchedAt": "2026-12-01T15:48:19.659Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn721502.ca.archive.org/0/items/cia-readingroom-document-00564046/00564046.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "862674",
+   "last-modified": "Tue, 10 Mar 2026 18:33:36 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 443,
+  "fetchedAt": "2026-12-01T15:48:19.725Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn720005.ca.archive.org/0/items/cia-readingroom-document-06623542/06623542.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "964111",
+   "last-modified": "Wed, 11 Mar 2026 16:25:31 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 518,
+  "fetchedAt": "2026-12-01T15:48:19.736Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://mexicocity.cdmx.gob.mx/e/getting-around/the-metro-system-map/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "34022"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 1351,
+  "fetchedAt": "2026-12-01T15:48:20.422Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "0"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 46,
+  "fetchedAt": "2026-12-01T15:48:20.472Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/advancedsearch.php?q=%22CIA-RDP89B01330R000400610010-6%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/48901e156320f10a.gz",
+  "bytes": 611,
+  "ms": 364,
+  "fetchedAt": "2026-12-01T15:48:20.791Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=CIA-RDP89B01330R000400610010-6%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/03f9fd58ca1230d4.gz",
+  "bytes": 34266,
+  "ms": 422,
+  "fetchedAt": "2026-12-01T15:48:20.850Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-cia-rdp89b01330r000400610010-6",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/91a4c28874b458e3.gz",
+  "bytes": 59477,
+  "ms": 205,
+  "fetchedAt": "2026-12-01T15:48:21.057Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/CIA-RDP90-00965R000706630015-7",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/f0d151bdcd1461ad.gz",
+  "bytes": 5096,
+  "ms": 271,
+  "fetchedAt": "2026-12-01T15:48:21.124Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/ciardp8600513r0013437200083",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/0466e4a8e3b4a329.gz",
+  "bytes": 7750,
+  "ms": 293,
+  "fetchedAt": "2026-12-01T15:48:21.146Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/files/research/jfk/releases/2025/0318/104-10506-10028.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "8396307",
+   "last-modified": "Tue, 18 Mar 2025 22:56:01 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 39,
+  "fetchedAt": "2026-12-01T15:48:21.186Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/collection/scientific-abstracts",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "11404"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 43,
+  "fetchedAt": "2026-12-01T15:48:21.190Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "0"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 76,
+  "fetchedAt": "2026-12-01T15:48:21.222Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/document-type/foia",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "10851"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 77,
+  "fetchedAt": "2026-12-01T15:48:21.225Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/ciardp8600513r0013437200083/CIA-RDP86-00513R001343720008-3_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn760007.eu.archive.org/0/items/ciardp8600513r0013437200083/CIA-RDP86-00513R001343720008-3_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 133,
+  "fetchedAt": "2026-12-01T15:48:21.282Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-cia-rdp89b01330r000400610010-6/cia-rdp89b01330r000400610010-6_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn720603.ca.archive.org/0/items/cia-readingroom-document-cia-rdp89b01330r000400610010-6/cia-rdp89b01330r000400610010-6_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 159,
+  "fetchedAt": "2026-12-01T15:48:21.306Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/CIA-RDP90-00965R000706630015-7/CIA-RDP90-00965R000706630015-7_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://ia801508.us.archive.org/5/items/CIA-RDP90-00965R000706630015-7/CIA-RDP90-00965R000706630015-7_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 237,
+  "fetchedAt": "2026-12-01T15:48:21.386Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://ia801901.us.archive.org/28/items/CIARDP9600788R0017002100165/CIA-RDP96-00788R001700210016-5_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "3396843",
+   "last-modified": "Wed, 24 Sep 2025 17:12:41 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 269,
+  "fetchedAt": "2026-12-01T15:48:21.417Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://ia801508.us.archive.org/5/items/CIA-RDP90-00965R000706630015-7/CIA-RDP90-00965R000706630015-7_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "307794",
+   "last-modified": "Wed, 06 Sep 2017 06:52:40 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 334,
+  "fetchedAt": "2026-12-01T15:48:21.720Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn720603.ca.archive.org/0/items/cia-readingroom-document-cia-rdp89b01330r000400610010-6/cia-rdp89b01330r000400610010-6_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "2450092",
+   "last-modified": "Mon, 11 May 2026 01:25:39 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 537,
+  "fetchedAt": "2026-12-01T15:48:21.843Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.can-cia.org/cia-groups/technical-documents",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 751,
+  "fetchedAt": "2026-12-01T15:48:21.900Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn760007.eu.archive.org/0/items/ciardp8600513r0013437200083/CIA-RDP86-00513R001343720008-3_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "4977365",
+   "last-modified": "Sun, 08 Feb 2026 20:57:04 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 1673,
+  "fetchedAt": "2026-12-01T15:48:22.955Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=ISBN%20978-0-14-044913-6%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/dfa713f455fcdb4e.gz",
+  "bytes": 33286,
+  "ms": 357,
+  "fetchedAt": "2026-12-01T15:48:23.316Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://openlibrary.org/search.json?isbn=9780140449136&fields=key,title,author_name,ia,ebook_access,first_publish_year&limit=3",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/488887dc30486038.gz",
+  "bytes": 2512,
+  "ms": 372,
+  "fetchedAt": "2026-12-01T15:48:23.330Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/crimeandpunishme02554gut",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/4b71639d1ca6059f.gz",
+  "bytes": 3970,
+  "ms": 292,
+  "fetchedAt": "2026-12-01T15:48:23.623Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.gettextbooks.com/isbn/9780140449136/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 44,
+  "fetchedAt": "2026-12-01T15:48:23.669Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://isbnsearch.org/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 87,
+  "fetchedAt": "2026-12-01T15:48:23.711Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.lehmanns.de/shop/literatur/4733017-9780140449136-crime-and-punishment",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 151,
+  "fetchedAt": "2026-12-01T15:48:23.775Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/details/crimeandpunishme02554gut",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 177,
+  "fetchedAt": "2026-12-01T15:48:23.800Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/search?query=subject%3A%22isbn%22",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "last-modified": "Wed, 25 Nov 2026 22:14:24 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 264,
+  "fetchedAt": "2026-12-01T15:48:23.891Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.book-info.com/isbn/0-14-044913-2.htm",
+  "status": 307,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "/entry.mobi.htm?ID=uectoa9u9tvunle3fs7f9e2t1m&loc=%2Fisbn%2F0-14-044913-2.mobi.htm"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 385,
+  "fetchedAt": "2026-12-01T15:48:24.010Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.agapea.com/libros/Crime-and-Punishment-9780140449136-i.htm",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "20"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 484,
+  "fetchedAt": "2026-12-01T15:48:24.111Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.book-info.com/entry.mobi.htm?ID=uectoa9u9tvunle3fs7f9e2t1m&loc=%2Fisbn%2F0-14-044913-2.mobi.htm",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "https://www.book-info.com/isbn/0-14-044913-2.mobi.htm",
+   "last-modified": "Tue, 01 Dec 2026 15:48:24 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 382,
+  "fetchedAt": "2026-12-01T15:48:24.392Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.my-bookstore.net/crime-and-punishment-9780140449136",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "189856"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 920,
+  "fetchedAt": "2026-12-01T15:48:24.546Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.book-info.com/isbn/0-14-044913-2.mobi.htm",
+  "status": 307,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "/entry.mobi.htm?ID=ec2d62co1u6sbdgobnjvc13v15&loc=%2Fisbn%2F0-14-044913-2.mobi.htm"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 798,
+  "fetchedAt": "2026-12-01T15:48:25.190Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.book-info.com/entry.mobi.htm?ID=ec2d62co1u6sbdgobnjvc13v15&loc=%2Fisbn%2F0-14-044913-2.mobi.htm",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "https://www.book-info.com/isbn/0-14-044913-2.mobi.htm",
+   "last-modified": "Tue, 01 Dec 2026 15:48:25 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 589,
+  "fetchedAt": "2026-12-01T15:48:25.779Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.book-info.com/isbn/0-14-044913-2.mobi.htm",
+  "status": 307,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "/entry.mobi.htm?ID=eneuibuq23ictsa4t3v855kslb&loc=%2Fisbn%2F0-14-044913-2.mobi.htm"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 581,
+  "fetchedAt": "2026-12-01T15:48:26.360Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://api.crossref.org/works/10.1038/nphys1170",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json",
+   "content-length": "1728"
+  },
+  "body": "bodies/2fce8f5f8e0f78cc.gz",
+  "bytes": 4918,
+  "ms": 53,
+  "fetchedAt": "2026-12-01T15:48:26.416Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=10.1038%2Fnphys1170%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/96d8214ddffc6d59.gz",
+  "bytes": 33803,
+  "ms": 314,
+  "fetchedAt": "2026-12-01T15:48:26.678Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://doi.org/%C2%A0",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html;charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 48,
+  "fetchedAt": "2026-12-01T15:48:26.730Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://harrislab.yale.edu/files/publications/2010/NaturePhys_10_1038_NPHYS1707.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "929536",
+   "last-modified": "Thu, 01 Jun 2023 17:28:15 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 51,
+  "fetchedAt": "2026-12-01T15:48:26.732Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://doi.org/10.1038/nphys1170",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html;charset=utf-8",
+   "location": "https://www.nature.com/articles/nphys1170"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 54,
+  "fetchedAt": "2026-12-01T15:48:26.734Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.researchgate.net/publication/31975886_Quantum_tomography_Measured_measurement",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 52,
+  "fetchedAt": "2026-12-01T15:48:26.735Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://arxiv.org/pdf/2504.12533",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "2566864",
+   "last-modified": "Fri, 18 Apr 2025 00:14:12 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 80,
+  "fetchedAt": "2026-12-01T15:48:26.763Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.nature.com/articles/nphys1170",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "3038"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 130,
+  "fetchedAt": "2026-12-01T15:48:26.864Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.nature.com/articles/nphys3029.pdf",
+  "status": 303,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "150",
+   "location": "https://idp.nature.com/authorize?response_type=cookie&client_id=grover&redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys3029.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 252,
+  "fetchedAt": "2026-12-01T15:48:26.933Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.nature.com/articles/nphys1170",
+  "status": 303,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "150",
+   "location": "https://idp.nature.com/authorize?response_type=cookie&client_id=grover&redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys1170"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 260,
+  "fetchedAt": "2026-12-01T15:48:26.942Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://idp.nature.com/authorize?response_type=cookie&client_id=grover&redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys3029.pdf",
+  "status": 302,
+  "headers": {
+   "content-length": "0",
+   "location": "https://idp.nature.com/transit?redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys3029.pdf&code=d8922552-2ebb-4a29-87e0-2c8c8ea3b86b"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 200,
+  "fetchedAt": "2026-12-01T15:48:27.133Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://idp.nature.com/authorize?response_type=cookie&client_id=grover&redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys1170",
+  "status": 302,
+  "headers": {
+   "content-length": "0",
+   "location": "https://idp.nature.com/transit?redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys1170&code=8a3b889b-aaeb-42b6-84d7-19f3d7a1984a"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 295,
+  "fetchedAt": "2026-12-01T15:48:27.237Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://turis.univie.ac.at/publications/details/pure/889ed094-aba9-4c8f-9da3-3bd6d9fd2b67/show/publ/Pure/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 565,
+  "fetchedAt": "2026-12-01T15:48:27.249Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://idp.nature.com/transit?redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys3029.pdf&code=d8922552-2ebb-4a29-87e0-2c8c8ea3b86b",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "3038"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 117,
+  "fetchedAt": "2026-12-01T15:48:27.251Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://idp.nature.com/transit?redirect_uri=https%3A%2F%2Fwww.nature.com%2Farticles%2Fnphys1170&code=8a3b889b-aaeb-42b6-84d7-19f3d7a1984a",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "3038"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 92,
+  "fetchedAt": "2026-12-01T15:48:27.329Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=arXiv%3A1706.03762%20pdf",
+  "status": 202,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/062c27fc1b590253.gz",
+  "bytes": 15013,
+  "ms": 37,
+  "fetchedAt": "2026-12-01T15:48:27.369Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://export.arxiv.org/api/query?id_list=1706.03762",
+  "status": 200,
+  "headers": {
+   "content-type": "application/atom+xml; charset=utf-8",
+   "content-length": "2965"
+  },
+  "body": "bodies/b5aaa166fea755d9.gz",
+  "bytes": 2965,
+  "ms": 67,
+  "fetchedAt": "2026-12-01T15:48:27.398Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://www.bing.com/search?format=rss&q=arXiv%3A1706.03762%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/xml; charset=utf-8",
+   "content-length": "5516"
+  },
+  "body": "bodies/49c88eabc62e6f09.gz",
+  "bytes": 5516,
+  "ms": 117,
+  "fetchedAt": "2026-12-01T15:48:27.486Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "43071",
+   "last-modified": "Mon, 24 Aug 2026 20:04:45 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 40,
+  "fetchedAt": "2026-12-01T15:48:27.529Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://ar5iv.labs.arxiv.org/html/1706.03762",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "36728"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 44,
+  "fetchedAt": "2026-12-01T15:48:27.535Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://github.com/tpn/pdfs/blob/master/Attention%20Is%20All%20You%20Need%20-%202017%20(1706.03762).pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 47,
+  "fetchedAt": "2026-12-01T15:48:27.538Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://arxiv.org/pdf/1706.03762",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "2215244",
+   "last-modified": "Fri, 12 Apr 2024 23:47:34 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 61,
+  "fetchedAt": "2026-12-01T15:48:27.550Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://oaktrust.library.tamu.edu/server/api/core/bitstreams/1738bd6b-8586-4965-98c4-26edf3525fbc/content",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 72,
+  "fetchedAt": "2026-12-01T15:48:27.562Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.talk2arxiv.org/pdf/1706.03762.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "last-modified": "Mon, 30 Nov 2026 18:35:13 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 201,
+  "fetchedAt": "2026-12-01T15:48:27.691Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://huggingface.co/papers/1706.03762",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "384034"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 227,
+  "fetchedAt": "2026-12-01T15:48:27.719Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://papers.nips.cc/paper/7181-attention-is-all-you-need.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "location": "https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 332,
+  "fetchedAt": "2026-12-01T15:48:27.824Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "569417"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 316,
+  "fetchedAt": "2026-12-01T15:48:28.140Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=case%201%3A20-cv-03010%20pdf",
+  "status": 202,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/877c6c9250ff6525.gz",
+  "bytes": 15023,
+  "ms": 34,
+  "fetchedAt": "2026-12-01T15:48:28.177Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://www.courtlistener.com/?q=%221%3A20-cv-03010%22&type=r",
+  "status": 405,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "2138"
+  },
+  "body": "bodies/6c347188c4002fc4.gz",
+  "bytes": 2138,
+  "ms": 39,
+  "fetchedAt": "2026-12-01T15:48:28.181Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://www.bing.com/search?format=rss&q=case%201%3A20-cv-03010%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/xml; charset=utf-8",
+   "content-length": "5449"
+  },
+  "body": "bodies/4e2bdfa3d3fb37c4.gz",
+  "bytes": 5449,
+  "ms": 87,
+  "fetchedAt": "2026-12-01T15:48:28.265Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://oag.dc.gov/sites/default/files/2024-11/2024.11.20%20Google%20Plaintiffs%20Initial%20PFJ%20%281%29.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "662952",
+   "last-modified": "Thu, 21 Nov 2024 14:13:48 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 55,
+  "fetchedAt": "2026-12-01T15:48:28.324Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/USCOURTS-dcd-1_20-cv-03010/pdf/USCOURTS-dcd-1_20-cv-03010-0.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1524454",
+   "last-modified": "Fri, 08 May 2026 14:57:58 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 63,
+  "fetchedAt": "2026-12-01T15:48:28.331Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/USCOURTS-dcd-1_20-cv-03010/pdf/USCOURTS-dcd-1_20-cv-03010-3.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1628495",
+   "last-modified": "Fri, 08 May 2026 14:57:59 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 73,
+  "fetchedAt": "2026-12-01T15:48:28.340Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://coag.gov/app/uploads/2025/03/2025.03.07-Plaintiffs-Revised-PFJ.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "last-modified": "Fri, 07 Mar 2025 22:34:18 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 75,
+  "fetchedAt": "2026-12-01T15:48:28.343Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.justice.gov/atr/media/1378046/dl",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "531293",
+   "last-modified": "Thu, 21 Nov 2024 20:49:29 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 92,
+  "fetchedAt": "2026-12-01T15:48:28.362Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.justice.gov/atr/media/1421546/dl?inline",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "256164",
+   "last-modified": "Fri, 19 Dec 2025 17:53:49 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 116,
+  "fetchedAt": "2026-12-01T15:48:28.385Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/gov.uscourts.dcd.223205/gov.uscourts.dcd.223205.934.0.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn710204.ca.archive.org/0/items/gov.uscourts.dcd.223205/gov.uscourts.dcd.223205.934.0.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 292,
+  "fetchedAt": "2026-12-01T15:48:28.562Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn710204.ca.archive.org/0/items/gov.uscourts.dcd.223205/gov.uscourts.dcd.223205.934.0.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "114784",
+   "last-modified": "Thu, 15 Aug 2024 09:15:24 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 506,
+  "fetchedAt": "2026-12-01T15:48:29.069Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/advancedsearch.php?q=%22ATP%203-50.21%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/e4d9919d1762ac95.gz",
+  "bytes": 649,
+  "ms": 296,
+  "fetchedAt": "2026-12-01T15:48:29.370Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=ATP%203-50.21%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/eb0cf84a7b1b73f2.gz",
+  "bytes": 34522,
+  "ms": 409,
+  "fetchedAt": "2026-12-01T15:48:29.484Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://armypubs.army.mil/ProductMaps/PubForm/ATP.aspx",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": "bodies/66144660db29a469.gz",
+  "bytes": 233058,
+  "ms": 2686,
+  "fetchedAt": "2026-12-01T15:48:31.759Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://armypubs.army.mil/ProductMaps/PubForm/Details.aspx?PUB_ID=1005316",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "9667"
+  },
+  "body": "bodies/337325b26dbb1e53.gz",
+  "bytes": 42307,
+  "ms": 385,
+  "fetchedAt": "2026-12-01T15:48:32.146Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/survival-atp-3-50-21",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/fbe71ba4f38d40ab.gz",
+  "bytes": 7914,
+  "ms": 125,
+  "fetchedAt": "2026-12-01T15:48:32.273Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/atp-3-50.21-survival-sep-2018",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/139ac5464292ff34.gz",
+  "bytes": 6862,
+  "ms": 283,
+  "fetchedAt": "2026-12-01T15:48:32.431Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/survival-atp-3-50-21-us-army-september-2018",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/c72f2cec1cb074dc.gz",
+  "bytes": 285,
+  "ms": 290,
+  "fetchedAt": "2026-12-01T15:48:32.440Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/survival-medicine-chapter-2-of-atp-3-50.21-september-2018",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/54bf961c6762ea86.gz",
+  "bytes": 8304,
+  "ms": 351,
+  "fetchedAt": "2026-12-01T15:48:32.500Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.trex-arms.com/field-manual-vault/atp-3-50-21-2018-09",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 38,
+  "fetchedAt": "2026-12-01T15:48:32.541Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/atp-3-50.21-survival-sep-2018/ATP%203-50.21%20Survival%20Sep%202018.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn711302.ca.archive.org/0/items/atp-3-50.21-survival-sep-2018/ATP%203-50.21%20Survival%20Sep%202018.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 130,
+  "fetchedAt": "2026-12-01T15:48:32.631Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/details/survival-atp-3-50-21-us-army-september-2018",
+  "status": 404,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 132,
+  "fetchedAt": "2026-12-01T15:48:32.636Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/survival-atp-3-50-21/Survival%20(ATP%203-50-21).pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn710109.ca.archive.org/0/items/survival-atp-3-50-21/Survival%20(ATP%203-50-21).pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 149,
+  "fetchedAt": "2026-12-01T15:48:32.650Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/survival-medicine-chapter-2-of-atp-3-50.21-september-2018/Survival%20Medicine%20-%20Chapter%202%20of%20ATP%203-50.21%20(September%202018)_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn720603.ca.archive.org/0/items/survival-medicine-chapter-2-of-atp-3-50.21-september-2018/Survival%20Medicine%20-%20Chapter%202%20of%20ATP%203-50.21%20(September%202018)_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 150,
+  "fetchedAt": "2026-12-01T15:48:32.651Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://buckhorncliffs.com/reference/army-survival-manual-atp-3-50-21/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "146291"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 156,
+  "fetchedAt": "2026-12-01T15:48:32.660Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.militarytoolkit.com/regulations/army/atp-3-50-21",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "74866",
+   "last-modified": "Tue, 27 Oct 2026 00:00:00 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 169,
+  "fetchedAt": "2026-12-01T15:48:32.671Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/ARN12086_ATP%203-50x21%20FINAL%20WEB%202.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "23772309",
+   "last-modified": "Tue, 07 Jul 2020 14:23:14 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 331,
+  "fetchedAt": "2026-12-01T15:48:32.832Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.utahmilitia.org/members/lib/adp/atp3-50-21.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "23749774",
+   "last-modified": "Mon, 12 Aug 2024 02:41:34 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 436,
+  "fetchedAt": "2026-12-01T15:48:32.937Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn711302.ca.archive.org/0/items/atp-3-50.21-survival-sep-2018/ATP%203-50.21%20Survival%20Sep%202018.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "23772309",
+   "last-modified": "Sat, 28 Nov 2026 01:48:49 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 407,
+  "fetchedAt": "2026-12-01T15:48:33.038Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn710109.ca.archive.org/0/items/survival-atp-3-50-21/Survival%20(ATP%203-50-21).pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "23749774",
+   "last-modified": "Tue, 30 Sep 2025 15:58:58 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 557,
+  "fetchedAt": "2026-12-01T15:48:33.207Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn720603.ca.archive.org/0/items/survival-medicine-chapter-2-of-atp-3-50.21-september-2018/Survival%20Medicine%20-%20Chapter%202%20of%20ATP%203-50.21%20(September%202018)_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "3290072",
+   "last-modified": "Wed, 25 Mar 2026 15:09:12 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 580,
+  "fetchedAt": "2026-12-01T15:48:33.231Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.aiai.ed.ac.uk/project/cosar-ts/documents/jp-3-50-21.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1938983",
+   "last-modified": "Thu, 21 Nov 2002 11:07:13 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 728,
+  "fetchedAt": "2026-12-01T15:48:33.231Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://infantrydrills.com/manuals/fm-atp-3-50-21-survival-2018/",
+  "error": "This operation was aborted",
+  "ms": 6002,
+  "fetchedAt": "2026-12-01T15:48:38.506Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=U.S.%20Patent%20No.%204%2C405%2C829%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/2ce73f0323bb8e18.gz",
+  "bytes": 32731,
+  "ms": 438,
+  "fetchedAt": "2026-12-01T15:48:38.948Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://patents.google.com/patent/US4405829/en",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html"
+  },
+  "body": "bodies/6bdebfb8c7c3a1c1.gz",
+  "bytes": 2155113,
+  "ms": 772,
+  "fetchedAt": "2026-12-01T15:48:39.281Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.uspto.gov/patents/search",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "24212"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 33,
+  "fetchedAt": "2026-12-01T15:48:39.327Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://patentimages.storage.googleapis.com/49/43/9c/b155bf231090f6/US4405829.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "2216148",
+   "last-modified": "Tue, 24 Oct 2017 09:48:41 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 40,
+  "fetchedAt": "2026-12-01T15:48:39.331Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://patents.justia.com/patent/4405829",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 39,
+  "fetchedAt": "2026-12-01T15:48:39.332Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.law360.com/patents/4405829/ptab_cases",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 58,
+  "fetchedAt": "2026-12-01T15:48:39.351Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://people.csail.mit.edu/rivest/pubs/RSA83b.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "577092",
+   "last-modified": "Thu, 11 Sep 2025 00:53:38 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 144,
+  "fetchedAt": "2026-12-01T15:48:39.436Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.pat2pdf.org/",
+  "error": "ERR_TLS_CERT_ALTNAME_INVALID",
+  "ms": 372,
+  "fetchedAt": "2026-12-01T15:48:39.666Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://patents.google.com/patent/US4405829/en",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 1003,
+  "fetchedAt": "2026-12-01T15:48:40.295Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/4405829",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1536585"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 1486,
+  "fetchedAt": "2026-12-01T15:48:40.778Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/link/uscode/5/552?link-type=pdf",
+  "status": 302,
+  "headers": {
+   "location": "https://www.govinfo.gov/content/pkg/USCODE-2025-title5/pdf/USCODE-2025-title5-partI-chap5-subchapII-sec552.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 248,
+  "fetchedAt": "2026-12-01T15:48:41.028Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/USCODE-2025-title5/pdf/USCODE-2025-title5-partI-chap5-subchapII-sec552.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "246417",
+   "last-modified": "Tue, 24 Nov 2026 22:15:12 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 44,
+  "fetchedAt": "2026-12-01T15:48:41.072Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=5%20U.S.C.%20%C2%A7%20552%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/0c382acd8426ab56.gz",
+  "bytes": 35260,
+  "ms": 557,
+  "fetchedAt": "2026-12-01T15:48:41.338Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/freedom-information-act-5-usc-%C2%A7552",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "9037"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 47,
+  "fetchedAt": "2026-12-01T15:48:41.389Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/USCODE-2021-title5/pdf/USCODE-2021-title5-partI-chap5-subchapII-sec552.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "241697",
+   "last-modified": "Thu, 03 Sep 2026 20:14:11 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 58,
+  "fetchedAt": "2026-12-01T15:48:41.399Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://arlweb.msha.gov/readroom/FOIA/FOIAAct.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "768698",
+   "last-modified": "Wed, 17 Jun 2020 10:35:30 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 60,
+  "fetchedAt": "2026-12-01T15:48:41.400Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/USCODE-2025-title5/pdf/USCODE-2025-title5-partI-chap5-subchapII-sec552.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "246417",
+   "last-modified": "Tue, 24 Nov 2026 22:15:12 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 64,
+  "fetchedAt": "2026-12-01T15:48:41.403Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.justice.gov/sites/default/files/oip/legacy/2014/07/23/amended-foia-redlined.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "80914",
+   "last-modified": "Wed, 23 Jul 2014 15:46:22 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 65,
+  "fetchedAt": "2026-12-01T15:48:41.407Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.justice.gov/oip/freedom-information-act-5-usc-552",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "28037",
+   "last-modified": "Mon, 30 Nov 2026 21:30:05 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 66,
+  "fetchedAt": "2026-12-01T15:48:41.407Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/PLAW-104publ231/pdf/PLAW-104publ231.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "222849",
+   "last-modified": "Sun, 04 Jan 2026 12:43:16 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 70,
+  "fetchedAt": "2026-12-01T15:48:41.413Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.reginfo.gov/public/do/DownloadDocument?objectID=119806401",
+  "status": 200,
+  "headers": {
+   "content-type": "application/docx"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 247,
+  "fetchedAt": "2026-12-01T15:48:41.590Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/link/cfr/36/1250?sectionnum=2&year=mostrecent&link-type=pdf",
+  "status": 302,
+  "headers": {
+   "location": "https://www.govinfo.gov/content/pkg/CFR-2025-title36-vol3/pdf/CFR-2025-title36-vol3-sec1250-2.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 202,
+  "fetchedAt": "2026-12-01T15:48:41.795Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title36-vol3/pdf/CFR-2025-title36-vol3-sec1250-2.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "196428",
+   "last-modified": "Mon, 16 Nov 2026 21:55:14 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 108,
+  "fetchedAt": "2026-12-01T15:48:41.903Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=36%20CFR%201250.2%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/367deb17a1fd1934.gz",
+  "bytes": 34967,
+  "ms": 440,
+  "fetchedAt": "2026-12-01T15:48:42.034Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.law.cornell.edu/cfr/text/36/1250.2",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "last-modified": "Mon, 23 Nov 2026 17:01:25 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 51,
+  "fetchedAt": "2026-12-01T15:48:42.088Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title36-vol3/pdf/CFR-2025-title36-vol3-sec1250-2.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "196428",
+   "last-modified": "Mon, 16 Nov 2026 21:55:14 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 73,
+  "fetchedAt": "2026-12-01T15:48:42.109Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.ecfr.gov/current/title-36/chapter-XII/subchapter-C/part-1250",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 72,
+  "fetchedAt": "2026-12-01T15:48:42.110Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.ecfr.gov/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 84,
+  "fetchedAt": "2026-12-01T15:48:42.123Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.ecfr.gov/current/title-16/chapter-II/subchapter-B/part-1250/section-1250.2",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 123,
+  "fetchedAt": "2026-12-01T15:48:42.160Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/link/cfr/36/1250?link-type=pdf&year=mostrecent",
+  "status": 302,
+  "headers": {
+   "location": "https://www.govinfo.gov/content/pkg/CFR-2025-title36-vol3/pdf/CFR-2025-title36-vol3-part1250.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 126,
+  "fetchedAt": "2026-12-01T15:48:42.165Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.ecfr.gov/current/title-16/chapter-II/subchapter-B/part-1250",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 162,
+  "fetchedAt": "2026-12-01T15:48:42.200Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.ecfr.gov/current/title-36/chapter-XII/subchapter-C/part-1250/subpart-A/section-1250.2",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 168,
+  "fetchedAt": "2026-12-01T15:48:42.206Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title36-vol3/pdf/CFR-2025-title36-vol3-part1250.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "272162",
+   "last-modified": "Mon, 16 Nov 2026 21:55:14 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 51,
+  "fetchedAt": "2026-12-01T15:48:42.216Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://catalog.archives.gov/proxy/records/search?q=%22Executive%20Order%2012333%22&availableOnline=true",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "bodies/d64286cb5079fc6a.gz",
+  "bytes": 87075,
+  "ms": 47,
+  "fetchedAt": "2026-12-01T15:48:42.265Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/advancedsearch.php?q=%22Executive%20Order%2012333%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/766dfaf225b49afa.gz",
+  "bytes": 2162,
+  "ms": 325,
+  "fetchedAt": "2026-12-01T15:48:42.544Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=Executive%20Order%2012333%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/6f684eeb9b858646.gz",
+  "bytes": 34657,
+  "ms": 414,
+  "fetchedAt": "2026-12-01T15:48:42.633Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-cia-rdp90m00005r001300040008-1",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/f2b5c33503ce7c46.gz",
+  "bytes": 12067,
+  "ms": 107,
+  "fetchedAt": "2026-12-01T15:48:42.747Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-cia-rdp91b00389r000400720003-6",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/1f367250f71e30c7.gz",
+  "bytes": 66749,
+  "ms": 355,
+  "fetchedAt": "2026-12-01T15:48:42.996Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/metadata/cia-readingroom-document-cia-rdp93m00781r000700890001-8",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/c4d54e242a95bf78.gz",
+  "bytes": 72431,
+  "ms": 370,
+  "fetchedAt": "2026-12-01T15:48:43.010Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://catalog.archives.gov/medialz/presidential-libraries/reagan/rr-nsc/6850672/NSDD159.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "binary/octet-stream",
+   "content-length": "11202375",
+   "last-modified": "Mon, 03 Aug 2026 17:42:52 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 16,
+  "fetchedAt": "2026-12-01T15:48:43.026Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://catalog.archives.gov/medialz/presidential-libraries/reagan/rr-nsc/6850672/NSDD204.pdf",
+  "status": 200,
+  "headers": {
+   "content-length": "1575820",
+   "last-modified": "Mon, 03 Aug 2026 17:43:02 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 43,
+  "fetchedAt": "2026-12-01T15:48:43.054Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/docs/CIA-RDP89B01330R000400610010-6.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "0"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 44,
+  "fetchedAt": "2026-12-01T15:48:43.057Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.archives.gov/federal-register/codification/executive-order/12333.html",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "20062",
+   "last-modified": "Tue, 01 Dec 2026 15:38:51 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 44,
+  "fetchedAt": "2026-12-01T15:48:43.058Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://catalog.archives.gov/medialz/presidential-libraries/reagan/rr-nsc/6850672/NSDD138.pdf",
+  "status": 200,
+  "headers": {
+   "content-length": "4363854",
+   "last-modified": "Mon, 03 Aug 2026 17:42:38 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 52,
+  "fetchedAt": "2026-12-01T15:48:43.062Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.dni.gov/files/NCSC/documents/Regulations/EO_12333.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "134201",
+   "last-modified": "Tue, 13 Jan 2026 14:42:53 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 64,
+  "fetchedAt": "2026-12-01T15:48:43.077Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://media.defense.gov/2021/Jul/20/2002806826/-1/-1/0/19811204_1980_DOC_3984075_%20EO12333.PDF",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "11381872",
+   "last-modified": "Tue, 20 Jul 2021 20:47:51 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 64,
+  "fetchedAt": "2026-12-01T15:48:43.079Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.nsa.gov/Signals-Intelligence/EO-12333/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "20"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 73,
+  "fetchedAt": "2026-12-01T15:48:43.085Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.federalregister.gov/executive-order/12333",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 99,
+  "fetchedAt": "2026-12-01T15:48:43.114Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-cia-rdp90m00005r001300040008-1/cia-rdp90m00005r001300040008-1_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn711300.ca.archive.org/0/items/cia-readingroom-document-cia-rdp90m00005r001300040008-1/cia-rdp90m00005r001300040008-1_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 113,
+  "fetchedAt": "2026-12-01T15:48:43.125Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-cia-rdp91b00389r000400720003-6/cia-rdp91b00389r000400720003-6_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn710404.ca.archive.org/0/items/cia-readingroom-document-cia-rdp91b00389r000400720003-6/cia-rdp91b00389r000400720003-6_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 129,
+  "fetchedAt": "2026-12-01T15:48:43.141Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://archive.org/download/cia-readingroom-document-cia-rdp93m00781r000700890001-8/cia-rdp93m00781r000700890001-8_text.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "location": "https://dn711405.ca.archive.org/0/items/cia-readingroom-document-cia-rdp93m00781r000700890001-8/cia-rdp93m00781r000700890001-8_text.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 394,
+  "fetchedAt": "2026-12-01T15:48:43.406Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn710404.ca.archive.org/0/items/cia-readingroom-document-cia-rdp91b00389r000400720003-6/cia-rdp91b00389r000400720003-6_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1442638",
+   "last-modified": "Tue, 07 Apr 2026 03:46:44 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 506,
+  "fetchedAt": "2026-12-01T15:48:43.647Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn711300.ca.archive.org/0/items/cia-readingroom-document-cia-rdp90m00005r001300040008-1/cia-rdp90m00005r001300040008-1_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "2822828",
+   "last-modified": "Fri, 03 Apr 2026 10:21:04 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 597,
+  "fetchedAt": "2026-12-01T15:48:43.722Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://dn711405.ca.archive.org/0/items/cia-readingroom-document-cia-rdp93m00781r000700890001-8/cia-rdp93m00781r000700890001-8_text.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1515181",
+   "last-modified": "Sun, 03 May 2026 12:28:35 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 586,
+  "fetchedAt": "2026-12-01T15:48:43.992Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.cia.gov/readingroom/docs/CIA-RDP85B00552R001000070038-4.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "0"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 1586,
+  "fetchedAt": "2026-12-01T15:48:44.600Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://catalog.archives.gov/proxy/records/search?q=%22Weather%20Underground%20FBI%22&availableOnline=true",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "bodies/b8f733c24982d35a.gz",
+  "bytes": 1130,
+  "ms": 51,
+  "fetchedAt": "2026-12-01T15:48:44.654Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://archive.org/advancedsearch.php?q=%22Weather%20Underground%20FBI%22+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title&rows=8&output=json",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "bodies/b505c32131d857d4.gz",
+  "bytes": 393,
+  "ms": 308,
+  "fetchedAt": "2026-12-01T15:48:44.912Z"
+ },
+ {
+  "method": "GET",
+  "url": "https://html.duckduckgo.com/html/?q=Weather%20Underground%20FBI%20file%20pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": "bodies/79de8ee25cd4a0e1.gz",
+  "bytes": 34763,
+  "ms": 541,
+  "fetchedAt": "2026-12-01T15:48:45.145Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://www.fbi.gov/history/cases-and-criminals/weather-underground-bombings",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 39,
+  "fetchedAt": "2026-12-01T15:48:45.186Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://vault.fbi.gov/Weather%20Underground%20%28Weathermen%29/Weather%20Underground%20%28Weathermen%29%20Part%2003/view",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 41,
+  "fetchedAt": "2026-12-01T15:48:45.189Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://vault.fbi.gov/Weather%20Underground%20%28Weathermen%29/Weather%20Underground%20%28Weathermen%29%20Part%2001/view",
+  "status": 403,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 45,
+  "fetchedAt": "2026-12-01T15:48:45.193Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Weather_Underground_(Weathermen)_1a.pdf",
+  "status": 302,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "0",
+   "location": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Weather_Underground_(Weathermen)_1a.pdf"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 78,
+  "fetchedAt": "2026-12-01T15:48:45.227Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://findingaids.library.nyu.edu/tamwag/web_arc_003/contents/aspace_ref2068/",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html",
+   "content-length": "112261",
+   "last-modified": "Thu, 14 Nov 2024 09:38:43 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 84,
+  "fetchedAt": "2026-12-01T15:48:45.233Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://assets.cengage.com/gale/psm/9500127C.pdf",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "1466408",
+   "last-modified": "Wed, 30 Apr 2025 14:39:22 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 86,
+  "fetchedAt": "2026-12-01T15:48:45.236Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Weather_Underground_(Weathermen)_1a.pdf",
+  "status": 301,
+  "headers": {
+   "content-type": "text/html; charset=UTF-8",
+   "content-length": "0",
+   "location": "https://upload.wikimedia.org/wikipedia/commons/1/19/Weather_Underground_%28Weathermen%29_1a.pdf?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+   "last-modified": "Tue, 01 Dec 2026 15:48:45 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 68,
+  "fetchedAt": "2026-12-01T15:48:45.295Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/1/19/Weather_Underground_%28Weathermen%29_1a.pdf?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+  "status": 200,
+  "headers": {
+   "content-type": "application/pdf",
+   "content-length": "7389365",
+   "last-modified": "Mon, 31 Jan 2022 07:59:08 GMT"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 63,
+  "fetchedAt": "2026-12-01T15:48:45.358Z"
+ },
+ {
+  "method": "HEAD",
+  "url": "https://searchworks.stanford.edu/view/7702042",
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "content-length": "67372"
+  },
+  "body": null,
+  "bytes": 0,
+  "ms": 936,
+  "fetchedAt": "2026-12-01T15:48:46.085Z"
+ }
+]

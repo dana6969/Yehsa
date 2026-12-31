@@ -1,6 +1,8 @@
 // Passage ranking with no filesystem. book_index.js loads the corpus, then calls this.
 // The phone shell calls searchPassages on the bundled field-note index.
 
+import { extractFilingAtoms, filingTextHas, isFilingAtom } from "./docs/filing_query.js";
+
 const QUERY_STOP = new Set([
   "the", "and", "for", "with", "what", "how", "does", "about", "from", "that", "this",
   "are", "was", "who", "why", "can", "could", "should", "would", "might", "you", "your",
@@ -8,10 +10,12 @@ const QUERY_STOP = new Set([
 ]);
 
 export function queryTokens(query) {
-  return String(query || "")
-    .toLowerCase()
+  const raw = String(query || "").toLowerCase();
+  const { atoms, rest } = extractFilingAtoms(raw);
+  const words = rest
     .split(/[^a-z0-9+]+/)
     .filter((word) => word.length > 2 && !QUERY_STOP.has(word));
+  return [...atoms, ...words];
 }
 
 // Whole words, plus a trailing plural, so "water" does not match "watershed"
@@ -26,35 +30,98 @@ export function tokenForms(token) {
   return forms;
 }
 
+// R11: the same answers as before, computed once. A word can only match a form f of the token if the
+// text contains f minus its last letter ("berries" for "berry", "mosquitoes" for "mosquito"), so a
+// text without any of those is skipped without splitting it into words.
+const FORMS = new Map();
+function formsOf(token) {
+  let forms = FORMS.get(token);
+  if (!forms) {
+    forms = tokenForms(token);
+    if (FORMS.size > 50000) FORMS.clear();
+    FORMS.set(token, forms);
+  }
+  return forms;
+}
+
+function mayHold(lower, forms) {
+  for (const form of forms) if (lower.includes(form.slice(0, -1))) return true;
+  return false;
+}
+
+// R16: whether a query token is a filing identifier depends only on the token, so it is decided once
+// per token instead of once per passage (scripture ranking calls this ~36,000 times per question).
+const FILING_TOKEN = new Map();
+function isFilingToken(raw) {
+  let hit = FILING_TOKEN.get(raw);
+  if (hit === undefined) {
+    hit = isFilingAtom(raw) || extractFilingAtoms(raw).atoms.includes(raw);
+    if (FILING_TOKEN.size > 50000) FILING_TOKEN.clear();
+    FILING_TOKEN.set(raw, hit);
+  }
+  return hit;
+}
+
 export function textHasToken(text, token) {
-  const forms = new Set(tokenForms(token));
-  if (forms.size === 0) return false;
-  const words = String(text || "").toLowerCase().split(/[^a-z0-9+]+/);
+  const raw = String(token || "").toLowerCase();
+  if (isFilingToken(raw)) {
+    return filingTextHas(text, raw);
+  }
+  const forms = formsOf(raw);
+  if (forms.length === 0) return false;
+  const lower = String(text || "").toLowerCase();
+  if (!mayHold(lower, forms)) return false;
+  const words = lower.split(/[^a-z0-9+]+/);
   for (const word of words) {
     if (!word) continue;
-    if (forms.has(word)) return true;
-    for (const form of tokenForms(word)) {
-      if (forms.has(form)) return true;
+    if (forms.includes(word)) return true;
+    for (const form of formsOf(word)) {
+      if (forms.includes(form)) return true;
     }
   }
   return false;
 }
 
 function wordSet(text) {
-  return new Set(String(text || "").toLowerCase().split(/[^a-z0-9+]+/).filter(Boolean));
+  const raw = String(text || "").toLowerCase();
+  const { atoms, rest } = extractFilingAtoms(raw);
+  return new Set([...atoms, ...rest.split(/[^a-z0-9+]+/).filter(Boolean)]);
+}
+
+// Every form of every word in a set ("berries" adds "berry"), kept beside the set.
+const SET_FORMS = new WeakMap();
+function formsInSet(words) {
+  let all = SET_FORMS.get(words);
+  if (!all) {
+    all = new Set();
+    for (const word of words) for (const form of formsOf(word)) all.add(form);
+    SET_FORMS.set(words, all);
+  }
+  return all;
 }
 
 function setHasToken(words, token) {
-  const forms = tokenForms(token);
+  const forms = formsOf(token);
+  const all = formsInSet(words);
   for (const form of forms) {
-    if (words.has(form)) return true;
-  }
-  for (const word of words) {
-    for (const form of tokenForms(word)) {
-      if (forms.includes(form)) return true;
-    }
+    if (words.has(form) || all.has(form)) return true;
   }
   return false;
+}
+
+// A passage's lowercased head and body and their word sets, built once per passage object.
+const PASSAGE_WORDS = new WeakMap();
+function passageWords(passage) {
+  let got = PASSAGE_WORDS.get(passage);
+  if (!got) {
+    const symbol = String(passage.symbol || "").toLowerCase();
+    const title = String(passage.title || "").toLowerCase();
+    const context = String(passage.context || "").toLowerCase();
+    const head = `${symbol} ${title}`;
+    got = { symbol, title, context, head, headWords: wordSet(head), bodyWords: wordSet(context) };
+    if (passage && typeof passage === "object") PASSAGE_WORDS.set(passage, got);
+  }
+  return got;
 }
 
 export function sourceKind(source) {
@@ -78,12 +145,7 @@ function domainWeight(source) {
 }
 
 function scorePassage(passage, phrase, tokens) {
-  const symbol = String(passage.symbol || "").toLowerCase();
-  const title = String(passage.title || "").toLowerCase();
-  const context = String(passage.context || "").toLowerCase();
-  const head = `${symbol} ${title}`;
-  const headWords = wordSet(head);
-  const bodyWords = wordSet(context);
+  const { symbol, title, context, head, headWords, bodyWords } = passageWords(passage);
   const phraseInHead = phrase.length > 2 && head.includes(phrase);
   const phraseInBody = phrase.length > 2 && context.includes(phrase);
   const tokensInHead = tokens.filter((token) => setHasToken(headWords, token));

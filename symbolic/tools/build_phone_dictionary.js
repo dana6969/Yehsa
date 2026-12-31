@@ -12,9 +12,7 @@ const BOOKS = path.join(ROOT, "symbolic_books");
 const FIELD_DIRS = ["herbology", "medical", "survival", "landscape"];
 const PASSAGE_CAP = 180;
 const MEDICAL_LISTS = [
-  ["symbolic_memory/medical_terms_only.txt", "m", "medical_terms_only"],
-  ["codesante_en.txt", "c", "codesante_en"],
-  ["glutanimate.txt", "g", "glutanimate"]
+  ["symbolic_memory/mesh_descriptors.txt", "h", "mesh"]
 ];
 const LEXICAL_FILES = [
   ["wordnet_raw.json", "wordnet"],
@@ -172,8 +170,8 @@ export function buildPhoneDictionary() {
     names: medical.map.size,
     fullListsRemain: true,
     sources: medical.added,
-    codes: { m: "medical_terms_only", c: "codesante_en", g: "glutanimate" },
-    honest: "Every name from the three on-disk lists is in this bundle. The text files stay on disk. A listed name is not a diagnosis, a dose, or emergency services."
+    codes: { h: "mesh" },
+    honest: "Every name from the NLM MeSH 2026 descriptor list on disk is in this bundle. The text file stays on disk. A listed name is not a diagnosis, a dose, or emergency services."
   };
   writeModule(
     path.join(MEMORY, "phone_lexical.js"),

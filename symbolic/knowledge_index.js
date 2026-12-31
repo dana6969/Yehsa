@@ -6,9 +6,7 @@ import { forEachGloss as scanGlosses, lookupGloss } from "./gloss_index.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const MEDICAL_LISTS = [
-  ["symbolic_memory/medical_terms_only.txt", "medical_terms_only"],
-  ["codesante_en.txt", "codesante_en"],
-  ["glutanimate.txt", "glutanimate"]
+  ["symbolic_memory/mesh_descriptors.txt", "mesh"]
 ];
 let medicalTerms = null;
 
@@ -22,7 +20,7 @@ function loadMedicalTerms() {
       const term = line.trim();
       if (term.length < 2 || term.length > 160) continue;
       const key = term.toLowerCase();
-      if (!names.has(key)) names.set(key, rel);
+      if (!names.has(key)) names.set(key, { source: rel, symbol: term });
     }
   }
   medicalTerms = names;
@@ -32,14 +30,14 @@ function loadMedicalTerms() {
 export function lookupMedical(term) {
   const key = String(term || "").trim().toLowerCase();
   if (key.length < 2) return null;
-  const source = loadMedicalTerms().get(key);
-  if (!source) return null;
-  const label = MEDICAL_LISTS.find(([rel]) => rel === source)?.[1] || source;
+  const hit = loadMedicalTerms().get(key);
+  if (!hit) return null;
+  const label = MEDICAL_LISTS.find(([rel]) => rel === hit.source)?.[1] || hit.source;
   return {
     kind: "medical",
-    symbol: key,
+    symbol: hit.symbol,
     text: `Listed name in ${label}. Offline reference only. Not a diagnosis, dose, or substitute for emergency services.`,
-    source
+    source: hit.source
   };
 }
 

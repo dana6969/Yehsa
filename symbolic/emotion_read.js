@@ -4,12 +4,21 @@
 
 const SUBJECTS = [
   {
+    emotion: "overwhelm",
+    symbol: "🌊",
+    intensity: "high",
+    about: "Overwhelm reads as more than can be held at once: the wording is flooded, not naming a nearby threat.",
+    cues: [
+      { id: "named-overwhelm", weight: 3, test: /\boverwhelm(?:ed|ing)?\b/ }
+    ]
+  },
+  {
     emotion: "fear",
     symbol: "😱",
     intensity: "high",
     about: "Fear reads as threat nearby: the body braces and the wording reaches for safety or escape.",
     cues: [
-      { id: "named-fear", weight: 2, test: /\b(fear|afraid|scared|terrified|anxious|anxiety|panic|overwhelm(?:ed)?|dread|frightened)\b/ },
+      { id: "named-fear", weight: 2, test: /\b(fear|afraid|scared|terrified|anxious|anxiety|panic|dread|frightened)\b/ },
       { id: "tight-body", weight: 1, test: /\b(chest|throat|stomach)\b.{0,24}\b(tight|knotted|racing)\b/ },
       { id: "cannot-face", weight: 1, test: /\b(can(?:not|'t)|unable to)\b.{0,24}\b(breathe|stop shaking|face|go on)\b/ },
       { id: "coming-harm", weight: 1, test: /\b(something bad is coming|don't feel safe|do not feel safe|what if i (?:lose|fail|get hurt))\b/ }
@@ -82,6 +91,21 @@ export function emotionSubjects() {
     intensity: subject.intensity,
     about: subject.about
   }));
+}
+
+/** A sentence for the person. No cue ids, and none of their own words copied back. */
+export function spokenFeeling(emotion) {
+  const name = emotion?.emotion || "";
+  const line = {
+    overwhelm: "That sounds like a lot to carry.",
+    fear: "That sounds frightening.",
+    anger: "That sounds hard.",
+    sadness: "That sounds heavy.",
+    care: "That is a kind thing to want.",
+    joy: "Good to hear that.",
+    interest: "Good to hear that."
+  }[name] || "I hear you.";
+  return `${line} I do not have a feeling of my own. If you want help with something practical, say what you need.`;
 }
 
 export function readEmotion(input) {

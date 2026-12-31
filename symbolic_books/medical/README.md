@@ -1,12 +1,6 @@
 # Medical drop folder
 
-Yehsa already indexes these committed term lists as names only (no invented clinical definitions):
-
-- `symbolic_memory/medical_terms_only.txt`
-- `codesante_en.txt`
-- `glutanimate.txt`
-
-`desc2023.xml.gz` and `desc2024.xml` are HTML error pages, not medical datasets, and are not indexed.
+Yehsa indexes `symbolic_memory/mesh_descriptors.txt` as names only (no invented clinical definitions). That file is NLM MeSH 2026 descriptor names and entry terms, a U.S. government work. Three everyday aliases (`diabetes`, `fracture`, `concussion`) are included because those words are the common names of the descriptors Diabetes Mellitus, Fractures, Bone, and Brain Concussion.
 
 Add your own `.txt` or verse `.json` files here and run `npm run books:ingest`. Do not commit copyrighted textbooks.
 
