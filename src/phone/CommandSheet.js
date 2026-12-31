@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { filterDestinations, looksLikeQuestion } from "./nav_model.js";
 import { colors, themedStyles, useDisplay } from "./ui.js";
@@ -13,7 +13,8 @@ export default function CommandSheet({ onGo, onAsk, onClose }) {
   const display = useDisplay();
   const [query, setQuery] = useState("");
   const [voiceNote, setVoiceNote] = useState("");
-  const matches = filterDestinations(query);
+  const [browse, setBrowse] = useState(false);
+  const matches = filterDestinations(query, browse ? 1000 : 6);
   const text = query.trim();
   const askFirst = looksLikeQuestion(text);
   useBackLayer(true, onClose);
@@ -61,6 +62,7 @@ export default function CommandSheet({ onGo, onAsk, onClose }) {
         </View>
         {voiceNote ? <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, paddingHorizontal: 16, paddingBottom: 6 }}>{voiceNote}</Text> : null}
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+          {!text ? <Row key="browse-all" icon={browse ? "chevron-up" : "apps-outline"} label={browse ? "Show fewer tools" : "Browse all tools and settings"} onPress={() => { setBrowse(v=>!v); Keyboard.dismiss(); }} display={display} /> : null}
           {askFirst ? askRow : null}
           {matches.map((item) => (
             <Row key={item.id} icon={item.kind === "sos" ? "alert-circle-outline" : "arrow-forward"} label={item.label} onPress={() => onGo(item)} display={display} />

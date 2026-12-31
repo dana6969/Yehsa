@@ -13,7 +13,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm ci
         env:
           ONNXRUNTIME_NODE_INSTALL: skip
@@ -22,5 +22,16 @@ jobs:
           REGRESSION_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node eval/regression/check.mjs
       - run: node --test test_regression_freeze.mjs
+      - run: rm -f eval/results.json eval/REPORT.md
       - run: node eval/run.mjs
       - run: node eval/gate.mjs
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yehsa-evaluation
+          path: |
+            eval/results.json
+            eval/REPORT.md
+      - name: Run application tests
+        run: npm test

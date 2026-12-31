@@ -263,7 +263,7 @@ export function createBackLayers() {
 }
 
 // "Ask or go" destinations. Words are what a person might type.
-export const DESTINATIONS = [
+const BASE_DESTINATIONS = [
   { id: "ask", label: "Ask", kind: "tab", words: "ask chat question yehsa talk" },
   { id: "map", label: "Navigate", kind: "tab", words: "map navigate gps waypoint track land terrain" },
   { id: "layers", label: "Map layers and packs", kind: "tab", target: "map", words: "layers packs elevation import declination download offline" },
@@ -304,6 +304,33 @@ export const DESTINATIONS = [
   { id: "identify", label: "Identify a plant from a photo", kind: "tab", target: "field", tile: "identify", words: "identify camera photo plant id" },
   { id: "about", label: "About", kind: "screen", words: "about trust pledge test" }
 ];
+
+// Every unique field tool and Settings row is reachable from Ask or go.
+// Field aliases reuse FieldPane's own navigation instead of guessing a screen.
+const FIELD_COMMANDS = [
+  ["weather","Weather","forecast barometer"],
+  ["elevation","Elevation and terrain","elevation terrain map"],
+  ["declination","Declination","magnetic true compass"],
+  ["huntmap","Hunt map","hunt hunting map"],
+  ["wind","Wind and scent","wind scent cone"],
+  ["marks","Hunt marks","stands trails bedding waypoint"],
+  ["sightings","Sightings","wildlife log"],
+  ["ballistics","Ballistics","ballistics tool"],
+  ["legal","Legal light","hunting legal light"],
+  ["deer","Deer movement estimate","deer activity"],
+  ["blood","Blood trail","hunt trail"],
+  ["dressing","Field dressing pictures","field dressing guide"],
+  ["connect","Connect messages","messages people"],
+  ["radio","Weather radio","radio weather"],
+  ["kit","Kit","pack checklist expiry"],
+  ["packs","Map packs and areas","map download offline area"]
+].map(([id,label,words]) => ({id,label,words,kind:"tab",target:"field",tile:id}));
+const known = new Set([...BASE_DESTINATIONS,...FIELD_COMMANDS].map(d=>d.id));
+const settingCommands = SETTINGS_ITEMS.filter(item=>!known.has(item.id) && item.go).map(item=>({
+  id:item.id,label:item.label,words:`${item.words||""} ${item.hint||""}`,
+  kind:item.go.kind,screen:item.go.screen,target:item.go.target,tile:item.go.tile,request:item.go.request
+}));
+export const DESTINATIONS = [...BASE_DESTINATIONS,...FIELD_COMMANDS,...settingCommands];
 
 export function filterDestinations(query, limit = 6) {
   const text = String(query || "").toLowerCase().trim();

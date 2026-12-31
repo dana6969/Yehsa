@@ -462,12 +462,14 @@ export function createDocService(io) {
     }
   }
 
-  async function allEntries(onlyDoc = null) {
+  async function allEntries(onlyDoc = null, signal = null) {
     const out = [];
     for (const meta of catalog.docs) {
+      if (signal?.aborted) return [];
       if (onlyDoc && meta.id !== onlyDoc) continue;
       // eslint-disable-next-line no-await-in-loop
       const b = await body(meta.id);
+      if (signal?.aborted) return [];
       if (b) out.push({ meta, body: b });
     }
     return out;
@@ -513,12 +515,13 @@ export function createDocService(io) {
       return { ok: true, meta, vectorsDone };
     },
     /** A quoted answer from the documents, or null. Only after the notes missed, or when the question names a document. */
-    async answer(question, { queryVector = null, notesAnswered = false } = {}) {
+    async answer(question, { queryVector = null, notesAnswered = false, signal = null } = {}) {
       await load();
-      if (!catalog.docs.length) return null;
+      if (signal?.aborted || !catalog.docs.length) return null;
       const named = namedDocument(catalog, question);
       if (notesAnswered && !named) return null;
-      const entries = await allEntries(named);
+      const entries = await allEntries(named, signal);
+      if (signal?.aborted) return null;
       if (named) {
         const meta = catalog.docs.find((d) => d.id === named);
         return docAnswer(entries, withoutDocName(question, meta), { onlyDoc: named }) || docAnswer(entries, question, { queryVector, onlyDoc: named });
@@ -529,10 +532,11 @@ export function createDocService(io) {
       return namedDocument(catalog, question);
     },
     /** R10: the exact part a question names ("second amendment", "section 3 of the canning guide"), or null. */
-    async section(question, { constitutionPages = null } = {}) {
+    async section(question, { constitutionPages = null, signal = null } = {}) {
       await load();
       const named = catalog.docs.length ? namedDocument(catalog, question) : null;
-      const entries = catalog.docs.length ? await allEntries(named) : [];
+      const entries = catalog.docs.length ? await allEntries(named, signal) : [];
+      if (signal?.aborted) return null;
       return documentSectionAnswer(question, { entries, named, constitutionPages });
     },
     async pages(id) {

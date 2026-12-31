@@ -2,7 +2,7 @@
 // Consent off drops every sample. Sharing is never set here.
 
 import { compassLabel, haversineKm, initialBearingDeg } from "./landscape_math.js";
-import { EXPO_LOCK_ACCURACY_M, normalizeFix } from "./position_fix.js";
+import { EXPO_LOCK_ACCURACY_M, isFreshFix, normalizeFix } from "./position_fix.js";
 
 const LOST_MS = 15000;
 const CRUMB_M = 8;
@@ -59,7 +59,7 @@ export function revokeGpsConsent() {
 }
 
 function headingOf(sample) {
-  const heading = Number(sample?.heading);
+  const heading = sample?.heading == null || sample.heading === "" ? NaN : Number(sample.heading);
   return Number.isFinite(heading) && heading >= 0 && heading <= 360 ? heading : null;
 }
 
@@ -89,7 +89,7 @@ export function applyGpsSample(session, sample, now = Date.now()) {
   if (current.consent !== true) {
     return { ...initialGpsMap(), note: "GPS was not read. Consent is off." };
   }
-  const point = normalizeFix(sample, "expo-location");
+  const point = isFreshFix(sample, now) ? normalizeFix(sample, "expo-location") : null;
   if (!point || point.accuracy == null) {
     if (current.fix) {
       return {
@@ -118,7 +118,7 @@ export function applyGpsSample(session, sample, now = Date.now()) {
     headingDeg: heading == null ? current.headingDeg : heading,
     track,
     nav,
-    seenAt: now,
+    seenAt: sample?.timestamp == null ? now : Math.min(now, Number(sample.timestamp)),
     shared: false,
     note: locked
       ? `GPS locked. Accuracy about ${Math.round(point.accuracy)} m. Not shared.`
@@ -151,13 +151,14 @@ export function recenterOnMe(session) {
 
 export function startNavigation(session, waypoint) {
   const current = session || initialGpsMap();
-  if (!waypoint || !Number.isFinite(Number(waypoint.latitude))) {
+  const point = normalizeFix(waypoint);
+  if (!point) {
     return { ...current, target: null, nav: null };
   }
   const target = {
     name: waypoint.name || "waypoint",
-    latitude: Number(waypoint.latitude),
-    longitude: Number(waypoint.longitude)
+    latitude: point.latitude,
+    longitude: point.longitude
   };
   return {
     ...current,

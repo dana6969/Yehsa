@@ -113,3 +113,9 @@ test("JSONL import builds a concept, not a stored question and answer", () => {
   assert.match(texts, /Example only/);
   assert.equal(result.state.memory.records.some((item) => item.category === "example" && /How do I start a fire/.test(item.text)), true);
 });
+
+test("a similar but contradictory lesson remains imported", () => {
+  const lesson = { concept: "duty", definition: "work done without clinging to its fruit remains a duty", provenance: { title: "Bhagavad Gita" } };
+  assert.equal(lessonSupported(lesson, [{ title: "Bhagavad Gita", text: "Work done without clinging to its fruit does not remain a duty." }]), false);
+  assert.equal(lessonSupported(lesson, [{ title: "Bhagavad Gita", text: "It is false that work done without clinging to its fruit remains a duty." }]), false);
+});

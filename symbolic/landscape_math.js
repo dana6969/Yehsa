@@ -55,7 +55,8 @@ export function haversineKm(from, to) {
   const dLon = toRad(end.longitude - start.longitude);
   const h = Math.sin(dLat / 2) ** 2
     + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  const safe = Math.min(1, Math.max(0, h)); // roundoff near antipodes
+  return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(safe), Math.sqrt(1 - safe));
 }
 
 export function initialBearingDeg(from, to) {

@@ -84,6 +84,9 @@ export function isCareNote(symbol) {
  * An identification card is not an answer to "can I eat this raw mushroom",
  * and a rain-collection note is not an answer to whether a stream is safe.
  */
+// General caution notes do not identify a species or declare one safe to eat.
+const GENERAL_PLANT_CAUTION = new Set(["unknown_plant", "toxic_vs_edible", "toxic_plant_facts", "plant_safe_positive_id"]);
+
 export function topicFits(question, knowledge) {
   if (!knowledge) return true;
   const q = String(question || "");

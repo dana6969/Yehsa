@@ -63,6 +63,8 @@ export function startOnline({ WebSocketImpl = globalThis.WebSocket, onChange, on
 }
 
 export function stopOnline() {
+  onlineGeneration++;
+  starting = null;
   started?.then((result) => result.ok && result.relay.close?.());
   started = null;
   if (heartbeat) {
@@ -78,6 +80,7 @@ export function stopOnline() {
 const listeners = new Set();
 let snapshot = { ready: false, problem: null, channel: null, state: null, link: { open: 0, total: 0, connected: false }, everConnected: false, nearby: { ...nearby, supported: nearbySupported() } };
 let starting = null;
+let onlineGeneration = 0;
 let heartbeat = null;
 let unlistenFrames = null;
 const reassembler = createReassembler();
@@ -104,9 +107,11 @@ function listenNearby() {
 export function ensureOnline() {
   if (snapshot.ready) return Promise.resolve(snapshot);
   if (starting) return starting;
+  const generation = onlineGeneration;
   starting = startOnline({
-    onChange: (state) => emit({ state: { ...state } }),
+    onChange: (state) => { if (generation === onlineGeneration) emit({ state: { ...state } }); },
     onStatus: (link) => {
+      if (generation !== onlineGeneration) return;
       const wasUp = snapshot.link.connected;
       emit({ link, everConnected: snapshot.everConnected || link.connected });
       if (link.connected && !wasUp && snapshot.channel) {
@@ -115,6 +120,7 @@ export function ensureOnline() {
       }
     }
   }).then(async (result) => {
+    if (generation !== onlineGeneration) return snapshot;
     starting = null;
     if (!result.ok) {
       emit({ ready: false, problem: result.problem });
@@ -126,7 +132,10 @@ export function ensureOnline() {
       relay.connect();
       channel.refreshSubscriptions();
     }
-    if ((await AsyncStorage.getItem(NEARBY_KEY).catch(() => null)) === "1") await setNearbyEnabled(true);
+    const nearbyWasOn = (await AsyncStorage.getItem(NEARBY_KEY).catch(() => null)) === "1";
+    if (generation !== onlineGeneration) return snapshot;
+    if (nearbyWasOn) await setNearbyEnabled(true);
+    if (generation !== onlineGeneration) return snapshot;
     channel.sweepExpired().catch(() => {});
     if (!heartbeat) {
       heartbeat = setInterval(() => {
@@ -202,7 +211,7 @@ export function restartOnline() {
   stopOnline();
   snapshot = { ...snapshot, ready: false, problem: null, channel: null, state: null, link: { open: 0, total: 0, connected: false }, everConnected: false };
   starting = null;
-  ensureOnline();
+  return ensureOnline();
 }
 
 /** Drop sealed Online state left by a throwaway first-launch identity, then reopen. */
@@ -210,7 +219,7 @@ export async function restartOnlineAfterIdentityChange({ clear = true } = {}) {
   if (clear) {
     try { await onlineVault.clear(); } catch { /* already empty */ }
   }
-  restartOnline();
+  return restartOnline();
 }
 
 /** Stop the in-memory Online transport and reopen it from the sealed store already on disk. */

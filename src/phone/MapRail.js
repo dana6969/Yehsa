@@ -60,6 +60,7 @@ export default function MapRail({
   heading = 0,
   onNorth,
   hunt,
+  compactHunt = false,
   onWind,
   onMarks,
   marksCount = 0,
@@ -87,8 +88,8 @@ export default function MapRail({
         <ScrollView contentContainerStyle={styles.railInner} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <RailButton icon="layers-outline" word="Layers" label="Map layers" hint="Overlay toggles. Packs and downloads stay in Field controls." on={panel} onPress={() => setPanel((value) => !value)} />
           <RailButton icon={locIcon} word={locState.label} label={locState.label} hint={locState.hint} on={locState.id === "following"} onPress={loc?.onPress} />
-          {hunt ? <RailButton icon="pin-outline" word={marksCount ? `Marks ${marksCount}` : "Marks"} label="Marks" hint="Your stands, trails, bedding and sightings." onPress={onMarks} /> : null}
-          {hunt ? <RailButton icon="flag-outline" word="Wind" label="Wind and scent cone" hint="Set the wind. The scent cone on this map follows it." onPress={onWind} /> : null}
+          {hunt && !compactHunt ? <RailButton icon="pin-outline" word={marksCount ? `Marks ${marksCount}` : "Marks"} label="Marks" hint="Your stands, trails, bedding and sightings." onPress={onMarks} /> : null}
+          {hunt && !compactHunt ? <RailButton icon="flag-outline" word="Wind" label="Wind and scent cone" hint="Set the wind. The scent cone on this map follows it." onPress={onWind} /> : null}
           {hunt ? null : (canPin || pinned ? (
             <RailButton icon={pinned ? "lock-closed" : "lock-open-outline"} word={pinned ? "Locked" : "Lock"} label={pinned ? "Unlock position" : "Lock position here"} hint={pinned ? "GPS moves your dot again." : "Holds your current fix as your place. GPS stops moving it until you unlock."} on={pinned} onPress={onPin} />
           ) : null)}
@@ -104,7 +105,7 @@ export default function MapRail({
               <Ionicons name="close" size={22} color={colors.ink} />
             </Pressable>
           </View>
-          <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             {layerRows.map((row) => <ToggleRow key={row.id} row={row} />)}
             {hunt ? (
               <View>
@@ -142,7 +143,7 @@ const styles = themedStyles((c) => ({
   btnPressed: { opacity: 0.8 },
   word: { color: c.ink, fontWeight: "700", maxWidth: 58, textAlign: "center" },
   wordOn: { color: c.brassInk },
-  panel: { position: "absolute", right: 78, width: 250, zIndex: 7, elevation: 7, backgroundColor: c.bg, borderWidth: 1, borderColor: c.lineStrong, borderRadius: 16, padding: 10 },
+  panel: { position: "absolute", left: 8, right: 78, bottom: 8, maxWidth: 300, zIndex: 7, elevation: 7, backgroundColor: c.bg, borderWidth: 1, borderColor: c.lineStrong, borderRadius: 16, padding: 10 },
   panelHead: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
   panelTitle: { flex: 1, color: c.ink, fontSize: 17, fontWeight: "800" },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

@@ -20,13 +20,17 @@ export function storageRows({ downloaded = null, mapPacks = null, areas = [], le
 /** The version lines this build reports. */
 export function buildInfoLines({ config = null, app = null, platform = null, hermes = false } = {}) {
   const expo = config?.expo || {};
+  const build = expo.extra?.build || {};
   return [
     { label: "App", value: expo.name || "Yehsa" },
     { label: "Version", value: app?.nativeApplicationVersion || expo.version || "unknown" },
     { label: "Build number", value: String(app?.nativeBuildVersion || expo.android?.versionCode || "unknown") },
+    { label: "Release", value: expo.extra?.release || "unknown" },
+    { label: "Source revision", value: build.commit || "not stamped" },
+    { label: "Build time (UTC)", value: build.builtAt || "not stamped" },
     { label: "Package", value: app?.applicationId || expo.android?.package || "unknown" },
     { label: "Runtime", value: `${platform?.OS || "unknown"}${platform?.Version != null ? ` ${platform.Version}` : ""}${hermes ? " · Hermes" : ""}` },
-    { label: "Works offline", value: "Yes. Ask, Library, Field, and Map read from this phone." }
+    { label: "Works offline", value: "Local Ask, installed Library and packs work offline. Live search, forecasts, remote messages and new downloads need a connection." }
   ];
 }
 

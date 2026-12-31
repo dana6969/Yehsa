@@ -14,6 +14,7 @@ import { correctionBody, reviseFact } from "./facts.js";
 import { correctRecord, deleteRecord, emptyMemory, indexAdd, inductiveHints, learnCycle, retrieveMemory, rollbackRecord } from "./learn.js";
 import { limitsOf } from "./limits.js";
 import { direct, emptyRelations, findNode, labelOf, walk } from "./relations.js";
+import { inferPremises } from "./premises.js";
 import { modusPonens, premiseClash, questionAfterLead, syllogismClaim } from "./reason.js";
 import { reflect } from "./reflect.js";
 import { spokenFeeling } from "../emotion_read.js";
@@ -101,7 +102,7 @@ export function prepareTurn(text, state, opts = {}) {
     return { action: "reply", transient: true, state: current, intent, meta: stage("recall"),
       text: known ? "You told me your " + item + " is " + value + "." : "I'm unsure what color your " + item + " is." };
   }
-  if (premiseClash(raw) || modusPonens(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
+  if (inferPremises(raw) || premiseClash(raw) || modusPonens(raw) || questionAfterLead(raw) || recallUser(current, raw) || isPlacedFact(raw) || correctionBody(raw) || unresolvedPronoun(raw, current.session)) {
     return runTurn(raw, current, { ...opts, limits, intent, alreadyCloned: true });
   }
   const compared = compareRewrite(raw, current.session);
@@ -127,6 +128,14 @@ export function runTurn(text, state, opts = {}) {
   const intent = opts.intent || interpret(raw);
   const clock = startClock();
   clock.mark("interpret");
+  const inferred = inferPremises(raw);
+  if (inferred && !/\b(how do i|what should i|what do i|which way)\b/i.test(raw)) {
+    noteUser(current, raw, intent, limits);
+    clock.mark("infer");
+    const meta = { stages: clock.stages, passes: 1, elapsedMs: clock.stages.reduce((sum, item) => sum + item.ms, 0) };
+    noteReply(current, inferred.text, meta, limits);
+    return { action: "reply", text: inferred.text, state: current, intent, meta };
+  }
   if (questionAfterLead(raw)) {
     noteUser(current, raw, intent, limits);
     clock.mark("resolve");
@@ -156,7 +165,7 @@ export function runTurn(text, state, opts = {}) {
       && /\b(?:getting|becoming|being|get|am) lost\b/i.test(raw);
     const aside = worriedAboutGettingLost
       ? "That sounds frightening. I do not have a feeling of my own. Worried you might be lost? Stop somewhere safe and take a moment to get oriented."
-      : feelingAside(intent.emotional);
+      : feelingAside(intent.emotional, raw);
     if (feelingOnly(raw)) {
       noteReply(current, aside, { stages: clock.stages, passes: 0 }, limits);
       return { action: "reply", text: aside, state: current, intent, meta: { stages: clock.stages, passes: 0 } };
@@ -344,8 +353,11 @@ function feelingOnly(raw) {
   return contentTokens(raw).filter((word) => !FEELING_WORDS.has(word)).length === 0;
 }
 
-function feelingAside(emotion) {
-  return spokenFeeling(emotion);
+function feelingAside(emotion, raw) {
+  const acknowledgement = spokenFeeling(emotion);
+  return emotion?.emotion === "fear" && /\b(?:getting|being|become|be) lost\b/i.test(raw)
+    ? acknowledgement + " Let's address the risk of getting lost."
+    : acknowledgement;
 }
 
 const MEASURE = /\b(finger|fingers|width|widths|mile|miles|meter|meters|kilometer|km|degree|degrees|hour|hours|minute|minutes|percent|pace|paces|cup|cups|contour|contours|gram|grams|ounce|ounces)\b/i;

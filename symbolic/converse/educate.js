@@ -21,29 +21,31 @@ export function sourceOnDevice(provenance, extra = []) {
   return names.some((name) => normTitle(name) === title);
 }
 
-function claimWords(lesson) {
-  const claim = [lesson?.definition, ...(lesson?.principles || [])].filter(Boolean).join(" ");
-  const title = new Set(normTitle(lesson?.provenance?.title || lesson?.provenance?.source || "").split(" "));
-  return [...new Set((claim.toLowerCase().match(/[a-z][a-z'-]{3,}/g) || []).filter((word) => !title.has(word)))];
+function evidenceText(value) {
+  return String(value || "").toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9'\s]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/**
- * A bundled title is not enough. The lesson's own words have to show up in a passage from that source.
- * Otherwise the lesson stays imported, not verified.
+/** Verification is conservative: a claim must be quoted as a complete passage span.
+ * Word-overlap alone cannot distinguish an assertion from its negation.
+ * Paraphrases are imported, pending owner verification.
  */
 export function lessonSupported(lesson, passages = []) {
   const provenance = lesson?.provenance;
   if (!sourceOnDevice(provenance)) return false;
-  const words = claimWords(lesson);
-  if (words.length < 3) return false;
+  const claims = [lesson.definition, ...(lesson.principles || [])].filter(Boolean).map(evidenceText);
   const title = normTitle(provenance.title || provenance.source || "");
-  return (passages || []).some((row) => {
-    const name = normTitle(row?.title || row?.source || "");
-    if (!name || (name !== title && !name.includes(title) && !title.includes(name))) return false;
-    const bag = new Set(String(row.text || "").toLowerCase().match(/[a-z][a-z'-]{3,}/g) || []);
-    let shared = 0;
-    for (const word of words) if (bag.has(word)) shared += 1;
-    return shared >= 3;
+  const rows = (passages || []).filter((row) => normTitle(row?.title || row?.source || "") === title);
+  return claims.length > 0 && claims.every((claim) => {
+    if (claim.split(" ").length < 4) return false;
+    return rows.some((row) => {
+      // Match from the beginning of a sentence, avoiding "it is false that <claim>".
+      return String(row.text || "").split(/(?<=[.!?])\s+/).some((sentence) => {
+        const text = evidenceText(sentence);
+        if (text === claim) return true;
+        const tail = text.startsWith(claim + " ") ? text.slice(claim.length + 1) : "";
+        return /^(?:of|in|for|by|with|at)\b/.test(tail) && !/\b(?:not|never|false|except|unless|but|however)\b/.test(tail);
+      });
+    });
   });
 }
 
@@ -144,7 +146,7 @@ function applyLesson(state, lesson, warnings, options = {}) {
       warnings.push(`Skipped an unknown relation on ${lesson.concept}.`);
       continue;
     }
-    const verified = Boolean(onDevice && rel.evidence);
+    const verified = Boolean(options.ownerVerified === true && rel.evidence);
     const added = addEdge(state.relations, {
       rel: rel.rel,
       from: rel.from || lesson.concept,
@@ -159,8 +161,8 @@ function applyLesson(state, lesson, warnings, options = {}) {
   for (const item of lesson.supportingEvidence || []) {
     learnCycle(state, {
       text: String(item.text || item),
-      category: onDevice ? "verified" : "imported",
-      onDevice,
+      category: options.ownerVerified === true ? "verified" : "imported",
+      onDevice: options.ownerVerified === true,
       provenance: provenance || { source: item.source || "lesson", locator: "" },
       evidence: [{ source: item.source || provenance?.source || "lesson", locator: provenance?.locator || "" }],
       concepts: lesson.concept
