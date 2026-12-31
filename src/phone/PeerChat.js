@@ -33,7 +33,7 @@ import { restartOnline, setNearbyEnabled, setOnlineEnabled, useOnline } from "./
 import { getHunt } from "./hunt_state.js";
 import QrScan from "./QrScan.js";
 import { Action, Quiet, StatusPill, colors, themedStyles, useDisplay } from "./ui.js";
-import { COMPARTMENTS, chatPreview, confirmCopy, conversationLayout } from "../../symbolic/connect_view.js";
+import { COMPARTMENTS, chatPreview, confirmCopy, conversationLayout, threadScrollState } from "../../symbolic/connect_view.js";
 
 const PARTY_IMPORTED = "yehsa.people.partyImported.v1";
 const DISAPPEAR_KEY = "yehsa.people.disappear.v1";
@@ -171,6 +171,10 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
   const [menu, setMenu] = useState(false);
   const threadRef = useRef(null);
   const offsets = useRef({});
+  const drafts = useRef({});
+  const [atLatest, setAtLatest] = useState(true);
+  const activeThread = useRef(null);
+  const sending = useRef(new Set());
 
   useEffect(() => {
     let live = true;
@@ -255,7 +259,13 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
     setConfirmRemove(false);
     setScanFor(null);
     setMenu(false);
-    if (id !== null) setOpenId(id);
+    if (view === "chat" && openId) drafts.current[openId] = draft;
+    if (id !== null) {
+      setOpenId(id);
+      setDraft(drafts.current[id] || "");
+      setAtLatest(offsets.current[id]?.atEnd !== false);
+    }
+    activeThread.current = next === "chat" ? (id || openId) : null;
     setView(next);
   }
 
@@ -382,13 +392,25 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
       sendPractice(text);
       return;
     }
-    if (!contact || !text.trim()) return;
-    const result = await channel.send(contact.id, text, { expireInMs: timer || null });
+    if (!contact || !channel || !text.trim() || sending.current.has(contact.id)) return;
+    const id = contact.id;
+    sending.current.add(id);
+    let result;
+    try { result = await channel.send(id, text, { expireInMs: timer || null }); }
+    catch { result = { ok: false, reason: "The message could not be saved. Your draft is kept; try again." }; }
+    finally { sending.current.delete(id); }
+    if (activeThread.current !== id) {
+      if (result.ok && drafts.current[id] === text) drafts.current[id] = "";
+      return;
+    }
     if (!result.ok) {
       setNote(result.reason);
       return;
     }
-    setDraft("");
+    setDraft((current) => current === text ? "" : current);
+    offsets.current[id] = { y: 0, atEnd: true };
+    setAtLatest(true);
+    jumpLatest();
     if (result.status !== "held") {
       setNote("");
       return;
@@ -439,22 +461,37 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
 
   function onThreadScroll(event) {
     if (!openId) return;
-    offsets.current[openId] = event.nativeEvent.contentOffset.y;
+    const snapshot = threadScrollState(event.nativeEvent);
+    offsets.current[openId] = snapshot;
+    setAtLatest(snapshot.atEnd);
+  }
+
+  function jumpLatest() {
+    if (openId) offsets.current[openId] = { y: 0, atEnd: true };
+    setAtLatest(true);
+    requestAnimationFrame(() => threadRef.current?.scrollToEnd?.({ animated: false }));
+  }
+  function restoreThread() {
+    const stored = offsets.current[openId];
+    if (!stored || stored.atEnd) threadRef.current?.scrollToEnd?.({ animated: false });
+    else threadRef.current?.scrollTo?.({ y: stored.y, animated: false });
+  }
+  function onThreadContent() {
+    if (offsets.current[openId]?.atEnd !== false) restoreThread();
   }
 
   useEffect(() => {
-    if (view !== "chat" || !openId) return undefined;
-    const y = offsets.current[openId] || 0;
-    const restore = () => threadRef.current?.scrollTo?.({ y, animated: false });
-    const frame = requestAnimationFrame(restore);
+    if (view !== "chat" || !openId || menu) return undefined;
+    activeThread.current = openId;
+    const frame = requestAnimationFrame(restoreThread);
     const sub = AppState.addEventListener?.("change", (next) => {
-      if (next === "active") restore();
+      if (next === "active") restoreThread();
     });
     return () => {
       cancelAnimationFrame(frame);
       sub?.remove?.();
     };
-  }, [view, openId, contact?.messages?.length]);
+  }, [view, openId, menu]);
 
   useEffect(() => {
     if (view !== "chat" || !channel || !contact || isPractice) return undefined;
@@ -598,7 +635,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
         <View style={[styles.chat, { flex: layout.history === "flex" ? 1 : undefined }]}>
           <ChatHead name="Practice contact" status="Local practice · on this phone" onBack={() => go("list")} onInfo={() => setAbout((value) => !value)} onSos={sos} sosDisabled={!practiceReady} />
           {about ? <Quiet>Try sealing and opening a message. Both keys are on this phone. Nothing is sent and nothing here is ever counted as delivered.</Quiet> : null}
-          <ScrollView ref={threadRef} style={styles.history} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onScroll={onThreadScroll} scrollEventThrottle={32}>
+          <ScrollView ref={threadRef} style={styles.history} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onScroll={onThreadScroll} onContentSizeChange={onThreadContent} onLayout={onThreadContent} scrollEventThrottle={32}>
             {sweepExpired(practiceMessages, Date.now()).filter((m) => m.peerId === PRACTICE_ID || !m.peerId).map((message) => (
               <View key={message.id} style={[styles.bubble, message.mine && styles.mine]}>
                 <Text style={[styles.body, { fontSize: display.size(16) }]}>{message.text}</Text>
@@ -606,8 +643,9 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
               </View>
             ))}
           </ScrollView>
+          {!atLatest ? <Action label="Latest messages" tone="quiet" onPress={jumpLatest} /> : null}
           <View style={styles.composer}>
-            <TextInput accessibilityLabel="Practice message" value={draft} onChangeText={setDraft} placeholder="Practice message" placeholderTextColor={colors.muted} style={[styles.input, { fontSize: display.size(16) }]} />
+            <TextInput accessibilityLabel="Practice message" value={draft} onChangeText={setDraft} placeholder="Practice message" placeholderTextColor={colors.muted} multiline style={[styles.input, styles.messageInput, { fontSize: display.size(16) }]} />
             <Pressable accessibilityRole="button" accessibilityLabel="Seal and open on this phone" onPress={() => send(draft)} disabled={!draft.trim() || !practiceReady} style={[styles.send, (!draft.trim() || !practiceReady) && { opacity: 0.5 }]}>
               <Ionicons name="send" size={18} color={colors.bg} />
             </Pressable>
@@ -659,7 +697,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
               <Action label="Remove contact" tone="clay" onPress={() => askConfirm("remove-contact", () => removeContact())} />
             </ScrollView>
           ) : (
-            <ScrollView ref={threadRef} style={styles.history} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onScroll={onThreadScroll} scrollEventThrottle={32}>
+            <ScrollView ref={threadRef} style={styles.history} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" onScroll={onThreadScroll} onContentSizeChange={onThreadContent} onLayout={onThreadContent} scrollEventThrottle={32}>
               {(contact.messages || []).length === 0 ? <Quiet>{reach.next || "No messages yet."}</Quiet> : null}
               {(contact.messages || []).map((message) => {
                 const d = deliveryState(message);
@@ -672,9 +710,10 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
               })}
             </ScrollView>
           )}
+          {!menu && !atLatest ? <Action label="Latest messages" tone="quiet" onPress={jumpLatest} /> : null}
           <View style={styles.composer}>
-            <TextInput accessibilityLabel="Peer message" value={draft} onChangeText={setDraft} placeholder={canSend ? "Message" : "Turn on Online or Nearby to send"} placeholderTextColor={colors.muted} style={[styles.input, { fontSize: display.size(16) }]} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(draft)} disabled={!draft.trim()} style={[styles.send, !draft.trim() && { opacity: 0.5 }]}>
+            <TextInput accessibilityLabel="Peer message" value={draft} onChangeText={setDraft} placeholder={canSend ? "Message" : "Turn on Online or Nearby to send"} placeholderTextColor={colors.muted} multiline style={[styles.input, styles.messageInput, { fontSize: display.size(16) }]} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(draft)} disabled={!channel || !draft.trim()} style={[styles.send, (!channel || !draft.trim()) && { opacity: 0.5 }]}>
               <Ionicons name="send" size={18} color={colors.bg} />
             </Pressable>
           </View>
@@ -712,6 +751,7 @@ const styles = themedStyles((colors) => ({
   meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
   composer: { flexDirection: "row", alignItems: "center", gap: 8 },
   input: { flex: 1, minHeight: 48, color: colors.ink, backgroundColor: colors.field, borderRadius: 22, paddingHorizontal: 14 },
+  messageInput: { maxHeight: 110, paddingVertical: 10, textAlignVertical: "center" },
   multi: { minHeight: 72, borderRadius: 14, paddingVertical: 10 },
   send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brass, alignItems: "center", justifyContent: "center" },
   sosBtn: { minWidth: 48, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center" },

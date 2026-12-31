@@ -43,7 +43,9 @@ const SRC = {
   courtlistener: "CourtListener",
   armypubs: "the Army Publishing Directorate",
   patents: "Google Patents",
-  govinfo: "govinfo (GPO)"
+  govinfo: "govinfo (GPO)",
+  loc: "the Library of Congress",
+  europepmc: "Europe PMC"
 };
 
 export function looksArchival(text) {
@@ -126,6 +128,17 @@ export function sourcePlan(intent) {
   if (filing?.caseNumber && scrubbed.includes(filing.caseNumber)) {
     add("courtlistener", filing.caseNumber, [`https://www.courtlistener.com/?q=${encodeURIComponent(`"${filing.caseNumber}"`)}&type=r`]);
   }
+  // Explicit catalog selection: no account, no bulk automatic searches, only cleaned words.
+  const loc = scrubbed.match(/^(?:the )?library of congress\s*[:–-]?\s+(.+)$/i);
+  const pmc = scrubbed.match(/^(?:europe pmc|pubmed|biomedical research)\s*[:–-]?\s+(.+)$/i);
+  if (loc && !steps.length) {
+    const term = loc[1].trim().slice(0, 120);
+    add("loc", term, [`https://www.loc.gov/search/?fo=json&c=8&q=${encodeURIComponent(term)}`]);
+  }
+  if (pmc && !steps.length) {
+    const term = pmc[1].trim().slice(0, 120);
+    add("europepmc", term, [`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=8&query=${encodeURIComponent(term)}`]);
+  }
   // A title that reads as a record, with or without a number: the archives' own catalogs.
   if (!steps.length && looksArchival(scrubbed)) {
     let title = scrubbed.replace(FORMAT_TAIL, "").trim();
@@ -159,6 +172,31 @@ export function planWords(steps) {
 
 function decodeHtml(text) {
   return String(text || "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+}
+
+/** Catalog records are not files or verified evidence until read and checked. */
+export function parseLoc(json) {
+  const out = [];
+  for (const r of Array.isArray(json?.results) ? json.results.slice(0, 8) : []) {
+    const raw = String(r?.id || r?.url || "").replace(/^http:\/\//i, "https://");
+    let url;
+    try { url = new URL(raw); } catch { continue; }
+    if (url.protocol !== "https:" || url.hostname !== "www.loc.gov" || !/^\/item\//.test(url.pathname) || url.username || url.password) continue;
+    if (typeof r.title !== "string" || !r.title.trim()) continue;
+    out.push({ url: url.toString(), title: r.title.trim(), cls: "record", downloadable: false, note: "Catalog entry; check the item's rights and available formats." });
+  }
+  return out;
+}
+
+export function parseEuropePmc(json) {
+  const out = [];
+  for (const r of Array.isArray(json?.resultList?.result) ? json.resultList.result.slice(0, 8) : []) {
+    const source = String(r?.source || "");
+    const id = String(r?.id || "");
+    if (!/^(?:MED|PMC|PPR|AGR|CBA|ETH|HIR|PAT|CTX|NBK)$/.test(source) || !/^[A-Za-z0-9._-]{1,64}$/.test(id) || typeof r.title !== "string" || !r.title.trim()) continue;
+    out.push({ url: `https://europepmc.org/article/${source}/${id}`, title: r.title.trim(), cls: "record", downloadable: false, note: "Research citation; check the full text, date, study quality and access rights." });
+  }
+  return out;
 }
 
 export function parseIa(json) {
@@ -320,7 +358,8 @@ async function runStep(fetchImpl, step) {
   const data = kind === "json" ? parseJson(got) : got.text;
   if (kind === "json" && !data) return { ok: false, results: [], reason: "The answer was not readable." };
   const rows = step.id === "ia" ? parseIa(data) : step.id === "nara" ? parseNara(data) : step.id === "openlibrary" ? parseOpenLibrary(data)
-    : step.id === "crossref" ? parseCrossref(data, step.term) : step.id === "arxiv" ? parseArxiv(data, step.term) : parseCourtListener(data);
+    : step.id === "crossref" ? parseCrossref(data, step.term) : step.id === "arxiv" ? parseArxiv(data, step.term)
+      : step.id === "loc" ? parseLoc(data) : step.id === "europepmc" ? parseEuropePmc(data) : parseCourtListener(data);
   return { ok: rows.length > 0, results: tag(rows), reason: rows.length ? null : "No records." };
 }
 

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import * as Application from "expo-application";
+import Constants from "expo-constants";
 import appConfig from "../../app.json";
 import { formatBytes } from "../../symbolic/map_packs.js";
 import { exportLearned } from "../../symbolic/learned_notes.js";
@@ -19,6 +20,7 @@ import { freeBytes, loadAreas } from "./area_store";
 import { Action, Quiet, ScreenHeader, colors, tokens, themedStyles } from "./ui.js";
 import { THIRD_PARTY_NOTICES } from "../../symbolic/third_party_notices.js";
 import { licenseSections } from "../../symbolic/license_sections.js";
+import inventory from "../../licenses/production-notices.json";
 import { DIAGNOSTICS_KEY, diagnostics as diagnosticRing } from "../../symbolic/diagnostics.js";
 import { DEM_ATTRIBUTION } from "../../symbolic/dem_tiles.js";
 import { COLORADO_PARCEL_CREDIT } from "../../symbolic/parcels.js";
@@ -77,7 +79,7 @@ export function StorageScreen({ onBack, backLabel, mapPacks, learned, onOpenScre
 }
 
 function buildLines() {
-  return buildInfoLines({ config: appConfig, app: Application, platform: Platform, hermes: typeof HermesInternal === "object" });
+  return buildInfoLines({ config: { expo: Constants.expoConfig || appConfig.expo }, app: Application, platform: Platform, hermes: typeof HermesInternal === "object" });
 }
 
 export function BuildScreen({ onBack, backLabel }) {
@@ -95,13 +97,17 @@ export function BuildScreen({ onBack, backLabel }) {
 }
 
 export function DiagnosticsScreen({ onBack, backLabel }) {
-  const [rows, setRows] = useState(diagnosticRing());
+  const [rows, setRows] = useState(() => diagnosticRing().reverse());
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
       if (!live || !raw) return;
       const saved = JSON.parse(raw);
-      if (Array.isArray(saved)) setRows(saved.slice(-40).reverse());
+      if (Array.isArray(saved)) {
+        const combined = [...saved, ...diagnosticRing()];
+        const unique = [...new Map(combined.map((row) => [JSON.stringify(row), row])).values()];
+        setRows(unique.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 40));
+      }
     }).catch(() => {});
     return () => { live = false; };
   }, []);
@@ -121,7 +127,13 @@ export function DiagnosticsScreen({ onBack, backLabel }) {
 export function LicensesScreen({ onBack, backLabel }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
+  const [showPackages, setShowPackages] = useState(false);
+  const [limit, setLimit] = useState(30);
   const needle = query.trim().toLowerCase();
+  const groups = showPackages ? inventory.groups.filter(g =>
+    !needle || g.packages.some(p => (p.id + " " + p.license).toLowerCase().includes(needle)) || g.body.toLowerCase().includes(needle)
+  ) : [];
+  const missing = inventory.missing.filter(p => !needle || (p.id + " " + p.license).toLowerCase().includes(needle));
   const sections = licenseSections(THIRD_PARTY_NOTICES).filter((section) => !needle || `${section.bucket} ${section.title} ${section.body}`.toLowerCase().includes(needle));
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -136,18 +148,36 @@ export function LicensesScreen({ onBack, backLabel }) {
       <Text style={styles.sub}>Notices</Text>
       <TextInput
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(value) => { setQuery(value); setOpen(""); setLimit(30); }}
         placeholder="Search notices"
         accessibilityLabel="Search notices"
         style={styles.search}
       />
+      <Action label={showPackages ? "Hide package copyright notices" : "Browse package copyright notices"} tone="quiet" onPress={() => { setShowPackages(v => !v); setLimit(30); setOpen(""); }} />
+      {showPackages ? <>
+        <Quiet>{`${groups.length} matching license texts. Open one to see every covered package and its original text.`}</Quiet>
+        {groups.slice(0, limit).map((g) => (
+          <View key={g.hash}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === g.hash }} onPress={() => setOpen(v => v === g.hash ? "" : g.hash)} style={styles.row}>
+              <Text style={[styles.label, {flex:1}]}>{g.packages[0].id}</Text>
+              <Text style={styles.meta}>{g.packages.length > 1 ? `+${g.packages.length - 1} copies` : g.packages[0].license}</Text>
+            </Pressable>
+            {open === g.hash ? <>
+              <Quiet>{g.packages.map(p => `${p.id} · ${p.file} · ${p.license}`).join("\n")}</Quiet>
+              <Text selectable style={styles.notice}>{g.body}</Text>
+            </> : null}
+          </View>
+        ))}
+        {groups.length > limit ? <Action label="More package notices" tone="quiet" onPress={() => setLimit(n => n + 30)} /> : null}
+        {missing.length ? <Quiet>{`${missing.length} package entries still require manual or platform-specific notice review. Native library and data terms are reviewed separately.`}</Quiet> : null}
+      </> : null}
       {sections.map((section) => (
         <View key={section.title}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${section.bucket}: ${section.title}`} onPress={() => setOpen((current) => current === section.title ? "" : section.title)} style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${section.bucket}: ${section.title}`} accessibilityState={{ expanded: open === section.title }} onPress={() => setOpen((current) => current === section.title ? "" : section.title)} style={styles.row}>
             <Text style={styles.label}>{section.title}</Text>
             <Text style={styles.meta}>{section.bucket}</Text>
           </Pressable>
-          {open === section.title || needle ? <Text selectable style={styles.notice}>{section.body}</Text> : null}
+          {open === section.title ? <Text selectable style={styles.notice}>{section.body}</Text> : null}
         </View>
       ))}
     </ScrollView>

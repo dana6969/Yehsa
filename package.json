@@ -17,7 +17,7 @@
     "mesh:discover": "node utils/mesh_utils.mjs discover",
     "mesh:join": "node utils/mesh_utils.mjs join",
     "mesh:phone": "node utils/mesh_service.mjs",
-    "test": "npm run test:knowledge && npm run test:mesh && npm run test:settings && npm run test:companion",
+    "test": "npm run test:knowledge && npm run test:mesh && npm run test:settings && npm run test:companion && npm run test:scale",
     "test:companion": "node --test --test-concurrency=1 test_companion.mjs test_stability.mjs test_r19_update.mjs test_local_profile.mjs && node --import ./test_register_hooks.mjs test_profile_screen.mjs",
     "test:settings": "node --test --test-concurrency=1 test_settings_nav.mjs",
     "test:mesh": "node --test --test-concurrency=1 test_ble_mesh_discover.mjs test_device_owner.mjs test_mesh_service.mjs",
@@ -36,7 +36,9 @@
     "eval:citations": "node eval/citations/verify.mjs",
     "meaning:index": "node symbolic/tools/build_meaning_index.mjs",
     "test:meaning": "node --test --test-concurrency=1 test_meaning_matcher.mjs",
-    "camera:eval": "node eval/camera_id/report.mjs"
+    "camera:eval": "node eval/camera_id/report.mjs",
+    "test:scale": "node --test test_scale_84000.mjs test_r193_handoff.mjs",
+    "licenses:collect": "node scripts/build_license_inventory.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.1.3",
@@ -86,7 +88,8 @@
     "react-native-safe-area-context": "5.4.0",
     "react-native-tcp-socket": "^6.4.3",
     "react-native-web": "^0.20.0",
-    "tweetnacl": "^1.0.3"
+    "tweetnacl": "^1.0.3",
+    "expo-constants": "~17.1.7"
   },
   "devDependencies": {
     "@expo/cli": "^0.18.0",

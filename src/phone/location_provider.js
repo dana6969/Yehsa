@@ -28,7 +28,7 @@ async function readExpoFix(Location) {
   const options = { accuracy, mayShowUserSettingsDialog: true };
   const samples = [];
   const take = (pos) => {
-    if (pos?.coords) samples.push(pos.coords);
+    if (pos?.coords) samples.push({ ...pos.coords, timestamp: pos.timestamp });
   };
   try {
     take(await Location.getCurrentPositionAsync(options));
@@ -115,7 +115,7 @@ export async function watchPlatformGps({ consent, background = false, onUpdate, 
       timeInterval: 2000,
       distanceInterval: 1
     }, (pos) => {
-      if (typeof onUpdate === "function") onUpdate(pos?.coords || null);
+      if (typeof onUpdate === "function") onUpdate(pos?.coords ? { ...pos.coords, timestamp: pos.timestamp } : null);
     });
   } catch {
     return {

@@ -117,17 +117,13 @@ export function premiseClash(text) {
     const named = counter.match(/\b([A-Z][a-z]+)\b/);
     // "This narf is a zibble" affirms the set. A counterexample has to deny the property ("but one is open").
     const affirmsSet = new RegExp(`\\bis(?:\\s+an|\\s+a)?\\s+(?:an\\s+|a\\s+)?${left}\\b`, "i").test(counter);
-    // Two sentences may imply a contrast without "but". Require the same
-    // subject and incompatible properties, not merely two different words.
-    const property = clause => clause.match(/\b(?:is|are)\s+([a-z]+)[,.!]?$/i)?.[1].toLowerCase();
-    const a = property(universal);
-    const b = property(counter);
-    const conflicts = a && b && a !== b
-      && /^(?:all|every|each)\b/i.test(universal)
-      && (sameStem(left, right) || /^one of them\b/i.test(counter))
-      && ["red orange yellow green blue purple black white", "sharp dull", "wet dry", "open closed"]
-        .some(group => group.split(" ").includes(a) && group.split(" ").includes(b));
-    const denies = conflicts || NEGATION.test(counter) || /\b(?:but|however|yet|except)\b/i.test(raw);
+    const properties = [universal, counter].map((clause) => clause.match(/\b(?:is|are|was|were)\s+([a-z]+)[,.]?$/i)?.[1]?.toLowerCase());
+    const colors = new Set(["red", "blue", "green", "yellow", "black", "white", "orange", "purple", "brown", "gray", "grey"]);
+    const opposites = [["sharp", "dull"], ["dry", "wet"], ["dry", "soaked"], ["charged", "flat"], ["current", "outdated"], ["open", "closed"], ["lit", "unlit"]];
+    const incompatible = properties.every(Boolean) && properties[0] !== properties[1] &&
+      (properties.every((word) => colors.has(word)) || opposites.some((pair) => properties.every((word) => pair.includes(word))));
+    const sameMember = sameStem(left, right) || /\bone of (?:them|those|these)\b/i.test(counter);
+    const denies = NEGATION.test(counter) || /\b(?:but|however|yet|except)\b/i.test(raw) || (incompatible && sameMember && /^(?:all|every|each)\b/i.test(universal));
     if (left && denies && !affirmsSet && (member || oneOff || (right && sameStem(left, right)) || named)) {
       return {
         noun: left,

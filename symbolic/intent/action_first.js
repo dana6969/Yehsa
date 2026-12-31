@@ -61,6 +61,7 @@ export function objectType(arg) {
   if (!a) return "none";
   const docWord = DOC_WORD_RE.test(a);
   const ids = identifierSpans(a).length > 0 || hasFilingIdentifier(a);
+  if (/^(?:the )?(?:library of congress|europe pmc|pubmed|biomedical research)\s*[:–-]?\s+\S/i.test(a)) return "document";
   if (FORMAT_RE.test(a) || ids || QUOTED.test(a)) return "document";
   if (PART_REF.test(a)) return "part";
   if (!docWord && WEATHER_OBJECT.test(a)) return "weather";

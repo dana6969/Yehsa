@@ -404,9 +404,11 @@ export default function YehsaApp() {
   function goDestination(destination) {
     go({ type: "closeCommand" });
     for (const action of destinationActions(destination)) go(action);
-    if (destination.id === "layers") setLayersRequest(Date.now());
+    if (destination.id === "layers" || destination.request === "layers") setLayersRequest(Date.now());
     if (destination.id === "hunt") setHuntRequest(Date.now());
-    if (destination.id === "scan") setScanRequest(Date.now());
+    if (destination.id === "scan" || destination.request === "scan") setScanRequest(Date.now());
+    if (destination.request === "messages") setPeopleViewRequest({id:Date.now(),view:"list"});
+    if (destination.request === "pair") setPeopleViewRequest({id:Date.now(),view:"pair"});
     if (destination.tile) setFieldRequest({ id: Date.now(), tile: destination.tile });
   }
 
@@ -482,6 +484,7 @@ export default function YehsaApp() {
           <AskPane
             profile={profile}
             openProfile={() => openScreen("memory")}
+            onOpenCommand={() => go({ type: "openCommand" })}
             onGo={(target) => {
               if (target && typeof target === "object") {
                 if (target.sos) { go({ type: "openSos" }); return; }
@@ -901,7 +904,7 @@ function sameQuestionKey(text) {
   return String(text || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(?:please|can|could|you|me|the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function AskPane({ profile, openProfile, onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, converse, setConverse, mapPacks, onActions }) {
+function AskPane({ profile, openProfile, onOpenCommand, onGo, onRoute, pendingAsk, onSummary, session, owner, active, screen, position, setPosition, waypoints, setWaypoints, setMesh, mapTap, models, setModels, ownerId, learned, setLearned, converse, setConverse, mapPacks, onActions }) {
   // Loads the saved "Reasoning across books (experimental)" switch (off until loaded); runAsk reads it.
   useReasoningSetting();
   // Look it up: kept web answers, and the review cards for fresh ones.
@@ -1060,29 +1063,23 @@ function AskPane({ profile, openProfile, onGo, onRoute, pendingAsk, onSummary, s
     setMessages((current) => [...current, { id, ...message }]);
     if (message?.role === "yehsa" && message.text && !message.transient) {
       try { commitConverse(rememberAnswer(converseRef.current, String(message.text), { source: message.source, chips: message.chips, hits: message.hits })); } catch { /* the reply still shows */ }
-      if (message.engine) logDiagnostic({ stage: "answer", engine: message.engine, message: "answered" });
+      if (message.engine) noteDiagnostic({ stage: "answer", engine: message.engine, message: "answered" });
     }
     setTimeout(() => threadRef.current?.scrollToEnd?.({ animated: false }), 50);
     return id;
   }
 
-  function diag(error) {
-  const row = logDiagnostic({ stage: "prepare", engine: "converse", error });
-  AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
-    const list = raw ? JSON.parse(raw) : [];
-    list.push(row);
-    return AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
-  }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
-}
-
-function noteDiagnostic(entry) {
-  const row = logDiagnostic(entry);
-  AsyncStorage.getItem(DIAGNOSTICS_KEY).then((raw) => {
-    const list = raw ? JSON.parse(raw) : [];
-    list.push(row);
-    return AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
-  }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
-}
+  const diagnosticWrites = useRef(Promise.resolve());
+  function diag(error) { noteDiagnostic({ stage: "prepare", engine: "converse", error }); }
+  function noteDiagnostic(entry) {
+    const row = logDiagnostic(entry);
+    diagnosticWrites.current = diagnosticWrites.current.catch(() => {}).then(async () => {
+      const raw = await AsyncStorage.getItem(DIAGNOSTICS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      list.push(row);
+      await AsyncStorage.setItem(DIAGNOSTICS_KEY, JSON.stringify(list.slice(-40)));
+    }).catch((err) => logDiagnostic({ stage: "store", engine: "ask", error: err }));
+  }
 
 function converseSnapshot() {
     const provider = selectedProvider(models);
@@ -1332,7 +1329,7 @@ function converseSnapshot() {
     if (prep?.action === "reply") {
       stopProse(); setQuestion(""); setNotice(null); setPhase("ready");
       pushMessage({ role: "you", text: said });
-      pushMessage({ role: "yehsa", text: prep.text, transient: prep.transient });
+      pushMessage({ role: "yehsa", text: prep.text, transient: prep.transient, engine: "converse" });
       if (speak && !prep.transient) speakProse(prep.text, { onDone: () => setVoiceNote(null), onError: () => setVoiceNote(null) });
       return;
     }
@@ -1738,7 +1735,7 @@ function converseSnapshot() {
           }
         }
         if (isCapabilityQuestion(text)) {
-          return { answered: true, text: capabilitySummary({ ...phoneCorpusMeta, countedHeadwords: phoneLexical().size, countedMedical: phoneMedicalSize(), lookUpEnabled: web?.store?.enabled === true, permissions: gateRef.current?.settings || {} }), kind: "about", symbol: "capabilities", engine: "ask" };
+          return { answered: true, text: capabilitySummary({ ...phoneCorpusMeta, countedHeadwords: phoneLexical().size, countedMedical: phoneMedicalSize(), packCount: mapPacks?.packs?.length, bookCount: books.sources?.length, provider: selectedProvider(models)?.name, location: position?.consent === true, lookUpEnabled: web?.store?.enabled === true, permissions: gateRef.current?.settings || {} }), kind: "about", symbol: "capabilities", engine: "ask" };
         }
         // "What do you have for army manuals?" lists the library. It is never matched to a field note.
         if (isLibraryQuestion(text)) {
@@ -1795,8 +1792,8 @@ function converseSnapshot() {
           if (partRef) {
             try {
               checkDeadline(deadline);
-              const book = partRef.kind === "article" ? await loadBook(CONSTITUTION_BOOK_ID).catch((err) => { noteDiagnostic({ stage: "section", engine: "docs", error: err }); return null; }) : null;
-              const part = await documents.section(text, { constitutionPages: book?.pages || null });
+              const book = partRef.kind === "article" ? await withDeadline(() => loadBook(CONSTITUTION_BOOK_ID), deadline).catch((err) => { if (err?.name === "AskTimeout") throw err; noteDiagnostic({ stage: "section", engine: "docs", error: err }); return null; }) : null;
+              const part = await withDeadline((signal) => documents.section(text, { constitutionPages: book?.pages || null, signal }), deadline);
               if (part) return { ...part, engine: "docs" };
             } catch (err) {
               if (err?.name === "AskTimeout") throw err;
@@ -1812,7 +1809,7 @@ function converseSnapshot() {
           }
           try {
             checkDeadline(deadline);
-            const fromDoc = await withDeadline(() => documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true }), deadline);
+            const fromDoc = await withDeadline((signal) => documents.answer(text, { queryVector: questionVector(text), notesAnswered: found?.answered === true, signal }), deadline);
             if (fromDoc && docMayOverride(text, found, fromDoc)) return { ...fromDoc, engine: "docs" };
           } catch (err) {
             if (err?.name === "AskTimeout") throw err;
@@ -2216,6 +2213,7 @@ function converseSnapshot() {
           <View style={styles.bubbleYehsa}>
             <Text style={styles.bubbleText}>{profile?.value?.user ? "Hi, " + profile.value.user + ". " : ""}I'm {profile?.value?.name || "Yehsa"}. I work on this phone, offline. Ask me something, and I'll check with you before I change a thing.</Text>
             <Action label="Personalize Yehsa" tone="quiet" onPress={openProfile} />
+            <Action label="Browse all tools and settings" tone="quiet" onPress={onOpenCommand} />
             <View style={styles.chips}>
               {["I need shelter", "Stop heavy bleeding", "What's the weather trend?"].map((starter) => (
                 <Pressable key={starter} accessibilityRole="button" accessibilityLabel={starter} onPress={() => runAsk(starter)} style={styles.suggestChip}>
@@ -2466,6 +2464,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   const [aboutOpen, setAboutOpen] = useState(false);
   const [hunt, setHunt] = useState(false);
   const [fieldOpen, setFieldOpen] = useState(false);
+  const [huntDetail, setHuntDetail] = useState("");
   useBackLayer(hunt, () => setHunt(false));
   useBackLayer(layersOpen, () => setLayersOpen(false));
   useBackLayer(aboutOpen, () => setAboutOpen(false));
@@ -2705,6 +2704,21 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
       </View>
       ) : null}
       {!hunt && !nav.nav?.on && !fullScreen ? <RouteSearchBar r={nav} /> : null}
+      {hunt && !fullScreen ? (
+        <View style={styles.huntBar}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.huntKicker}>HUNT</Text>
+            <View style={styles.freshRow}>
+              <Ionicons name={fresh.icon} size={14} color={colors.ink} />
+              <Text style={styles.huntGps}>{fresh.label}{gps.accuracyM ? ` ${Math.round(gps.accuracyM)}m` : ""}</Text>
+            </View>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={styles.huntSos}>
+            <Text style={styles.huntSosText}>SOS</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Exit hunt mode" onPress={() => setHunt(false)} style={styles.huntExit}><Text style={styles.huntExitText}>Exit</Text></Pressable>
+        </View>
+      ) : null}
       <View style={styles.mapFill}>
         {shouldMountMap(host, layers) && !mapFailed ? (
           <MapBoundary onFail={() => setMapFailed(true)}>
@@ -2780,27 +2794,9 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           }}
         />
         )}
-        {hunt && !fullScreen ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="SOS emergency" accessibilityHint="Opens the emergency screen. Nothing is called or sent until you confirm." onPress={onSos} style={[styles.huntSos, { bottom: fieldOpen ? 228 : 104 }]}>
-            <Text style={styles.huntSosText}>SOS</Text>
-          </Pressable>
-        ) : null}
-        {hunt && !fullScreen ? (
-          <View style={styles.huntBar} pointerEvents="box-none">
-            <View style={styles.huntTitle}>
-              <Text style={styles.huntKicker}>HUNT</Text>
-              <View style={styles.freshRow}>
-                <Ionicons name={fresh.icon} size={14} color={colors.ink} />
-                <Text numberOfLines={1} style={styles.huntGps}>{fresh.label}{gps.accuracyM ? ` ${Math.round(gps.accuracyM)}m` : ""}</Text>
-              </View>
-            </View>
-            <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Exit hunt mode" onPress={() => setHunt(false)} style={styles.huntExit}><Text style={styles.huntExitText}>Exit</Text></Pressable>
-          </View>
-        ) : null}
         {huntMap.overlays}
         <MapRail
-          top={hunt ? 64 : nav.nav?.on ? 132 : 10}
+          top={hunt ? 8 : nav.nav?.on ? 132 : 10}
           full={fullScreen}
           onFull={(value) => onFullScreen?.(value)}
           loc={{ state: locState, onPress: onLocationButton }}
@@ -2810,6 +2806,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           heading={mapHeading}
           onNorth={() => { if (nav.nav?.on) setCourseUp(false); setNorthKey((key) => key + 1); }}
           hunt={hunt}
+          compactHunt={hunt && !fullScreen}
           onWind={huntMap.openWind}
           onMarks={huntMap.openMarks}
           marksCount={huntMap.marks.length}
@@ -2819,22 +2816,28 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         />
         {!hunt ? <NavBanner r={nav} onRecenter={onLocationButton} /> : null}
         {!hunt ? <RouteResults r={nav} /> : null}
-        {hunt && !fullScreen ? (
-          <View style={[styles.fieldSheet, fieldOpen && styles.fieldSheetOpen]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Field controls" accessibilityState={{ expanded: fieldOpen }} onPress={() => setFieldOpen((value) => !value)} style={styles.sheetGrab}>
-              <View style={styles.sheetHandle} />
-              <Text style={styles.huntKicker}>FIELD CONTROLS</Text>
-            </Pressable>
-            <View style={styles.huntTools}>
-              <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
-              <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
-              <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
-              <Action label="Packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map pack downloads and storage. Overlay toggles stay on Layers." />
-            </View>
-            {fieldOpen && extras.parcelsOn && extras.parcelText ? <Text style={styles.aboutLine}>{extras.parcelText}</Text> : null}
-          </View>
-        ) : null}
       </View>
+      {hunt && !fullScreen ? (
+        <View style={styles.fieldSheet}>
+          <HuntHud position={position} onOpenTool={onOpenTool} onOpenWind={huntMap.openWind} open={huntDetail} setOpen={(value) => { setFieldOpen(false); setHuntDetail(value); }} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Field controls" accessibilityState={{ expanded: fieldOpen }} onPress={() => { setHuntDetail(""); setFieldOpen((value) => !value); }} style={styles.sheetGrab}>
+            <Text style={styles.huntKicker}>{fieldOpen ? "Hide field controls" : "Field controls"}</Text>
+          </Pressable>
+          {fieldOpen ? (
+            <View>
+              <View style={styles.huntTools}>
+                <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
+                <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
+              </View>
+              <View style={styles.huntTools}>
+                <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
+                <Action label="Packs" tone="quiet" style={styles.mapToolButton} onPress={() => setLayersOpen(true)} accessibilityHint="Map pack downloads and storage. Overlay toggles stay on Layers." />
+              </View>
+              {extras.parcelsOn && extras.parcelText ? <Text style={styles.aboutLine}>{extras.parcelText}</Text> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       {!hunt && !nav.nav?.on ? (
         <RouteCard
           r={nav}
@@ -3577,14 +3580,13 @@ const styles = themedStyles((colors) => ({
   emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: "700", textAlign: "center" },
   emptyBody: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: "center" },
   freshRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  huntBar: { position: "absolute", left: 8, right: 72, top: 8, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 4, zIndex: 5 },
+  huntBar: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, padding: 6, backgroundColor: colors.surface },
   huntTitle: { width: 72, height: 48, borderRadius: 12, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
-  huntSos: { position: "absolute", left: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center", zIndex: 8, elevation: 8 },
+  huntSos: { minWidth: 52, minHeight: 48, borderRadius: 12, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center" },
   huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
-  fieldSheet: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 12, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: colors.surface, zIndex: 7, elevation: 7 },
-  fieldSheetOpen: { maxHeight: 280 },
+  fieldSheet: { flexShrink: 1, paddingHorizontal: 8, paddingVertical: 4, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: colors.surface },
   sheetGrab: { height: 48, alignItems: "center", justifyContent: "center" },
-  huntTools: { height: 48, flexDirection: "row", alignItems: "center", gap: 8 },
+  huntTools: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 },
   sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
   huntBanner: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
   huntKicker: { color: colors.brassText, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },

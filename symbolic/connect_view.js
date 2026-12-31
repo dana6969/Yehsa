@@ -60,3 +60,14 @@ export function conversationLayout() {
     minHeight: 0
   };
 }
+
+/** Whether new messages should follow the latest bubble, without moving someone reading history. */
+export function threadScrollState(metrics, threshold = 72) {
+  const y = Math.max(0, Number(metrics?.contentOffset?.y) || 0);
+  const content = Number(metrics?.contentSize?.height);
+  const viewport = Number(metrics?.layoutMeasurement?.height);
+  return {
+    y,
+    atEnd: !Number.isFinite(content) || !Number.isFinite(viewport) || content - viewport - y <= threshold
+  };
+}

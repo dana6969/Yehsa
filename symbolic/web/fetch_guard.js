@@ -23,7 +23,7 @@ export const HOST_GROUPS = {
     exact: [
       "www.archives.gov", "catalog.archives.gov", "www.cia.gov", "archive.org", "openlibrary.org",
       "api.crossref.org", "export.arxiv.org", "www.courtlistener.com", "armypubs.army.mil",
-      "patents.google.com", "www.govinfo.gov"
+      "patents.google.com", "www.govinfo.gov", "www.loc.gov", "www.ebi.ac.uk"
     ],
     suffix: []
   },

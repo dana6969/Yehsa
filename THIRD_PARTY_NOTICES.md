@@ -4,7 +4,7 @@ Prepared 2026-12-08. Not legal advice. The repository LICENSE is a draft and sho
 
 Yehsa is proprietary software of Dana Ashey (see LICENSE). It includes the third-party
 components below, which remain under their own licenses. Where a license requires it, the full
-license text is reproduced in `licenses/` (to be generated: see "How to complete this file").
+license text is collected in `licenses/production-notices.json` when available from the pinned installed npm packages (see "How to complete this file").
 
 ## 1. Map and geographic data
 
@@ -837,6 +837,6 @@ Notes:
 
 ## How to complete this file
 
-1. Run `npx license-checker-rseidelsohn --production --files licenses/` (or `npx license-checker --production --out THIRD_PARTY_LICENSES.txt`) after `npm ci` to copy each package's full license text.
+1. After `npm ci`, run `node scripts/build_license_inventory.mjs`. Review every missing/platform-specific entry in the generated inventory; the generated file is not a complete native/data compliance audit.
 2. Add the native-library notices from step above.
 3. Shown in the app under About → Licenses (`LicensesScreen`).

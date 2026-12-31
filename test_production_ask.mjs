@@ -203,3 +203,39 @@ test("premise reasoning needs a stated consequence, not a one-letter split", () 
   assert.match(made.text, /If every zibble glows, then the room is bright/);
   assert.doesNotMatch(made.text, /If e,/);
 });
+
+test("clock routing matches whole requests and normalises punctuation", () => {
+  const options = { now: new Date("2026-12-15T18:00:00Z"), timeZone: "America/New_York" };
+  assert.equal(answerClock("What is the time of sunrise tomorrow?", options), null);
+  assert.equal(answerClock("What day is it in Tokyo right now?", options), null);
+  assert.match(answerClock("What is today’s date?", options), /December 15/);
+});
+
+test("document citations and distinct passage terms are required", () => {
+  const notes = { answered: true, text: "Relevant answer." };
+  const doc = { answered: true, text: "Water water water water.", source: "Water guide", citations: [{ title: "Water guide" }] };
+  assert.equal(docMayOverride("How do I boil water?", notes, doc), false);
+  assert.equal(docMayOverride("How do I boil water?", null, doc), false);
+  assert.equal(docMayOverride("What does the Water guide say about boiling?", notes, { ...doc, text: "Boiling requires heat." }), true);
+});
+
+test("an expired deadline never starts work and long work gets an abort signal", async () => {
+  let started = false;
+  await assert.rejects(() => withDeadline(() => { started = true; }, Date.now() - 1), AskTimeout);
+  assert.equal(started, false);
+  let signal;
+  await assert.rejects(() => withDeadline((s) => { signal = s; return new Promise(() => {}); }, Date.now() + 20), AskTimeout);
+  assert.equal(signal?.aborted, true);
+});
+
+test("new hypothetical facts chain locally and constraints block consequences", async () => {
+  const { prepareTurn, emptyConverseState } = await import("./symbolic/converse/turn.js");
+  const chain = "Suppose the light is on. If the light is on, then the sensor fires. If the sensor fires, then the bell rings. What follows?";
+  const result = prepareTurn(chain, emptyConverseState());
+  assert.equal(result.action, "reply");
+  assert.match(result.text, /bell rings/);
+  assert.doesNotMatch(JSON.stringify(result.state.memory.records), /bell rings/);
+  const inhibited = "Suppose there are fictional materials. Brindle expands when it warms. Nosto prevents Brindle from expanding but does not prevent heat transfer. If all are together, what could happen?";
+  assert.match(structureReply(inhibited).text, /Nosto prevents Brindle from expanding/i);
+  assert.match(structureReply(inhibited).text, /triggering conditions are not established/i);
+});
