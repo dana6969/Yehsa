@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {DESTINATIONS, SETTINGS_ITEMS} from './src/phone/nav_model.js';
+import {DESTINATIONS, SETTINGS_ITEMS, destinationActions, settingsActions} from './src/phone/nav_model.js';
 test('R19.3 retains app identity and increments Android version',()=>{
  const {expo}=JSON.parse(fs.readFileSync(new URL('./app.json',import.meta.url),'utf8'));
  assert.equal(expo.android.package,'com.dana6969.axi0net');
@@ -11,7 +11,13 @@ test('R19.3 retains app identity and increments Android version',()=>{
 });
 test('all settings are available from the command browser',()=>{
  assert.equal(new Set(DESTINATIONS.map(d=>d.id)).size,DESTINATIONS.length);
- for(const item of SETTINGS_ITEMS) assert.ok(DESTINATIONS.some(d=>d.id===item.id),item.id);
+ for(const item of SETTINGS_ITEMS) {
+  const target=DESTINATIONS.find(d=>d.id==='settings-'+item.id)||DESTINATIONS.find(d=>d.id===item.id);
+  assert.ok(target,item.id);
+  assert.deepEqual(destinationActions(target),settingsActions(item),item.id);
+  assert.equal(target.request,item.go.request,item.id);
+  assert.equal(target.tile,item.go.tile,item.id);
+ }
 });
 test('notice text integrity and unique grouping',()=>{
  const inventory=JSON.parse(fs.readFileSync(new URL('./licenses/production-notices.json',import.meta.url),'utf8'));

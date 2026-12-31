@@ -325,11 +325,17 @@ const FIELD_COMMANDS = [
   ["kit","Kit","pack checklist expiry"],
   ["packs","Map packs and areas","map download offline area"]
 ].map(([id,label,words]) => ({id,label,words,kind:"tab",target:"field",tile:id}));
-const known = new Set([...BASE_DESTINATIONS,...FIELD_COMMANDS].map(d=>d.id));
-const settingCommands = SETTINGS_ITEMS.filter(item=>!known.has(item.id) && item.go).map(item=>({
-  id:item.id,label:item.label,words:`${item.words||""} ${item.hint||""}`,
-  kind:item.go.kind,screen:item.go.screen,target:item.go.target,tile:item.go.tile,request:item.go.request
-}));
+const known = new Map([...BASE_DESTINATIONS,...FIELD_COMMANDS].map(d=>[d.id,d]));
+const settingCommands = SETTINGS_ITEMS.filter(item=>item.go).flatMap(item=>{
+  const prior=known.get(item.id);
+  const sameRoute=prior && JSON.stringify(destinationActions(prior))===JSON.stringify(settingsActions(item))
+    && prior.tile===item.go.tile && prior.request===item.go.request;
+  if (sameRoute) return [];
+  return [{
+    id:prior ? "settings-"+item.id : item.id,label:item.label,words:[item.words||"",item.hint||""].join(" "),
+    kind:item.go.kind,screen:item.go.screen,target:item.go.target,tile:item.go.tile,request:item.go.request
+  }];
+});
 export const DESTINATIONS = [...BASE_DESTINATIONS,...FIELD_COMMANDS,...settingCommands];
 
 export function filterDestinations(query, limit = 6) {
