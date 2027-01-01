@@ -6,13 +6,11 @@ import { Card, Chips, Line, screenStyles } from "./hunt_ui.js";
 import { getHunt, huntKeyStatus, setHunt, useHunt } from "./hunt_state.js";
 import { STATUS_TEXT as HUNT_KEY_TEXT } from "../../symbolic/hunt/hunt_key.js";
 import { explain, getOrCreateIdentity, replaceIdentity } from "./identity.js";
-import { transmitNote } from "./ble_provider.js";
-import { chunkEnvelope, meshChunkText } from "../../symbolic/peer_chat.js";
+import { partyContact, partyFix, partyPins, PARTY_TTL } from "../../symbolic/hunt/party_map.js";
 import { pairingCode } from "../../symbolic/online/pairing.js";
 import { safetyNumber } from "../../symbolic/online/safety.js";
 import { ensureOnline, onlineSnapshot, useOnline } from "./online_link.js";
-import { queueServiceText } from "../../symbolic/phone_mesh.js";
-import { DEFAULT_MINUTES, PARTY_RULES, VERIFY_FAIL_TEXT, addMember, extendSession, partyNotices, refreshSafety, buildUpdates, cardFromText, dueForUpdate, emptyRoster, isSharing, noteSent, removeMember, shareLine, startSession, stopSession, tickSession, timeLeftText, verifiedMembers, verifyMember } from "../../symbolic/hunt/party.js";
+import { DEFAULT_MINUTES, PARTY_RULES, VERIFY_FAIL_TEXT, addMember, extendSession, partyNotices, refreshSafety, cardFromText, dueForUpdate, emptyRoster, isSharing, noteSent, removeMember, shareLine, startSession, stopSession, tickSession, timeLeftText, verifiedMembers, verifyMember } from "../../symbolic/hunt/party.js";
 
 const LENGTHS = [
   { id: "60", label: "1 hour" },
@@ -22,53 +20,58 @@ const LENGTHS = [
 ];
 
 // Runs while the app is open: stops the session at its end time, and sends a sealed update every minute while it lasts.
-export function usePartyTicker({ position, mesh, setMesh }) {
+export function usePartyTicker({ position }) {
   const hunt = useHunt();
-  const meRef = useRef(null);
-  const meshRef = useRef(mesh);
-  meshRef.current = mesh;
+  const latest = useRef(position);
+  latest.current = position;
+  useEffect(() => { ensureOnline().catch(() => {}); }, []);
   useEffect(() => {
-    getOrCreateIdentity().then((result) => { meRef.current = result.identity || null; });
-    // Opens the sealed contacts once so Online (if the person left it on) carries party updates
-    // even when People was not opened this run. No socket opens while Online is off.
-    ensureOnline().catch(() => {});
-  }, []);
-  useEffect(() => {
-    const timer = setInterval(async () => {
+    let inFlight = false;
+    async function tick() {
       const roster = getHunt().roster;
-      if (!roster?.session || roster.session.stopped) return;
-      const ticked = tickSession(roster, Date.now());
-      if (ticked !== roster) { setHunt("roster", ticked); return; }
-      if (!dueForUpdate(roster) || !meRef.current) return;
-      const fix = position?.consent === true && position.status === "locked" ? position.fix : null;
-      const updates = buildUpdates(roster, meRef.current, { fix, consent: position?.consent === true });
-      if (updates.length === 0) return;
-      setHunt("roster", (current) => noteSent(current));
-      let session = meshRef.current;
-      for (const update of updates) {
-        for (const part of chunkEnvelope(update.envelope)) {
-          const queued = queueServiceText(session, meshChunkText(part));
-          if (!queued.ok) continue;
-          session = queued.session;
-          if (session.link?.primary?.radio === true) transmitNote(queued.item.text, session.link.primary).catch(() => {});
+      if (!roster?.session || roster.session.stopped || inFlight) return;
+      const ticked = tickSession(roster);
+      if (ticked !== roster) {
+        setHunt("roster", ticked);
+        if (ticked.session?.stopped) {
+          const online = onlineSnapshot();
+          const contacts = Object.values(online.state?.contacts || {});
+          const ids = roster.members.filter(m => roster.session.memberIds.includes(m.id))
+            .map(m => partyContact(m, contacts)?.id).filter(Boolean);
+          if (ids.length) online.channel?.stopLocations(ids).catch(() => {});
         }
+        return;
       }
-      if (session !== meshRef.current) setMesh?.(session);
-      // R15: the radio path above has no receiver on another Yehsa phone yet. When Online is on,
-      // the same update also goes end to end to the matching verified People contact.
+      const fix = partyFix(latest.current);
       const online = onlineSnapshot();
-      if (fix && online.channel && online.state?.enabled) {
-        const contacts = Object.values(online.state.contacts || {});
-        const ids = updates
-          .map((update) => roster.members.find((member) => member.id === update.memberId))
-          .map((member) => contacts.find((c) => c.boxPublic === member?.boxPublic && c.signPublic === member?.signPublic && c.verified))
-          .filter(Boolean)
-          .map((c) => c.id);
-        if (ids.length) online.channel.shareLocation(ids, fix, roster.session.endsAt).catch(() => {});
-      }
-    }, 15000);
+      if (!fix || !dueForUpdate(roster) || !online.channel || !(online.state?.enabled || online.nearby?.running)) return;
+      const contacts = Object.values(online.state?.contacts || {});
+      const ids = roster.members.filter(m => roster.session.memberIds.includes(m.id))
+        .map(m => partyContact(m, contacts)?.id).filter(Boolean);
+      if (!ids.length) return;
+      inFlight = true;
+      try {
+        const result = await online.channel.shareLocation(ids, fix, Math.min(roster.session.endsAt, fix.at + PARTY_TTL));
+        const current = getHunt().roster;
+        if (result.queued && current.session?.id === roster.session.id && isSharing(current)) setHunt("roster", noteSent(current));
+      } finally { inFlight = false; }
+    }
+    const run = () => tick().catch(() => {});
+    run();
+    const timer = setInterval(run, 5000);
     return () => clearInterval(timer);
-  }, [position?.status, position?.consent]);
+  }, [hunt.roster?.session?.id]);
+  useEffect(() => {
+    if (position?.consent !== false) return;
+    const online = onlineSnapshot();
+    const roster = getHunt().roster;
+    if (isSharing(roster)) {
+      const ids = roster.members.filter(m => roster.session.memberIds.includes(m.id))
+        .map(m => partyContact(m, Object.values(online.state?.contacts || {}))?.id).filter(Boolean);
+      online.channel?.stopLocations(ids).catch(() => {});
+      setHunt("roster", stopSession(roster, "location off"));
+    }
+  }, [position?.consent]);
   return hunt.roster;
 }
 
@@ -112,12 +115,19 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
     if (done.ok) openKey();
     else setKeyResult({ state: "error", detail: done.detail || "", message: "I couldn't open your key." });
   }
-  const save = (next) => setHunt("roster", next);
+  const save = (next) => {
+    const old = getHunt().roster;
+    setHunt("roster", next);
+    const removed = old.members.filter(m => old.session?.memberIds.includes(m.id) &&
+      (next.session?.stopped || !next.session?.memberIds.includes(m.id)));
+    const ids = removed.map(m => partyContact(m, peopleContacts)?.id).filter(Boolean);
+    if (ids.length) online.channel?.stopLocations(ids).catch(() => {});
+  };
   const sharing = isSharing(roster);
-  const fix = position?.consent === true && position.status === "locked";
-  const verified = verifiedMembers(roster);
-  const notices = partyNotices({ roster, keyState: keyResult.state, linkUp: Boolean(mesh?.link?.primary), peersNearby: Array.isArray(mesh?.peers) ? mesh.peers.length : null });
-  const noPeers = sharing && Array.isArray(mesh?.peers) && mesh.peers.length === 0;
+  const fix = partyFix(position);
+  const verified = verifiedMembers(roster).filter(m => partyContact(m, peopleContacts));
+  const notices = partyNotices({ roster, keyState: keyResult.state, linkUp: Boolean(online.link?.connected || online.nearby?.running), peersNearby: null });
+  const noPeers = sharing && !online.link?.connected && !online.nearby?.running;
 
   function add() {
     const result = addMember(roster, { name, card: cardFromText(code), me });
@@ -139,12 +149,10 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
     save(next);
   }
 
+  const pins = partyPins(roster, peopleContacts);
   function lastSpot(member) {
-    const contact = peopleContacts.find((c) => c.boxPublic === member.boxPublic);
-    const spot = contact?.location;
-    if (!spot || !(spot.exp > Date.now())) return "";
-    const minutes = Math.max(0, Math.round((Date.now() - spot.at) / 60000));
-    return `Their last spot: ${spot.latitude.toFixed(5)}, ${spot.longitude.toFixed(5)} (${minutes} min ago, over Online)`;
+    const spot = pins.find(pin => pin.memberId === member.id);
+    return spot ? `Hunt map #${spot.number} · ${spot.latitude.toFixed(5)}, ${spot.longitude.toFixed(5)} · ${spot.word}` : "";
   }
 
   function verify(member) {
@@ -157,7 +165,7 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
 
   function start() {
     setBusy(true);
-    const result = startSession(roster, { memberIds: pick, minutes: Number(minutes) });
+    const result = startSession(roster, { memberIds: pick.filter(id => verified.some(m => m.id === id)), minutes: Number(minutes) });
     setBusy(false);
     if (!result.ok) { setProblem(result.reason); return; }
     setProblem("");
@@ -178,11 +186,11 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
       ))}
       {hunt.keyStatus && hunt.keyStatus !== "ok" && HUNT_KEY_TEXT[huntKeyStatus()] ? <Quiet live>{HUNT_KEY_TEXT[huntKeyStatus()]}</Quiet> : null}
       {sharing ? (
-        <Card title="Sharing now">
+        <Card title="Sharing session">
           <Text style={styles.big}>{timeLeftText(roster)}</Text>
           <Quiet live>{shareLine(roster)}</Quiet>
-          {!fix ? <Quiet>Your location is not held, so nothing is going out. Turn it on in Map.</Quiet> : null}
-          <Quiet>Updates go out sealed, once a minute, only while Yehsa is open. If no link is up, they are held on this phone and not sent.</Quiet>
+          {!fix ? <Quiet>Waiting for a fresh GPS fix. Open Map with location on.</Quiet> : null}
+          <Quiet>Keep Map open with GPS on. Updates use Connect about once a minute. Pins expire after two minutes without a fresh position. If the link drops, your last pin can remain until it expires.</Quiet>
           <Action label="Stop sharing" tone="clay" onPress={() => save(stopSession(roster))} />
         </Card>
       ) : (
@@ -190,7 +198,7 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
           {roster.session?.stopped ? <Quiet>{roster.session.stoppedBecause === "ended" ? "The last session ended on its own. Nothing is being shared." : "You stopped the last session. Nothing is being shared."}</Quiet> : null}
           {verified.length === 0 ? (
             <>
-              <Quiet>Add someone and check their safety number first. Then you can start a session.</Quiet>
+              <Quiet>Pair in Connect and verify the safety number on both phones. Then add that contact here.</Quiet>
               {!adding && roster.members.length === 0 ? <Action label="Add someone" onPress={() => setAdding(true)} /> : null}
             </>
           ) : (
@@ -211,6 +219,7 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
       {roster.members.map((member) => (
         <Card key={member.id} title={member.name}>
           <Text style={styles.number}>{member.safety}</Text>
+          {member.verified && !partyContact(member, peopleContacts) && <Quiet>Pair and verify this person in Connect to exchange positions.</Quiet>}
           {lastSpot(member) ? <Quiet>{lastSpot(member)}</Quiet> : null}
           {member.verified ? <Quiet>{noPeers ? "Safety number · verified · no peers nearby" : "Safety number · verified"}</Quiet> : (
             <>
@@ -242,7 +251,7 @@ export default function PartyScreen({ position, mesh, onBack, onPair }) {
       ) : roster.members.length ? <Action label="Add someone" tone="quiet" onPress={() => setAdding(true)} /> : null}
       {PARTY_RULES.map((rule) => <Quiet key={rule}>{rule}</Quiet>)}
       <Quiet>Your sightings log is never part of this.</Quiet>
-      <Quiet>{online.state?.enabled ? "Updates go to verified people over Online (end to end) while Yehsa is open." : "Online is off, so updates cannot reach another phone. Turn on Online in People on both phones."}</Quiet>
+      <Quiet>{online.state?.enabled ? "Use verified Connect contacts on both phones. Each hunter starts their own sharing session." : "For updates, turn on Online on both phones or use Nearby within range."}</Quiet>
     </ScrollView>
   );
 }

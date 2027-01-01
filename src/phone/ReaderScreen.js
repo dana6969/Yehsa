@@ -69,6 +69,7 @@ function Highlighted({ text, query, style }) {
 }
 
 function Contents({ book, page, onPick }) {
+  const list = useRef(null);
   const chapters = book.chapters || [];
   if (!chapters.length) return <Quiet>This book has no chapter list.</Quiet>;
   const at = chapterAt(chapters, page);
@@ -78,11 +79,11 @@ function Contents({ book, page, onPick }) {
       data={chapters}
       keyExtractor={(c, i) => `${i}-${c.page}`}
       initialScrollIndex={chapters.length > index ? index : 0}
-      onScrollToIndexFailed={() => {}}
-      getItemLayout={(_, i) => ({ length: 56, offset: 56 * i, index: i })}
+      ref={list}
+      onScrollToIndexFailed={({ index, averageItemLength }) => list.current?.scrollToOffset({ offset: index * (averageItemLength || 56), animated: false })}
       renderItem={({ item, index }) => (
         <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, page ${item.page}`} onPress={() => onPick(item.page)} style={({ pressed }) => [styles.tocRow, index === at && styles.tocOn, pressed && styles.pressed]}>
-          <Text style={styles.tocTitle} numberOfLines={2}>{item.title}</Text>
+          <Text style={styles.tocTitle}>{item.title}</Text>
           <Text style={styles.meta}>{item.page}</Text>
         </Pressable>
       )}
@@ -156,7 +157,7 @@ function BookView({ bookId, startPage, startFind, prefs, setPrefs, onLibrary }) 
   return (
     <View style={styles.flex}>
       <View style={styles.bar}>
-        <Text style={styles.bookHead} numberOfLines={1}>{book.title}</Text>
+        <Text style={styles.bookHead} numberOfLines={2}>{book.title}</Text>
         <Text style={styles.meta} numberOfLines={1}>{chapter ? chapter.title : " "}</Text>
         <View style={styles.row}>
           <Action label="Contents" tone={panel === "contents" ? "brass" : "quiet"} onPress={() => setPanel(panel === "contents" ? null : "contents")} />
@@ -166,7 +167,7 @@ function BookView({ bookId, startPage, startFind, prefs, setPrefs, onLibrary }) 
         </View>
         {panel === "find" ? (
           <View style={styles.findRow}>
-            <TextInput accessibilityLabel="Find in this book" value={query} onChangeText={(t) => { setQuery(t); setHits(null); }} onSubmitEditing={() => runFind()} placeholder="Find a word or phrase" placeholderTextColor={colors.muted} style={styles.input} returnKeyType="search" autoFocus />
+            <TextInput accessibilityLabel="Find in this book" value={query} onChangeText={(t) => { setQuery(t); setHits(null); }} onSubmitEditing={() => runFind()} autoCorrect={false} placeholder="Find a word or phrase" placeholderTextColor={colors.muted} style={styles.input} returnKeyType="search" autoFocus />
             <View style={styles.row}>
               <Action label="Search" onPress={() => runFind()} disabled={query.trim().length < 2} />
               <VoiceSearchButton label="Find by voice" onText={(t) => { setQuery(t); setHits(null); }} onDone={(t) => { setQuery(t); runFind(t); }} />
@@ -219,7 +220,7 @@ export default function ReaderScreen() {
     <View style={styles.root} key={key}>
       <View style={styles.top}>
         <Action label="Close" tone="quiet" onPress={closeReader} />
-        <Action label="Library" tone="quiet" onPress={openLibrary} accessibilityHint="Closes the book and opens Field, Library." />
+        <Action label="Library" tone="quiet" onPress={openLibrary} accessibilityHint="Closes the book and opens your Library." />
       </View>
       <BookView bookId={state.bookId} startPage={state.page} startFind={state.find} prefs={prefs} setPrefs={setPrefs} onLibrary={openLibrary} />
     </View>
@@ -229,7 +230,7 @@ export default function ReaderScreen() {
 const styles = themedStyles((c) => ({
   root: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.bg, zIndex: 40, elevation: 40, paddingTop: 8 },
   flex: { flex: 1 },
-  top: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.line },
+  top: { flexWrap: "wrap", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.line },
   listPad: { padding: 16, gap: 12, paddingBottom: 40 },
   bookHead: { color: c.ink, fontSize: 16, fontWeight: "700" },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
@@ -241,10 +242,10 @@ const styles = themedStyles((c) => ({
   pagePad: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40, gap: 12 },
   text: { color: c.ink },
   hit: { backgroundColor: c.brass, color: c.brassInk },
-  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line },
-  pageNum: { minHeight: 48, minWidth: 96, alignItems: "center", justifyContent: "center" },
+  footer: { flexWrap: "wrap", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line },
+  pageNum: { minHeight: 48, minWidth: 68, maxWidth: "100%", alignItems: "center", justifyContent: "center" },
   pageText: { color: c.ink, fontSize: 16, fontWeight: "600" },
-  tocRow: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.line, gap: 12 },
+  tocRow: { minHeight: 56, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.line, gap: 12 },
   tocOn: { backgroundColor: c.surface },
   tocTitle: { color: c.ink, fontSize: 15, flex: 1 },
   pressed: { opacity: 0.7 }

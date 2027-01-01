@@ -74,8 +74,8 @@ function tone(key) {
 }
 
 function listHelp(compartment) {
-  if (compartment === "contacts") return "Pair is in this list. It shows your code and adds theirs.";
-  if (compartment === "chats") return "A line here is the latest message, not a delivery claim.";
+  if (compartment === "contacts") return "Tap Pair to show your code or enter theirs.";
+  if (compartment === "chats") return "Open a chat to check delivery status.";
   if (compartment === "groups") return "A hunt party is people you already verified. Updates go out sealed, once a minute, only while Yehsa is open.";
   return "Diagnostics show stage, outcome, and timing only. Message text, keys, and names are not written here.";
 }
@@ -88,8 +88,8 @@ function ChatHead({ name, status, onBack, onSettings, onInfo, onSos, sosDisabled
         <Ionicons name="chevron-back" size={22} color={colors.ink} />
       </Pressable>
       <View style={styles.chatName}>
-        <Text numberOfLines={1} style={[styles.personName, { fontSize: display.size(16) }]}>{name}</Text>
-        <Text numberOfLines={1} style={styles.meta}>{status}</Text>
+        <Text numberOfLines={2} style={[styles.personName, { fontSize: display.size(16) }]}>{name}</Text>
+        <Text numberOfLines={2} style={styles.meta}>{status}</Text>
       </View>
       {onInfo ? (
         <Pressable accessibilityRole="button" accessibilityLabel="About this chat" onPress={onInfo} style={styles.iconBtn}>
@@ -645,7 +645,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           </ScrollView>
           {!atLatest ? <Action label="Latest messages" tone="quiet" onPress={jumpLatest} /> : null}
           <View style={styles.composer}>
-            <TextInput accessibilityLabel="Practice message" value={draft} onChangeText={setDraft} placeholder="Practice message" placeholderTextColor={colors.muted} multiline style={[styles.input, styles.messageInput, { fontSize: display.size(16) }]} />
+            <TextInput accessibilityLabel="Practice message" value={draft} onChangeText={setDraft} placeholder="Practice message" placeholderTextColor={colors.muted} multiline autoCorrect spellCheck style={[styles.input, styles.messageInput, { fontSize: display.size(16) }]} />
             <Pressable accessibilityRole="button" accessibilityLabel="Seal and open on this phone" onPress={() => send(draft)} disabled={!draft.trim() || !practiceReady} style={[styles.send, (!draft.trim() || !practiceReady) && { opacity: 0.5 }]}>
               <Ionicons name="send" size={18} color={colors.bg} />
             </Pressable>
@@ -712,7 +712,7 @@ export default function PeerChat({ includeLocation = false, fix = null, header =
           )}
           {!menu && !atLatest ? <Action label="Latest messages" tone="quiet" onPress={jumpLatest} /> : null}
           <View style={styles.composer}>
-            <TextInput accessibilityLabel="Peer message" value={draft} onChangeText={setDraft} placeholder={canSend ? "Message" : "Turn on Online or Nearby to send"} placeholderTextColor={colors.muted} multiline style={[styles.input, styles.messageInput, { fontSize: display.size(16) }]} />
+            <TextInput accessibilityLabel="Peer message" value={draft} onChangeText={setDraft} placeholder={canSend ? "Message" : "Enable Online or Nearby"} placeholderTextColor={colors.muted} multiline autoCorrect spellCheck style={[styles.input, styles.messageInput, { fontSize: display.size(16) }]} />
             <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(draft)} disabled={!channel || !draft.trim()} style={[styles.send, (!channel || !draft.trim()) && { opacity: 0.5 }]}>
               <Ionicons name="send" size={18} color={colors.bg} />
             </Pressable>
@@ -736,8 +736,8 @@ const styles = themedStyles((colors) => ({
   pair: { gap: 8, paddingBottom: 160 },
   step: { color: colors.ink, fontSize: 16, fontWeight: "700", marginTop: 8 },
   label: { color: colors.muted, fontSize: 13 },
-  chatHead: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 48 },
-  chatName: { flex: 1, minWidth: 0 },
+  chatHead: { flexWrap: "wrap", paddingVertical: 4, flexDirection: "row", alignItems: "center", gap: 4, minHeight: 48 },
+  chatName: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
   iconBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   chat: { flex: 1, minHeight: 0, gap: 8 },
   history: { flex: 1, minHeight: 0 },

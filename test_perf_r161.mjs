@@ -205,7 +205,7 @@ test("default policy, idle: one book at a time, delta checkpoints, few long JS b
 test("UI source: Library is virtualized and organized; PeerChat timer only when needed; app wires the gate", async () => {
   const lib = fs.readFileSync("src/phone/LibraryScreen.js", "utf8");
   assert.match(lib, /<SectionList/);
-  assert.match(lib, /numberOfLines=\{2\}/);
+  assert.doesNotMatch(lib, /numberOfLines=\{\d+\}[^>]*>\{entry.title\}/, "long titles stay readable");
   assert.match(lib, /Pause indexing/);
   assert.match(lib, /Resume indexing/);
   assert.match(lib, /CONTINUE READING/);

@@ -556,6 +556,7 @@ const styles = themedStyles((colors) => ({
     marginBottom: 4
   },
   modeChipText: {
+    maxWidth: "100%", flexShrink: 1,
     color: colors.ink,
     fontSize: 13,
     fontWeight: "600"
@@ -585,6 +586,7 @@ const styles = themedStyles((colors) => ({
     marginBottom: 6
   },
   backText: {
+    maxWidth: "100%", flexShrink: 1,
     color: colors.brassText,
     fontWeight: "600",
     marginLeft: 2
@@ -597,18 +599,20 @@ const styles = themedStyles((colors) => ({
     textTransform: "uppercase"
   },
   brandRow: {
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
     minHeight: 56
   },
   titleLine: {
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
     minHeight: 48
   },
-  titleFlex: { flex: 1 },
+  titleFlex: { flexGrow: 1, flexShrink: 1, flexBasis: 128 },
   brandMark: {
     width: 26,
     height: 26,
@@ -628,6 +632,7 @@ const styles = themedStyles((colors) => ({
     marginTop: 8
   },
   pill: {
+    maxWidth: "100%",
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
@@ -644,12 +649,14 @@ const styles = themedStyles((colors) => ({
     borderRadius: 4
   },
   pillText: {
+    maxWidth: "100%", flexShrink: 1,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
     letterSpacing: 0.2
   },
   action: {
+    maxWidth: "100%",
     minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
@@ -660,6 +667,7 @@ const styles = themedStyles((colors) => ({
     marginBottom: 8
   },
   actionText: {
+    maxWidth: "100%", flexShrink: 1,
     fontSize: 16,
     lineHeight: 22,
     fontWeight: "600",
@@ -669,6 +677,7 @@ const styles = themedStyles((colors) => ({
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.82 },
   mic: {
+    maxWidth: "100%",
     minHeight: 52,
     borderRadius: 12,
     borderWidth: 1,

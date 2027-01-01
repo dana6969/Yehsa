@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useWindowDimensions, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { textLayout } from "./text_layout.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import PictureGuide from "./PictureGuide.js";
@@ -14,7 +15,7 @@ import RadioScreen from "./RadioScreen.js";
 import LibraryScreen from "./LibraryScreen.js";
 import { Action, Field, Quiet, ScreenHeader, colors, tokens, useDisplay, themedStyles } from "./ui.js";
 import { useBackLayer } from "./back_layers.js";
-import { ACTIVITY_KEY, ACTIVITY_PROFILES, arrangeField, toggleCollapsed, toggleFavorite } from "../../symbolic/activity_profile.js";
+import { ACTIVITY_KEY, ACTIVITY_PROFILES, arrangeField, toggleFavorite } from "../../symbolic/activity_profile.js";
 
 const FAVORITES_KEY = "yehsa.field.favorites.v1";
 const COLLAPSED_KEY = "yehsa.field.collapsed.v1";
@@ -144,24 +145,27 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
   };
   const [guideSymbol, setGuideSymbol] = useState("");
   const [profileId, setProfileId] = useState("everyday");
-  const [favorites, setFavorites] = useState([]);
+  const [favorites, setFavorites] = useState(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [collapsed, setCollapsed] = useState({});
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingFav, setEditingFav] = useState(false);
   useEffect(() => {
-    AsyncStorage.getItem(ACTIVITY_KEY).then((raw) => { if (raw) setProfileId(raw); }).catch(() => {});
-    AsyncStorage.getItem(FAVORITES_KEY).then((raw) => { if (raw) setFavorites(JSON.parse(raw)); }).catch(() => {});
-    AsyncStorage.getItem(COLLAPSED_KEY).then((raw) => { if (raw) setCollapsed(JSON.parse(raw)); }).catch(() => {});
+    AsyncStorage.getItem(ACTIVITY_KEY).then((raw) => { if (ACTIVITY_PROFILES.some(p => p.id === raw)) setProfileId(raw); }).catch(() => {});
+    AsyncStorage.getItem(FAVORITES_KEY).then((raw) => { const ids = JSON.parse(raw); if (Array.isArray(ids)) setFavorites(ids); }).catch(() => {});
+    AsyncStorage.getItem(COLLAPSED_KEY).then((raw) => { const value = JSON.parse(raw); if (value && typeof value === "object") setCollapsed(value); }).catch(() => {});
   }, []);
   const home = arrangeField({ groups: FIELD_GROUPS, profileId, favorites, collapsed });
   // A sighting mark on the Hunt map opens Sightings with its spot and time filled in.
   const [sightingPrefill, setSightingPrefill] = useState(null);
   useEffect(() => {
     if (openRequest?.tile) {
+      setEditingFav(false);
       setSightingPrefill(openRequest.tile === "sightings" && openRequest.prefill ? { ...openRequest.prefill, requestId: openRequest.id } : null);
       setOpen(openRequest.tile);
     }
   }, [openRequest?.id]);
+  useBackLayer(editingFav, () => setEditingFav(false));
   useBackLayer(open != null, () => setOpen(null));
   const close = () => {
     setOpen(null);
@@ -237,13 +241,50 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
             <Pressable key={tile.id} accessibilityRole="button" accessibilityLabel={tile.label} accessibilityHint={tile.sub} onPress={() => setOpen(tile.id)} style={styles.toolRow}>
               <Ionicons name={tile.icon} size={22} color={colors.ink} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.catLabel}>{tile.label}</Text>
+                <Text style={[styles.catLabel, { flex: 0 }]}>{tile.label}</Text>
                 <Text style={styles.toolSub}>{tile.sub}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </Pressable>
           ))}
         </View>
+      </ScrollView>
+    );
+  }
+
+  if (editingFav) {
+    const selected = home.favorites.map(tile => tile.id);
+    const done = () => setEditingFav(false);
+    const save = (ids) => {
+      setFavorites(ids);
+      setSaveFailed(false);
+      const write = ids === null ? AsyncStorage.removeItem(FAVORITES_KEY)
+        : AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(ids));
+      write.catch(() => setSaveFailed(true));
+    };
+    return (
+      <ScrollView key="favorites" contentContainerStyle={styles.scroll}>
+        <ScreenHeader title="Edit favorites" onBack={done} backLabel="Field" />
+        <Quiet>Choose tools for Quick access across all activities. Every tool stays in its category.</Quiet>
+        <Action label="Use profile suggestions" onPress={() => save(null)} />
+        {saveFailed && <Quiet>Could not save favorites on this device.</Quiet>}
+        {home.sections.map(group => (
+          <View key={group.id} style={styles.catList}>
+            <Text accessibilityRole="header" style={styles.groupLabel}>{group.label}</Text>
+            {group.tiles.map(tile => {
+              const checked = selected.includes(tile.id);
+              return (
+                <Pressable key={tile.id} accessibilityRole="checkbox" accessibilityLabel={tile.label}
+                  accessibilityState={{ checked }} style={styles.toolRow}
+                  onPress={() => save(toggleFavorite(selected, tile.id))}>
+                  <Ionicons name={checked ? "checkbox" : "square-outline"} size={24} color={colors.brass} />
+                  <Text style={styles.catLabel}>{tile.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+        <Action label="Done" onPress={done} />
       </ScrollView>
     );
   }
@@ -271,20 +312,18 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
       <LibraryCard onPress={() => setOpen("library")} />
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={styles.quickTitle}>Quick access</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit favorites" onPress={() => setEditingFav((value) => !value)} style={styles.editFav}>
-          <Text style={styles.editFavText}>{editingFav ? "Done" : "Edit favorites"}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit favorites" onPress={() => setEditingFav(true)} style={styles.editFav}>
+          <Text style={styles.editFavText}>Edit favorites</Text>
         </Pressable>
       </View>
+      {saveFailed && <Quiet>Could not save favorites on this device.</Quiet>}
+      {!home.favorites.length && <Quiet>Tap Edit favorites to choose your shortcuts.</Quiet>}
       <View style={styles.grid}>
-        {home.favorites.slice(0, 4).map((tile) => (
-          <Tile key={tile.id} tile={tile} onPress={() => setOpen(tile.id)} onFavorite={editingFav ? () => {
-            const next = toggleFavorite(favorites.length ? favorites : home.favorites.map((item) => item.id), tile.id);
-            setFavorites(next);
-            AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(next)).catch(() => {});
-          } : null} favorite={favorites.includes(tile.id)} />
+        {home.favorites.map(tile => (
+          <Tile key={tile.id} tile={tile} onPress={() => setOpen(tile.id)} />
         ))}
       </View>
-      <Text style={styles.groupLabel}>TOOL CATEGORIES</Text>
+      <Text style={styles.groupLabel}>Tool categories</Text>
       {home.sections.map((group) => (
         <Pressable key={group.id} accessibilityRole="button" accessibilityLabel={group.label} onPress={() => setOpen(`cat:${group.id}`)} style={styles.catRow}>
           <Ionicons name={group.icon} size={22} color={colors.brass} />
@@ -309,32 +348,29 @@ function LibraryCard({ onPress }) {
       <Ionicons name="library-outline" size={28} color={colors.brassText} />
       <View style={{ flex: 1 }}>
         <Text style={[styles.tileLabel, { fontSize: display.size(18) }]}>Library</Text>
-        <Text style={[styles.tileSub, { color: display.muted, fontSize: display.size(13) }]}>Books, Army manuals, and your documents · Find · your place kept</Text>
+        <Text style={[styles.tileSub, { color: display.muted, fontSize: display.size(13) }]}>Search books, Army manuals, and saved documents. Resume where you left off.</Text>
       </View>
       <Ionicons name="chevron-forward" size={22} color={display.muted} />
     </Pressable>
   );
 }
 
-function Tile({ tile, onPress, favorite = false, onFavorite }) {
+function Tile({ tile, onPress }) {
   const display = useDisplay();
+  const windowSize = useWindowDimensions();
+  const layout = textLayout(windowSize.width, windowSize.fontScale, display.scale);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={tile.label}
       accessibilityHint={tile.sub}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, webPointer, { borderColor: display.line }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, { flexBasis: layout.tileBasis }, webPointer, { borderColor: display.line }, pressed && styles.pressed]}
     >
       <View style={styles.tileTop}>
         <Ionicons name={tile.icon} size={24} color={colors.ink} />
-        {onFavorite ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={favorite ? `Remove ${tile.label} from favorites` : `Add ${tile.label} to favorites`} onPress={onFavorite} hitSlop={8} style={styles.star}>
-            <Ionicons name={favorite ? "star" : "star-outline"} size={18} color={colors.brassText} />
-          </Pressable>
-        ) : null}
       </View>
-      <Text numberOfLines={2} style={[styles.tileLabel, { fontSize: display.size(13), textAlign: "center" }]}>{tile.label}</Text>
+      <Text style={[styles.tileLabel, { fontSize: display.size(15), textAlign: "center" }]}>{tile.label}</Text>
     </Pressable>
   );
 }
@@ -456,20 +492,20 @@ const styles = themedStyles((colors) => ({
     paddingHorizontal: tokens.space.xl,
     paddingBottom: 180
   },
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, gap: 8 },
+  titleRow: { flexWrap: "wrap", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, gap: 8 },
   pageTitle: { color: colors.ink, fontSize: 22, fontWeight: "700" },
   quickTitle: { color: colors.ink, fontSize: 18, fontWeight: "700" },
-  dropdown: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
-  dropdownText: { color: colors.brass, fontSize: 15, fontWeight: "600" },
+  dropdown: { maxWidth: "100%", paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  dropdownText: { flexShrink: 1, color: colors.brass, fontSize: 15, fontWeight: "600" },
   menu: { backgroundColor: colors.surface, borderRadius: 12, overflow: "hidden" },
   menuRow: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
   menuText: { color: colors.ink, fontSize: 16 },
   editFav: { minHeight: 48, justifyContent: "center", paddingHorizontal: 8 },
   editFavText: { color: colors.brassText, fontSize: 15, fontWeight: "600" },
   catList: { gap: 8 },
-  toolRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
+  toolRow: { paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
   toolSub: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  catRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, marginBottom: 8, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
+  catRow: { paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, marginBottom: 8, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
   catLabel: { flex: 1, color: colors.ink, fontSize: 17, fontWeight: "600" },
   group: { marginBottom: 6 },
   groupHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
@@ -479,8 +515,7 @@ const styles = themedStyles((colors) => ({
   profileChipOn: { backgroundColor: colors.brass, borderColor: colors.brass },
   profileText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
   profileTextOn: { color: colors.brassInk },
-  star: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  tileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  tileTop: { gap: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   morseCard: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.lineStrong, borderRadius: 16, padding: 14, gap: 6 },
   morseExplain: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, marginTop: 8 },
   morse: { color: colors.ink, fontSize: 26, letterSpacing: 2, marginVertical: 16, fontVariant: ["tabular-nums"] },
@@ -496,9 +531,9 @@ const styles = themedStyles((colors) => ({
     marginBottom: 16
   },
   tile: {
-    flexBasis: "22%",
+    maxWidth: "100%",
     flexGrow: 1,
-    minWidth: 72,
+    minWidth: 0,
     minHeight: 72,
     borderRadius: tokens.radius.lg,
     backgroundColor: colors.surface,

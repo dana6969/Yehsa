@@ -109,7 +109,7 @@ function KeptNote({ note }) {
       {editing ? (
         <TextInput accessibilityLabel="Edit learned note" value={draft} onChangeText={setDraft} multiline style={styles.input} />
       ) : (
-        <Text numberOfLines={8} style={styles.body}>{note.text}</Text>
+        <Text selectable style={styles.body}>{note.text}</Text>
       )}
       <Citations note={note} />
       {editing ? (

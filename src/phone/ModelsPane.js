@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { MODEL_PRESETS, previewModelSend, buildOutbound } from "../../symbolic/model_link.js";
 import { Action, Quiet, ScreenHeader, colors, themedStyles } from "./ui.js";
 
-export default function ModelsPane({ settings, onChange, onSaveKey, onDeleteProvider, onTest, testNote, onBack, backLabel }) {
+export default function ModelsPane({ onOffline, settings, onChange, onSaveKey, onDeleteProvider, onTest, testNote, onBack, backLabel }) {
   const [presetId, setPresetId] = useState("ollama");
   const [name, setName] = useState("Ollama on this network");
   const [baseUrl, setBaseUrl] = useState("http://127.0.0.1:11434");
@@ -65,6 +65,7 @@ export default function ModelsPane({ settings, onChange, onSaveKey, onDeleteProv
         <Text style={{ color: colors.info }}>i</Text>
       </Pressable>
       {about ? <Quiet>A key stays in the device secure store. It is never shown again and never written into the app. Yehsa is not retrained.</Quiet> : null}
+      {onOffline && <Action label="Offline chat" onPress={onOffline} />}
       <Text style={styles.section}>Add a provider</Text>
       <View style={styles.row}>
         {MODEL_PRESETS.map((item) => (

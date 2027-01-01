@@ -38,6 +38,54 @@ same CC BY-SA license. Sources: iNaturalist (https://www.inaturalist.org) and Wi
 | DINOv2-small (onnx-community export), int8 weights | `assets/camera_id/dinov2_small_w8.onnx` | Apache-2.0 | Copyright (c) Meta Platforms, Inc. Modified: weight-only int8 quantization |
 | Camera-ID classifier head | `assets/camera_id/index.json` | Yehsa (trained on iNaturalist photos listed in `assets/camera_id/credits.json`, CC0 / CC BY / CC BY-SA) | Photo credits in `credits.json` |
 
+The optional offline download is SmolLM2-135M-Instruct by Hugging Face, quantized to Q4_K_M GGUF by bartowski (Apache-2.0). See https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF and https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct. Model weights are downloaded separately.
+
+Offline inference uses llama.rn 0.9.3, including llama.cpp (MIT, Copyright (c) 2023-2024 The ggml authors).
+
+MIT License
+
+Copyright (c) 2023-2024 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MIT License
+
+Copyright (c) 2023 Jhen-Jie Hong
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
 ## 4. Texts and reference data
 
 | Component | Where | Source | Status |
@@ -538,6 +586,7 @@ Notes:
 | lan-network | 0.1.7 | MIT |
 | leven | 3.1.0 | MIT |
 | lighthouse-logger | 1.4.2 | Apache-2.0 |
+| llama.rn | 0.9.3 | MIT |
 | lightningcss | 1.27.0 | MPL-2.0 |
 | lightningcss-darwin-arm64 | 1.27.0 | MPL-2.0 |
 | lightningcss-darwin-x64 | 1.27.0 | MPL-2.0 |

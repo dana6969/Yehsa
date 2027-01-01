@@ -110,7 +110,10 @@ test("the shell nav is Ask, Navigate, Field, Connect, Library, and SOS stays glo
   assert.match(field, /arrangeField/);
   assert.match(field, /ACTIVITY_PROFILES/);
   const tile = field.slice(field.indexOf("function Tile("), field.indexOf("function ManualBearing"));
-  assert.match(tile, /onFavorite \?/);
+  assert.equal(tile.match(/<Pressable/g)?.length, 1, "No nested buttons on a launch tile");
+  assert.match(field, /accessibilityLabel="Edit favorites"/);
+  assert.match(field, /accessibilityRole="checkbox"/);
+  assert.match(field, /toggleFavorite\(selected, tile.id\)/);
   const rail = fs.readFileSync("src/phone/MapRail.js", "utf8");
   assert.match(rail, /hunt \? null : <RailButton icon="compass-outline" word="North"/);
   assert.match(rail, /North up/);

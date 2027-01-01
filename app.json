@@ -3,7 +3,7 @@
     "name": "Yehsa",
     "slug": "axionet",
     "owner": "yehsa",
-    "version": "19.3.0",
+    "version": "19.4.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.dana6969.axi0net",
-      "versionCode": 3,
+      "versionCode": 5,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -119,13 +119,21 @@
         }
       ],
       "./plugins/withLoopbackCleartext.js",
-      "./plugins/withYehsaBlePeer.js"
+      "./plugins/withYehsaBlePeer.js",
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": false,
+          "enableOpenCLAndHexagon": false
+        }
+      ],
+      "./plugins/withLlamaRn.js"
     ],
     "extra": {
       "eas": {
         "projectId": "c8d0656a-c831-48f6-99e5-967719915699"
       },
-      "release": "R19.3"
+      "release": "R19.4.1"
     },
     "web": {
       "favicon": "./assets/favicon.png",

@@ -86,13 +86,13 @@ const styles = themedStyles((c) => ({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 6 },
   chipScroll: { flexGrow: 0, marginBottom: 6 },
   chipRow: { flexDirection: "row", flexWrap: "nowrap", gap: 8, paddingRight: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: "center" },
+  chip: { paddingVertical: 8, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: "center" },
   chipText: { fontWeight: "600" },
   tag: { color: c.muted, fontSize: 12, marginTop: 2 },
   card: { borderWidth: 1, borderRadius: tokens.radius.lg, backgroundColor: c.surface, padding: 14, gap: 6 },
   cardTitle: { color: c.ink, fontWeight: "700" },
-  line: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 2 },
-  lineLabel: { flexShrink: 1 },
+  line: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12, paddingVertical: 2 },
+  lineLabel: { flexGrow: 1, flexShrink: 1 },
   lineValue: { color: c.ink, fontWeight: "500", textAlign: "right", flexShrink: 1 },
   strong: { fontWeight: "700" }
 }));

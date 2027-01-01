@@ -345,3 +345,76 @@ test("routing prefers mesh when someone is near and falls back to online, then t
   assert.equal(routeFor({ meshNearby: false, onlineOn: true, onlineConnected: true, preferred: "mesh" }).route, "held");
   assert.equal(routeFor({ meshNearby: true, onlineOn: true, onlineConnected: true, preferred: "online" }).route, "online");
 });
+
+import {partyPins} from "./symbolic/hunt/party_map.js";
+test("Hunt displays two verified senders, movement, delayed reports and early stop independently",async()=>{
+  const net=createFakeRelayNetwork(), clock={t:1800000000000};
+  const viewer=phone(net,"Viewer",clock), senders=[phone(net,"Sam",clock),phone(net,"Pat",clock)];
+  const roster={members:[]}, targets=[];
+  for(const sender of senders){
+    const {aId,bId}=await pair(sender,viewer);
+    for(const [p,id] of [[sender,aId],[viewer,bId]]) await p.channel.verify(id,p.channel.state().contacts[id].safety);
+    roster.members.push({...sender.card,name:sender.name,id:bId,verified:true});
+    targets.push(aId);
+  }
+  await online(viewer,...senders);
+  const pins=()=>partyPins(roster,Object.values(viewer.channel.state().contacts),clock.t);
+  const send=async(i,lat,at=clock.t)=>{
+    await senders[i].channel.shareLocation([targets[i]],{latitude:lat,longitude:-69,at},clock.t+120000);
+    await tick();await tick();
+  };
+  await send(0,44);await send(1,45);
+  assert.deepEqual(pins().map(m=>[m.name,m.latitude]),[["Sam",44],["Pat",45]]);
+  clock.t+=60000;
+  await send(0,44.1);
+  await send(0,43,clock.t-30000);
+  assert.equal(pins()[0].latitude,44.1);
+  await senders[0].channel.stopLocations([targets[0]]);
+  await tick();await tick();
+  assert.deepEqual(pins().map(m=>m.name),["Pat"]);
+  await send(0,43,clock.t-30000);
+  assert.deepEqual(pins().map(m=>m.name),["Pat"]);
+  clock.t+=60000;
+  assert.equal(pins().length,0);
+});
+
+test("a party fix still arrives when the sender clock is a few seconds ahead", async () => {
+  const net = createFakeRelayNetwork();
+  const senderClock = { t: 1_800_000_000_000 };
+  const viewerClock = { t: senderClock.t - 20000 };
+  const a = phone(net, "Alice", senderClock);
+  const b = phone(net, "Bob", viewerClock);
+  const { aId, bId } = await pair(a, b);
+  await a.channel.verify(aId, a.channel.state().contacts[aId].safety);
+  await b.channel.verify(bId, b.channel.state().contacts[bId].safety);
+  await online(a, b);
+  assert.equal((await a.channel.shareLocation([aId], { latitude: 44.2, longitude: -69.1, at: senderClock.t }, senderClock.t + 120000)).queued, 1);
+  await tick();
+  await tick();
+  assert.equal(b.channel.state().contacts[bId].location.latitude, 44.2);
+  const sent = await a.channel.send(aId, "still here");
+  assert.equal(sent.ok, true);
+  await tick();
+  await tick();
+  assert.equal(b.channel.state().contacts[bId].messages.at(-1).text, "still here");
+});
+
+test("Stopping with the link down drops a queued party position before reconnecting", async()=>{
+  const net=createFakeRelayNetwork(), clock={t:1800000000000};
+  const a=phone(net,"Sender",clock), b=phone(net,"Viewer",clock);
+  const {aId,bId}=await pair(a,b);
+  await a.channel.verify(aId,a.channel.state().contacts[aId].safety);
+  await b.channel.verify(bId,b.channel.state().contacts[bId].safety);
+  for(const url of RELAYS) net.relay(url).down=true;
+  await a.channel.setEnabled(true);
+  await tick();
+  const result=await a.channel.shareLocation([aId],{latitude:45,longitude:-69},clock.t+120000);
+  assert.equal(result.held,1);
+  await a.channel.stopLocations([aId]);
+  assert.ok(!a.channel.state().outbox.some(x=>x.body.t==="loc"));
+  for(const url of RELAYS) net.relay(url).down=false;
+  await online(a,b);
+  await a.channel.flush();
+  await tick();await tick();
+  assert.ok(!b.channel.state().contacts[bId].location);
+});

@@ -101,7 +101,7 @@ export default function LearnedPane({ store, deviceId, onChange, onShare, onBack
           {editing === note.id ? (
             <TextInput accessibilityLabel="Edit note" value={draft} onChangeText={setDraft} multiline style={[styles.input, styles.multi]} />
           ) : (
-            note.text && note.text !== note.title ? <Text numberOfLines={6} style={styles.body}>{note.text}</Text> : null
+            note.text && note.text !== note.title ? <Text selectable style={styles.body}>{note.text}</Text> : null
           )}
           {editing === note.id ? (
             <View style={styles.row}>
