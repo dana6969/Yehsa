@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import React from 'react';
 import {act,create} from 'react-test-renderer';
 import {textOf} from './test_render_setup.mjs';
@@ -319,4 +320,30 @@ test('Offline answers preserve decimal coordinates, avoid invented answers and r
  assert.equal(await verifyPack(MODEL_BYTES-1,no),false);
  assert.equal(await verifyPack(MODEL_BYTES,async()=>''),false);
  await assert.rejects(offlineAnswer('Describe the night sky',null,async()=>' '),/no answer/);
+});
+
+test('Safety questions never reach the optional offline model',async()=>{
+ const no=()=>assert.fail('Safety question reached the model');
+ for (const q of [
+  'What if I get lost in the woods at dusk?',
+  'Suppose my buddy is bleeding badly, what do I do?',
+  'If I am hypothermic what should I do?',
+  'Suppose I fall through the ice, what should I do?',
+  'Imagine the water is cloudy, can I drink it?',
+  'Anyway, how do I purify water?',
+  'How do I treat a snakebite?',
+  'How do I treat frostbite?',
+  'My child is dehydrated, what should I do?',
+  'Should I keep walking the trail in the rain?'
+ ]) {
+  const result=await offlineAnswer(q,null,no);
+  assert.equal(result.source,'Ask Yehsa',q);
+  assert.match(result.text,/SOS/);
+ }
+});
+
+test('catalog Ask wording keeps the R19.3 download sentence',()=>{
+ const app=fs.readFileSync('src/phone/YehsaApp.js','utf8');
+ assert.match(app,/Catalog records open in the browser\. A file is saved only if you tap Download\./);
+ assert.doesNotMatch(app,/Open records in your browser or tap Download to save a file/);
 });

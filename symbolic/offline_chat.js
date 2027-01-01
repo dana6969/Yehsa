@@ -4,6 +4,15 @@ import { bytesToHex } from "@noble/hashes/utils";
 import { answerClock, structureReply } from "./production_ask.js";
 import { calculate } from "./calculator.js";
 import { base64ToBytes } from "./meaning/int8_index.js";
+import { isEmergency } from "./emergency_cue.js";
+
+// Safety questions stay on Ask / SOS. The optional model never answers them.
+const SAFETY_HOLD = /\b(lost|bleeding|bleed|hypotherm\w*|frostbite|frostbitten|snake ?bite|purify|cloudy|through the ice|dehydrated|drown|tourniquet|cpr|not breathing|in the rain)\b/i;
+
+export function safetyHold(question) {
+  const text = String(question || "");
+  return isEmergency(text) || SAFETY_HOLD.test(text);
+}
 
 export const MODEL_URL = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q4_K_M.gguf";
 export const MODEL_BYTES = 105454432;
@@ -47,6 +56,9 @@ export async function offlineAnswer(question, note, generate) {
   if (math?.text) return { source: "Calculator", text: math.text };
   const reasoning = structureReply(text);
   if (reasoning) return { source: "From your assumptions", text: reasoning.text };
+  if (safetyHold(text)) {
+    return { source: "Ask Yehsa", text: "Ask Yehsa or use SOS for this. The optional offline model does not answer safety questions. Nothing was sent." };
+  }
   if ((note || "").length > 3000) throw new Error("length");
   const answer = await generate(localMessages(text, note));
   if (!answer?.trim()) throw new Error("The model returned no answer.");

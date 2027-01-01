@@ -1657,7 +1657,7 @@ function converseSnapshot() {
       setPhase("ready");
       const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
-        ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Open records in your browser or tap Download to save a file.`, docFound: found })
+        ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Catalog records open in the browser. A file is saved only if you tap Download.`, docFound: found })
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
       return;
     }
@@ -3888,8 +3888,8 @@ const styles = themedStyles((colors) => ({
   // Capped safety-red plate with an ink outline. The word SOS is required:
   // under protanopia the red shifts toward gold, so color is not enough.
   sos: {
-    minWidth: 58,
-    paddingHorizontal: 6,
+    minWidth: 72,
+    paddingHorizontal: 8,
     minHeight: 64,
     margin: 4,
     marginRight: 2,

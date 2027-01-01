@@ -41,6 +41,7 @@ export default function OfflineChat({ store, onBack, backLabel, runtime = pack }
     } catch (error) {
       if (error.message === "length" || question.length > 2000) setNotice("Shorten your question or select a shorter note.");
       else if (error.message === "cancelled") setNotice("Stopped.");
+      else if (error.message === "missing") setNotice("No built-in answer. You can still read your notes or install the optional model.");
       else setNotice(ready ? "No answer. Try a shorter question or note, or reinstall the model. Nothing was sent." :
         "No built-in answer. You can still read your notes or install the optional model.");
     } finally { setBusy(""); }

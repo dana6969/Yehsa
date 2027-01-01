@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {DESTINATIONS, SETTINGS_ITEMS, destinationActions, settingsActions} from './src/phone/nav_model.js';
 import {parseLoc} from './symbolic/docs/doc_sources.js';
-test('R19.3 retains app identity and increments Android version',()=>{
+test('R19.4 retains app identity and increments Android version',()=>{
  const {expo}=JSON.parse(fs.readFileSync(new URL('./app.json',import.meta.url),'utf8'));
  assert.equal(expo.android.package,'com.dana6969.axi0net');
- assert.equal(expo.android.versionCode,3);
- assert.equal(expo.version,'19.3.0');
+ assert.equal(expo.android.versionCode,4);
+ assert.equal(expo.version,'19.4.0');
+ assert.equal(expo.extra.release,'R19.4');
+ assert.equal(expo.extra.eas.projectId,'c8d0656a-c831-48f6-99e5-967719915699');
 });
 test('all settings are available from the command browser',()=>{
  assert.equal(new Set(DESTINATIONS.map(d=>d.id)).size,DESTINATIONS.length);
