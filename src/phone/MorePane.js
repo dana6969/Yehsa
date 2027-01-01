@@ -32,7 +32,7 @@ export default function MorePane({ onOpen, onBack, backLabel, categories = SETTI
           value={query}
           onChangeText={(t) => { setQuery(t); setNote(""); }}
           onSubmitEditing={() => { if (matches.length === 1) onOpen(matches[0]); }}
-          placeholder="Search settings"
+          autoCorrect={false} placeholder="Search settings"
           placeholderTextColor={display.muted}
           returnKeyType="search"
           style={[styles.searchInput, { fontSize: display.size(16) }]}
@@ -124,7 +124,7 @@ const styles = themedStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     minHeight: 60,
-    paddingLeft: 58,
+    paddingLeft: 22,
     paddingRight: 14,
     paddingVertical: 10,
     gap: 12,
@@ -135,6 +135,6 @@ const styles = themedStyles((colors) => ({
   searchInput: { flex: 1, color: colors.ink, minHeight: 48 },
   headLabel: { color: colors.ink, fontWeight: "700" },
   label: { color: colors.ink, fontWeight: "600" },
-  hint: { marginTop: 2, lineHeight: 18 },
+  hint: { marginTop: 4 },
   pressed: { opacity: 0.82 }
 }));

@@ -226,7 +226,7 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
             <View key={mark.id} style={styles.card}>
               <View style={styles.cardHead}>
                 <MarkGlyph kind={mark.kind} size={26} />
-                <Text style={styles.cardName} numberOfLines={1}>{mark.name}</Text>
+                <Text style={styles.cardName}>{mark.name}</Text>
                 {word ? <Text style={[styles.badge, state === "risk" && styles.badgeRisk]}>{state === "risk" ? `! ${word}` : word}</Text> : null}
               </View>
               <Quiet>{kindInfo(mark.kind).label} · {mark.fromLog ? `from Sightings, ${when(mark.createdAt)}` : (view.apex ? whereText(view.apex, mark) || when(mark.createdAt) : when(mark.createdAt))}</Quiet>

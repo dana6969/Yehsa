@@ -847,7 +847,7 @@ export default function YehsaApp() {
           <Text style={styles.sosText}>SOS</Text>
         </Pressable>
         {peopleChat ? null : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabScrollContent} keyboardShouldPersistTaps="handled">
+          <ScrollView horizontal showsHorizontalScrollIndicator style={styles.tabScroll} contentContainerStyle={styles.tabScrollContent} keyboardShouldPersistTaps="handled">
             {TABS.map((item) => {
               const selected = tab === item.id;
               return (
@@ -1651,7 +1651,7 @@ function converseSnapshot() {
       setPhase("ready");
       const docMsg = pushMessage({ role: "yehsa", text: docSearchNotice(wantsDoc) });
       documents.find(wantsDoc).then((found) => patchMessage(docMsg, found.ok
-        ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Catalog records open in the browser. A file is saved only if you tap Download.`, docFound: found })
+        ? (lastFound.current = { ...found, query: found.query || wantsDoc.query }, { text: `Here's what I found for "${wantsDoc.query}". Open records in your browser or tap Download to save a file.`, docFound: found })
         : { text: found.reason })).catch(() => patchMessage(docMsg, { text: "I couldn't search for documents just now. Nothing was downloaded." }));
       return;
     }
@@ -2224,7 +2224,7 @@ function converseSnapshot() {
           </View>
         ) : null}
         {messages.map((item) => (
-          <View key={item.id} style={item.role === "you" ? styles.bubbleYou : styles.bubbleYehsa}>
+          <View key={item.id} style={item.role === "you" ? styles.bubbleYou : item.docFound ? [styles.bubbleYehsa, styles.resultsBubble] : styles.bubbleYehsa}>
             {item.parts && item.aside ? <Text style={styles.bubbleText}>{item.aside}</Text> : null}
             {item.role === "yehsa" && item.parts ? <AnswerBody parts={item.parts} /> : <Text style={styles.bubbleText}>{item.text}</Text>}
             {item.role === "yehsa" && item.engine ? <Text accessibilityLabel={`Answered by ${item.engine}`} style={styles.engineTag}>{item.engine}</Text> : null}
@@ -2234,7 +2234,7 @@ function converseSnapshot() {
                   const on = (item.reasonDepth || "concise") === depth;
                   return (
                     <Pressable key={depth} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => patchMessage(item.id, reasonMessage(item.reasonResult, depth))} style={[styles.suggestChip, on && styles.suggestOn]}>
-                      <Text numberOfLines={1} style={[styles.suggestText, on && styles.suggestTextOn]}>{label}</Text>
+                      <Text style={[styles.suggestText, on && styles.suggestTextOn]}>{label}</Text>
                     </Pressable>
                   );
                 })}
@@ -2257,7 +2257,7 @@ function converseSnapshot() {
               <View style={styles.answerChips}>
                 {followUps(item.suggestions).map((chip) => (
                   <Pressable key={chip.label} accessibilityRole="button" accessibilityLabel={chip.label} onPress={() => (chip.go ? onGo?.(chip.go) : runAsk(chip.ask))} style={styles.suggestChip}>
-                    <Text numberOfLines={1} style={styles.suggestText}>{chip.label}</Text>
+                    <Text style={styles.suggestText}>{chip.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -2280,7 +2280,7 @@ function converseSnapshot() {
               <View style={styles.answerChips}>
                 {item.chapterLinks.slice(0, 24).map((c, i) => (
                   <Pressable key={`${i}-${c.page}`} accessibilityRole="button" accessibilityLabel={`Open ${c.label} in the reader`} onPress={() => openReader(c.bookId, c.page)} style={styles.suggestChip}>
-                    <Text numberOfLines={1} style={styles.suggestText}>{c.label}</Text>
+                    <Text style={styles.suggestText}>{c.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -2335,6 +2335,7 @@ function converseSnapshot() {
             abortMic();
             setQuestion(draft);
           }}
+          multiline autoCorrect={false} spellCheck={false}
           placeholder="Message Yehsa"
           placeholderTextColor={colors.muted}
           style={styles.composerInput}
@@ -3585,7 +3586,7 @@ const styles = themedStyles((colors) => ({
   huntSos: { minWidth: 52, minHeight: 48, borderRadius: 12, backgroundColor: colors.sos, alignItems: "center", justifyContent: "center" },
   huntSosText: { color: colors.sosInk, fontWeight: "900", fontSize: 14 },
   fieldSheet: { flexShrink: 1, paddingHorizontal: 8, paddingVertical: 4, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: colors.surface },
-  sheetGrab: { height: 48, alignItems: "center", justifyContent: "center" },
+  sheetGrab: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   huntTools: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 },
   sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 6 },
   huntBanner: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
@@ -3881,7 +3882,8 @@ const styles = themedStyles((colors) => ({
   // Capped safety-red plate with an ink outline. The word SOS is required:
   // under protanopia the red shifts toward gold, so color is not enough.
   sos: {
-    width: 72,
+    minWidth: 58,
+    paddingHorizontal: 6,
     minHeight: 64,
     margin: 4,
     marginRight: 2,
@@ -3959,7 +3961,7 @@ const styles = themedStyles((colors) => ({
   tab: {
     flexGrow: 1,
     flexShrink: 0,
-    minWidth: 64,
+    minWidth: 48,
     minHeight: 64,
     alignItems: "center",
     justifyContent: "center",
@@ -3978,6 +3980,7 @@ const styles = themedStyles((colors) => ({
   thread: { paddingBottom: 12, gap: 10 },
   bubbleYou: { alignSelf: "flex-end", maxWidth: "86%", backgroundColor: colors.youBubble, borderRadius: 16, padding: 12 },
   bubbleYehsa: { alignSelf: "flex-start", maxWidth: "86%", backgroundColor: colors.yehsaBubble, borderRadius: 16, padding: 12 },
+  resultsBubble: { width: "100%", maxWidth: "100%", padding: 10 },
   bubbleText: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   engineTag: { color: colors.muted, fontSize: 11, marginTop: 6 },
   typing: { color: colors.brass, marginTop: 8 },
@@ -3987,9 +3990,9 @@ const styles = themedStyles((colors) => ({
   stepNum: { width: 24, color: colors.brassText, fontWeight: "700" },
   foldRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   foldText: { color: colors.brassText, fontSize: 15, fontWeight: "600" },
-  suggestChip: { minHeight: 40, maxWidth: "100%", justifyContent: "center", paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, marginTop: 6, marginRight: 6 },
+  suggestChip: { paddingVertical: 9, minHeight: 48, maxWidth: "100%", justifyContent: "center", paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, marginTop: 6, marginRight: 6 },
   suggestOn: { backgroundColor: colors.brass, borderColor: colors.brass },
-  suggestText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
+  suggestText: { flexShrink: 1, color: colors.ink, fontSize: 14, fontWeight: "600" },
   suggestTextOn: { color: colors.brassInk },
   answerChips: { flexDirection: "row", flexWrap: "wrap", marginTop: 2 },
   thumb: { width: 88, height: 66, borderRadius: 10, backgroundColor: colors.field },
@@ -4026,7 +4029,7 @@ const styles = themedStyles((colors) => ({
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
   switchLabel: { color: colors.ink, fontSize: 16, flex: 1 },
   composer: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  composerInput: { flex: 1, minHeight: 48, color: colors.ink, backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12 },
+  composerInput: { flex: 1, minWidth: 0, paddingVertical: 10, maxHeight: 120, minHeight: 48, color: colors.ink, backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12 },
   card: { marginTop: 8, gap: 8 },
   cardRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tabMarkOn: {

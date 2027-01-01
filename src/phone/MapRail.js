@@ -3,7 +3,8 @@
 // Lucky's design language: Field tokens, 52 dp targets, an icon AND a word on every button
 // (never color alone), brass only for the state that is on.
 import React, { useState } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useWindowDimensions, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { textLayout } from "./text_layout.js";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, hit, themedStyles, useDisplay } from "./ui.js";
 
@@ -69,6 +70,9 @@ export default function MapRail({
   onSos
 }) {
   const [panel, setPanel] = useState(false);
+  const display = useDisplay();
+  const windowSize = useWindowDimensions();
+  const layout = textLayout(windowSize.width, windowSize.fontScale, display.scale);
   const locState = loc?.state || { id: "off", label: "Location off" };
   const locIcon = locState.id === "following" ? "navigate" : locState.id === "off" ? "locate-outline" : "locate";
   return (
@@ -84,7 +88,7 @@ export default function MapRail({
           <Text style={styles.sosText}>SOS</Text>
         </Pressable>
       ) : null}
-      <View style={[styles.rail, { top }]} pointerEvents="box-none">
+      <View style={[styles.rail, { top, width: layout.railWidth }]} pointerEvents="box-none">
         <ScrollView contentContainerStyle={styles.railInner} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <RailButton icon="layers-outline" word="Layers" label="Map layers" hint="Overlay toggles. Packs and downloads stay in Field controls." on={panel} onPress={() => setPanel((value) => !value)} />
           <RailButton icon={locIcon} word={locState.label} label={locState.label} hint={locState.hint} on={locState.id === "following"} onPress={loc?.onPress} />
@@ -98,7 +102,7 @@ export default function MapRail({
         </ScrollView>
       </View>
       {panel ? (
-        <View style={[styles.panel, { top }]} accessibilityViewIsModal>
+        <View style={[styles.panel, { top, right: layout.railWidth + 14 }]} accessibilityViewIsModal>
           <View style={styles.panelHead}>
             <Text accessibilityRole="header" style={styles.panelTitle}>Map layers</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close map layers" hitSlop={8} onPress={() => setPanel(false)} style={styles.close}>
@@ -138,10 +142,10 @@ export default function MapRail({
 const styles = themedStyles((c) => ({
   rail: { position: "absolute", right: 8, bottom: 40, width: 64, zIndex: 6, elevation: 6 },
   railInner: { gap: 8, alignItems: "center", paddingBottom: 4 },
-  btn: { width: 60, minHeight: Math.max(hit.min, 56), borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center", paddingVertical: 4, gap: 2 },
+  btn: { width: "96%", minHeight: Math.max(hit.min, 56), borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong, alignItems: "center", justifyContent: "center", paddingVertical: 4, gap: 2 },
   btnOn: { backgroundColor: c.brass, borderColor: c.brass },
   btnPressed: { opacity: 0.8 },
-  word: { color: c.ink, fontWeight: "700", maxWidth: 58, textAlign: "center" },
+  word: { color: c.ink, fontWeight: "700", maxWidth: "100%", textAlign: "center" },
   wordOn: { color: c.brassInk },
   panel: { position: "absolute", left: 8, right: 78, bottom: 8, maxWidth: 300, zIndex: 7, elevation: 7, backgroundColor: c.bg, borderWidth: 1, borderColor: c.lineStrong, borderRadius: 16, padding: 10 },
   panelHead: { flexDirection: "row", alignItems: "center", marginBottom: 4 },

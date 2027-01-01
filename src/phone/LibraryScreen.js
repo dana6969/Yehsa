@@ -286,7 +286,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
           <Ionicons name="bookmark-outline" size={22} color={colors.brassInk} />
           <View style={styles.flex}>
             <Text style={styles.continueKicker}>CONTINUE READING</Text>
-            <Text style={styles.continueTitle} numberOfLines={1}>{last.entry.title}</Text>
+            <Text style={styles.continueTitle}>{last.entry.title}</Text>
             <Text style={styles.continueMeta}>{`Page ${last.page}`}</Text>
           </View>
         </Pressable>
@@ -299,7 +299,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
           value={query}
           onChangeText={(t) => { setQuery(t); setFound(null); searchRun.current += 1; }}
           onSubmitEditing={findInside}
-          placeholder="Find a title, or words inside the books"
+          autoCorrect={false} placeholder="Search books"
           placeholderTextColor={display.muted}
           returnKeyType="search"
           style={[styles.searchInput, { fontSize: display.size(16) }]}
@@ -315,7 +315,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
           <Text style={styles.sub}>{found.running ? `Searching ${found.done} of ${found.total}…` : `"${found.query}" is in ${found.hits.length} ${found.hits.length === 1 ? "book" : "books"}`}</Text>
           {found.hits.map(({ entry, pages }) => (
             <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Open ${entry.title} at the first match, page ${pages[0]}`} onPress={() => openReader(entry.id, pages[0], found.query)} style={({ pressed }) => [styles.hit, webPointer, pressed && styles.pressed]}>
-              <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>
+              <Text style={styles.title}>{entry.title}</Text>
               <Text style={styles.meta}>{`${pages.length} ${pages.length === 1 ? "page" : "pages"} · first on page ${pages[0]}`}</Text>
             </Pressable>
           ))}
@@ -347,7 +347,7 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
       <View style={styles.card}>
         <Text style={styles.title}>Download a document</Text>
         <Quiet>Type a title or subject. Ask searches, shows what it found, and downloads only the one you approve.</Quiet>
-        <TextInput accessibilityLabel="Document to find and download" value={want} onChangeText={setWant} onSubmitEditing={askToDownload} placeholder="e.g. USDA canning guide" placeholderTextColor={display.muted} returnKeyType="search" style={styles.input} />
+        <TextInput accessibilityLabel="Document to find and download" value={want} onChangeText={setWant} onSubmitEditing={askToDownload} autoCorrect={false} placeholder="Book or document title" placeholderTextColor={display.muted} returnKeyType="search" style={styles.input} />
         <Action label="Find it in Ask" disabled={!want.trim() || !onAsk} onPress={askToDownload} />
       </View>
       <View style={styles.row}>
@@ -370,14 +370,14 @@ export default function LibraryScreen({ onBack, backLabel = "Field", onOpenScree
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${entry.title}. ${chip.label}.${place ? ` Continue at page ${place.page}.` : ""}`}
-          accessibilityHint={open ? "Hides the actions." : "Shows Read, and the other actions for this book."}
+          accessibilityHint={open ? "Hides the actions." : "Show reading and file options for this book."}
           accessibilityState={{ expanded: open }}
           onPress={() => setOpenRow(open ? null : entry.id)}
           style={({ pressed }) => [styles.bookRow, webPointer, pressed && styles.pressed]}
         >
-          <View style={styles.flex}>
-            {renaming === entry.id ? null : <Text style={[styles.title, { fontSize: display.size(16) }]} numberOfLines={2}>{entry.title}</Text>}
-            <Text style={styles.meta} numberOfLines={1}>{entryMeta(entry, docMeta(entry), place, can)}</Text>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: "100%" }}>
+            {renaming === entry.id ? null : <Text style={[styles.title, { fontSize: display.size(16) }]}>{entry.title}</Text>}
+            <Text style={styles.meta}>{entryMeta(entry, docMeta(entry), place, can)}</Text>
           </View>
           <View style={[styles.chip, { borderColor: chip.tint }]}>
             <Ionicons name={chip.icon} size={12} color={chip.tint} />
@@ -528,12 +528,12 @@ const styles = themedStyles((c) => ({
   chipLead: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginRight: 2 },
   filterChip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: c.lineStrong, justifyContent: "center" },
   filterChipOn: { backgroundColor: c.brass, borderColor: c.brass },
-  filterChipText: { color: c.ink, fontSize: 14 },
+  filterChipText: { flexShrink: 1, color: c.ink, fontSize: 14 },
   filterChipTextOn: { color: c.brassInk, fontWeight: "700" },
   sectionHead: { flexDirection: "row", alignItems: "center", minHeight: 44, marginTop: 6 },
-  bookRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, maxWidth: 132 },
-  chipText: { fontSize: 12, fontWeight: "600" },
+  bookRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", paddingVertical: 8, gap: 8, minHeight: 48 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, maxWidth: "83%" },
+  chipText: { flexShrink: 1, fontSize: 12, fontWeight: "600" },
   details: { gap: 8, marginTop: 8 },
   flex: { flex: 1 },
   continue: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.brass, borderRadius: tokens.radius.lg, padding: 14, minHeight: 64 },

@@ -330,6 +330,7 @@ export function rankDocResults(results, query) {
       title,
       site: host,
       format: kind,
+      longTitle: result.longTitle,
       snippet: result.snippet || "",
       vague: isVagueTitle(title),
       volume: volumeOf(title) || volumeOf(file) || null,
@@ -420,15 +421,19 @@ export async function findDocuments({ fetchImpl, intent, maxCandidates = MAX_CAN
     if (res?.ok && head.ok && type && !/pdf|octet-stream/.test(type)) format = "page"; // the "PDF" was not one
     if (!res?.ok && head.ok && /html/.test(type) && c.format !== "page") format = "page"; // an address ending .pdf that serves a web page
     const searchPage = c.pageClass === "search";
-    const landing = (format === "page" && isLandingPage(c.url)) || searchPage || (c.sourceDownloadable === false && !res?.ok);
+    const catalogPage = format === "page" && /^(?:https?:\/\/)(?:[a-z0-9-]+\.)*loc\.gov(?:\/|$)/i.test(url);
+    const landing = catalogPage || (format === "page" && isLandingPage(c.url)) || searchPage || (c.sourceDownloadable === false && !res?.ok);
     const size = head.ok && head.length ? head.length : res?.ok ? res.size : c.sourceSize;
     const volume = res?.volume || c.volume || null;
     const better = res?.title && (c.vague || res.ok || titleMatch(res.title, intent.query).hit >= titleMatch(c.title, intent.query).hit) ? res.title : null;
+    const fullTitle = displayTitle(better || c.longTitle || c.title, volume);
     const row = {
       id: `cand-${i}-${Math.abs(hashCode(url)).toString(36)}`,
       url,
       pageUrl: res?.ok ? c.url : null,
+      // Keep the historical ranking input separate from the readable title.
       title: displayTitle(better || c.title, volume).slice(0, 140),
+      displayTitle: fullTitle.length > 512 ? fullTitle.slice(0, 511) + "…" : fullTitle,
       site: c.site,
       format,
       size,

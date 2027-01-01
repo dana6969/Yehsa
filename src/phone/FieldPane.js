@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useWindowDimensions, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { textLayout } from "./text_layout.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import PictureGuide from "./PictureGuide.js";
@@ -237,7 +238,7 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
             <Pressable key={tile.id} accessibilityRole="button" accessibilityLabel={tile.label} accessibilityHint={tile.sub} onPress={() => setOpen(tile.id)} style={styles.toolRow}>
               <Ionicons name={tile.icon} size={22} color={colors.ink} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.catLabel}>{tile.label}</Text>
+                <Text style={[styles.catLabel, { flex: 0 }]}>{tile.label}</Text>
                 <Text style={styles.toolSub}>{tile.sub}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -284,7 +285,7 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
           } : null} favorite={favorites.includes(tile.id)} />
         ))}
       </View>
-      <Text style={styles.groupLabel}>TOOL CATEGORIES</Text>
+      <Text style={styles.groupLabel}>Tool categories</Text>
       {home.sections.map((group) => (
         <Pressable key={group.id} accessibilityRole="button" accessibilityLabel={group.label} onPress={() => setOpen(`cat:${group.id}`)} style={styles.catRow}>
           <Ionicons name={group.icon} size={22} color={colors.brass} />
@@ -309,7 +310,7 @@ function LibraryCard({ onPress }) {
       <Ionicons name="library-outline" size={28} color={colors.brassText} />
       <View style={{ flex: 1 }}>
         <Text style={[styles.tileLabel, { fontSize: display.size(18) }]}>Library</Text>
-        <Text style={[styles.tileSub, { color: display.muted, fontSize: display.size(13) }]}>Books, Army manuals, and your documents · Find · your place kept</Text>
+        <Text style={[styles.tileSub, { color: display.muted, fontSize: display.size(13) }]}>Search books, Army manuals, and saved documents. Resume where you left off.</Text>
       </View>
       <Ionicons name="chevron-forward" size={22} color={display.muted} />
     </Pressable>
@@ -318,13 +319,15 @@ function LibraryCard({ onPress }) {
 
 function Tile({ tile, onPress, favorite = false, onFavorite }) {
   const display = useDisplay();
+  const windowSize = useWindowDimensions();
+  const layout = textLayout(windowSize.width, windowSize.fontScale, display.scale);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={tile.label}
       accessibilityHint={tile.sub}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, webPointer, { borderColor: display.line }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, { flexBasis: layout.tileBasis }, webPointer, { borderColor: display.line }, pressed && styles.pressed]}
     >
       <View style={styles.tileTop}>
         <Ionicons name={tile.icon} size={24} color={colors.ink} />
@@ -334,7 +337,7 @@ function Tile({ tile, onPress, favorite = false, onFavorite }) {
           </Pressable>
         ) : null}
       </View>
-      <Text numberOfLines={2} style={[styles.tileLabel, { fontSize: display.size(13), textAlign: "center" }]}>{tile.label}</Text>
+      <Text style={[styles.tileLabel, { fontSize: display.size(15), textAlign: "center" }]}>{tile.label}</Text>
     </Pressable>
   );
 }
@@ -456,20 +459,20 @@ const styles = themedStyles((colors) => ({
     paddingHorizontal: tokens.space.xl,
     paddingBottom: 180
   },
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, gap: 8 },
+  titleRow: { flexWrap: "wrap", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, gap: 8 },
   pageTitle: { color: colors.ink, fontSize: 22, fontWeight: "700" },
   quickTitle: { color: colors.ink, fontSize: 18, fontWeight: "700" },
-  dropdown: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
-  dropdownText: { color: colors.brass, fontSize: 15, fontWeight: "600" },
+  dropdown: { maxWidth: "100%", paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  dropdownText: { flexShrink: 1, color: colors.brass, fontSize: 15, fontWeight: "600" },
   menu: { backgroundColor: colors.surface, borderRadius: 12, overflow: "hidden" },
   menuRow: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
   menuText: { color: colors.ink, fontSize: 16 },
   editFav: { minHeight: 48, justifyContent: "center", paddingHorizontal: 8 },
   editFavText: { color: colors.brassText, fontSize: 15, fontWeight: "600" },
   catList: { gap: 8 },
-  toolRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
+  toolRow: { paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
   toolSub: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  catRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, marginBottom: 8, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
+  catRow: { paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, marginBottom: 8, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.surface },
   catLabel: { flex: 1, color: colors.ink, fontSize: 17, fontWeight: "600" },
   group: { marginBottom: 6 },
   groupHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
@@ -480,7 +483,7 @@ const styles = themedStyles((colors) => ({
   profileText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
   profileTextOn: { color: colors.brassInk },
   star: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  tileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  tileTop: { gap: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   morseCard: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.lineStrong, borderRadius: 16, padding: 14, gap: 6 },
   morseExplain: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, marginTop: 8 },
   morse: { color: colors.ink, fontSize: 26, letterSpacing: 2, marginVertical: 16, fontVariant: ["tabular-nums"] },
@@ -496,9 +499,9 @@ const styles = themedStyles((colors) => ({
     marginBottom: 16
   },
   tile: {
-    flexBasis: "22%",
+    maxWidth: "100%",
     flexGrow: 1,
-    minWidth: 72,
+    minWidth: 0,
     minHeight: 72,
     borderRadius: tokens.radius.lg,
     backgroundColor: colors.surface,

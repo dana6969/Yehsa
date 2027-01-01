@@ -97,6 +97,14 @@ function plain(fragment, max = 200) {
   return cleanFetched(String(fragment || ""), { html: true, maxChars: max }).text.replace(/\s+/g, " ").trim();
 }
 
+// Retain longer titles for display without changing search rankings or preview text.
+function resultTitle(raw) {
+  const title = plain(raw, 140);
+  if (String(raw || "").length <= 140) return { title };
+  const longTitle = plain(raw, 513);
+  return longTitle.length > title.length ? { title, longTitle } : { title };
+}
+
 /** DuckDuckGo's HTML results page -> [{ url, title, snippet }]. */
 export function parseDuckDuckGo(html) {
   const out = [];
@@ -108,7 +116,7 @@ export function parseDuckDuckGo(html) {
     if (!url) continue;
     const rest = text.slice(re.lastIndex, re.lastIndex + 3000);
     const snippet = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|td)>/i.exec(rest)?.[1] || "";
-    out.push({ url, title: plain(match[2], 140), snippet: plain(snippet, 300) });
+    out.push({ url, ...resultTitle(match[2]), snippet: plain(snippet, 300) });
   }
   return out;
 }
@@ -122,7 +130,7 @@ export function parseBingRss(xml) {
     if (!url) continue;
     out.push({
       url,
-      title: plain(/<title>([\s\S]*?)<\/title>/i.exec(item[1])?.[1], 140),
+      ...resultTitle(/<title>([\s\S]*?)<\/title>/i.exec(item[1])?.[1]),
       snippet: plain(/<description>([\s\S]*?)<\/description>/i.exec(item[1])?.[1], 300)
     });
     if (out.length >= 12) break;

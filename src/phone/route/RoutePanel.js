@@ -73,8 +73,8 @@ export function RouteResults({ r }) {
         renderItem={({ item }) => (
           <View style={styles.resultRow}>
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={styles.resultName}>{item.house ? `${item.house} ${item.name}` : item.name}</Text>
-              <Text numberOfLines={1} style={styles.resultDetail}>{[item.detail, item.source === "online" ? "Online" : "Offline"].filter(Boolean).join(" · ")}</Text>
+              <Text style={styles.resultName}>{item.house ? `${item.house} ${item.name}` : item.name}</Text>
+              <Text style={styles.resultDetail}>{[item.detail, item.source === "online" ? "Online" : "Offline"].filter(Boolean).join(" · ")}</Text>
             </View>
             <Action label="Set as destination" tone="quiet" style={styles.setBtn} onPress={() => r.pickDestination(item)} />
           </View>
@@ -100,7 +100,7 @@ export function RouteCard({ r, hasFix, onTurnOnGps, onShowSteps }) {
     <View style={styles.card} accessibilityLabel="Route">
       <View style={styles.cardHead}>
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={styles.cardTitle}>{r.destination.name}</Text>
+          <Text style={styles.cardTitle}>{r.destination.name}</Text>
           {route ? (
             <Text style={styles.cardSub}>
               {`${formatDistance(route.distanceM)} · about ${formatDuration(route.durationS)} · ${route.source === "online" ? "Online route" : "Offline route"}`}
@@ -132,8 +132,8 @@ export function RouteCard({ r, hasFix, onTurnOnGps, onShowSteps }) {
       {!hasFix ? <Action label="Turn on GPS to route" onPress={onTurnOnGps} style={styles.cardBtn} /> : null}
       {route ? (
         <View style={styles.btnRow}>
-          <Action label="Start" onPress={r.start} style={[styles.cardBtn, { flex: 1 }]} accessibilityHint="Follows your position, speaks each turn, and finds a new way if you leave the route." />
-          <Action label={`Steps (${route.steps.length})`} tone="quiet" onPress={onShowSteps} style={[styles.cardBtn, { flex: 1 }]} />
+          <Action label="Start" onPress={r.start} style={[styles.cardBtn, { flexGrow: 1, flexBasis: 105 }]} accessibilityHint="Follows your position, speaks each turn, and finds a new way if you leave the route." />
+          <Action label={`Steps (${route.steps.length})`} tone="quiet" onPress={onShowSteps} style={[styles.cardBtn, { flexGrow: 1, flexBasis: 105 }]} />
         </View>
       ) : null}
       <Text style={styles.warn}>{ROAD_NOTE}</Text>
@@ -230,11 +230,11 @@ const styles = themedStyles((c) => ({
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   cardTitle: { color: c.ink, fontSize: 17, fontWeight: "700" },
   cardSub: { color: c.muted, fontSize: 14 },
-  chipRow: { flexDirection: "row", gap: 8 },
+  chipRow: { flexWrap: "wrap", flexDirection: "row", gap: 8 },
   modeChip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong },
   modeChipOn: { borderColor: c.brass, borderWidth: 2 },
-  modeText: { color: c.ink, fontSize: 14, fontWeight: "600" },
-  btnRow: { flexDirection: "row", gap: 8 },
+  modeText: { flexShrink: 1, color: c.ink, fontSize: 14, fontWeight: "600" },
+  btnRow: { flexWrap: "wrap", flexDirection: "row", gap: 8 },
   cardBtn: { marginBottom: 0 },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "80%", backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, borderColor: c.lineStrong, zIndex: 10, elevation: 10 },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.line, gap: 8 },

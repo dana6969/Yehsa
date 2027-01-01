@@ -54,8 +54,8 @@ export const SETTINGS_CATEGORIES = [
       { id: "memory", label: "Conversational memory", hint: "Inspect, correct, delete, or roll back what this phone learned", words: "conversational memory relations provenance rollback inspect delete correct lesson import", go: { kind: "screen", screen: "memory" } },
       { id: "diagnostics", label: "Ask diagnostics", hint: "Which engine answered, and the last errors kept on this phone", words: "diagnostics engine error log ask timeout reason", go: { kind: "screen", screen: "diagnostics" } },
       { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · Library", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "library", tile: "library" } },
-      { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
-      { id: "reasoning", label: "Reasoning across books (experimental)", hint: "Quotes across your books, a verdict only from strict rules · on by default, offline", words: "reasoning across books experimental compare agree disagree verdict quotes helpers switch toggle", go: { kind: "screen", screen: "helpers" } }
+      { id: "passages", label: "Also in your library", hint: "Show quotes from your books below answers, even offline.", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
+      { id: "reasoning", label: "Reasoning across books (experimental)", hint: "Compare quotes across books offline. Conclusions follow strict rules.", words: "reasoning across books experimental compare agree disagree verdict quotes helpers switch toggle", go: { kind: "screen", screen: "helpers" } }
     ]
   },
   {
@@ -65,10 +65,10 @@ export const SETTINGS_CATEGORIES = [
     hint: "Hotspot and mesh, radio, trusted devices, Online and Nearby",
     items: [
       { id: "hotspot", label: "Hotspot and mesh", hint: "Sharing a connection, and what the mesh does offline", words: "hotspot wifi tether share network mesh", go: { kind: "screen", screen: "hotspot" } },
-      { id: "radio", label: "Radio, scan and connection status", hint: "Bluetooth asks only when you tap Scan · link state", words: "radio bluetooth ble permissions scan connection status diagnostics link peers", go: { kind: "tab", target: "people", request: "scan" } },
-      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair, QR scan, trusted contacts · in People", words: "trusted devices pairing pair qr contacts people chat safety number code", go: { kind: "tab", target: "people", request: "pair" } },
-      { id: "messages", label: "Online and Nearby messages", hint: "Online relays and Nearby Bluetooth, each off until you turn it on · in People", words: "online nearby bluetooth offline phone to phone relay relays internet messages messaging delivery status practice contact", go: { kind: "tab", target: "people", request: "messages" } },
-      { id: "disappearing", label: "Disappearing messages", hint: "A timer per chat: open a contact, tap Disappearing · in People", words: "disappearing disappear timer expire expiring delete self destruct ephemeral messages", go: { kind: "tab", target: "people", request: "messages" } }
+      { id: "radio", label: "Radio, scan and connection status", hint: "Check your connection. Bluetooth permission is requested when you tap Scan.", words: "radio bluetooth ble permissions scan connection status diagnostics link peers", go: { kind: "tab", target: "people", request: "scan" } },
+      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair a device or scan a QR code in Connect", words: "trusted devices pairing pair qr contacts people chat safety number code", go: { kind: "tab", target: "people", request: "pair" } },
+      { id: "messages", label: "Online and Nearby messages", hint: "Manage Online and Nearby in Connect. Both start off.", words: "online nearby bluetooth offline phone to phone relay relays internet messages messaging delivery status practice contact", go: { kind: "tab", target: "people", request: "messages" } },
+      { id: "disappearing", label: "Disappearing messages", hint: "In Connect, open a chat and tap Disappearing.", words: "disappearing disappear timer expire expiring delete self destruct ephemeral messages", go: { kind: "tab", target: "people", request: "messages" } }
     ]
   },
   {
@@ -88,7 +88,7 @@ export const SETTINGS_CATEGORIES = [
     icon: "server-outline",
     hint: "Space by category, downloads, maps, backup, index",
     items: [
-      { id: "storage", label: "Storage use", hint: "Space by category, and index progress", words: "storage space usage size free disk index progress", go: { kind: "screen", screen: "storage" } },
+      { id: "storage", label: "Storage use", hint: "Storage by category and indexing progress", words: "storage space usage size free disk index progress", go: { kind: "screen", screen: "storage" } },
       { id: "downloads", label: "Downloaded books", hint: "Sizes on this phone; remove to free space", words: "downloaded downloads books documents remove delete undownload storage space free", go: { kind: "screen", screen: "downloads" } },
       { id: "mappacks", label: "Map packs and areas", hint: "Offline map storage · on the Map", words: "map packs areas tiles elevation offline maps storage", go: { kind: "tab", target: "map", request: "layers" } },
       { id: "imports", label: "Import books and Kiwix files", hint: "EPUB, TXT, and ZIM from this phone", words: "import epub txt zim kiwix file add book", go: { kind: "screen", screen: "imports" } },
@@ -106,7 +106,7 @@ export const SETTINGS_CATEGORIES = [
       { id: "about", label: "Trust pledge and test results", hint: "The pledge and the 411-question test", words: "about trust pledge test results eval score", go: { kind: "screen", screen: "about" } },
       { id: "build", label: "Version and build", hint: "App version, build number, and runtime", words: "version build number about update runtime developer", go: { kind: "screen", screen: "build" } },
       { id: "licenses", label: "Licenses", hint: "Third-party notices and data credits", words: "licenses license credits third party notices attribution copyright open source data", go: { kind: "screen", screen: "licenses" } },
-      { id: "bench", label: "AI speed test (airplane mode)", hint: "Times Ask on this phone: cold start, first and full answer, memory, storage, accuracy; network refused", words: "ai speed test benchmark bench airplane offline timing performance memory ram accuracy developer", go: { kind: "screen", screen: "bench" } }
+      { id: "bench", label: "AI speed test (airplane mode)", hint: "Check offline speed, memory, storage, and accuracy.", words: "ai speed test benchmark bench airplane offline timing performance memory ram accuracy developer", go: { kind: "screen", screen: "bench" } }
     ]
   }
 ];

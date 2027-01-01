@@ -50,14 +50,14 @@ export function StorageScreen({ onBack, backLabel, mapPacks, learned, onOpenScre
   const open = (row) => (row.open === "mappacks" ? onOpenMapPacks?.() : onOpenScreen?.(row.open));
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
-      <ScreenHeader title="Storage use" lead="What your downloads and notes take on this phone. The app's own books and manuals are part of the install." onBack={onBack} backLabel={backLabel} />
-      {!downloaded ? <Quiet live>Measuring what is on this phone…</Quiet> : (
+      <ScreenHeader title="Storage use" lead="See how much space downloads and notes use. Built-in books and manuals are included in the app size." onBack={onBack} backLabel={backLabel} />
+      {!downloaded ? <Quiet live>Checking storage…</Quiet> : (
         <>
           <Text style={styles.total}>{`Your data: ${formatBytes(total)}`}</Text>
           {Number.isFinite(free) ? <Quiet>{`Free on this phone: ${formatBytes(free)}`}</Quiet> : null}
           {rows.map((row) => (
-            <View key={row.id} style={styles.row}>
-              <View style={{ flex: 1 }}>
+            <View key={row.id} style={[styles.row, { flexWrap: "wrap" }]}>
+              <View style={{ flexBasis: 150, flexGrow: 1 }}>
                 <Text style={styles.label}>{row.label}</Text>
                 <Text style={styles.meta}>{`${formatBytes(row.bytes)} · ${row.detail}`}</Text>
               </View>
@@ -87,9 +87,9 @@ export function BuildScreen({ onBack, backLabel }) {
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="Version and build" lead="What is installed on this phone." onBack={onBack} backLabel={backLabel} />
       {buildLines().map((line) => (
-        <View key={line.label} style={styles.row} accessibilityLabel={`${line.label}: ${line.value}`}>
-          <Text style={[styles.label, { flex: 1 }]}>{line.label}</Text>
-          <Text style={[styles.meta, styles.value]} selectable>{line.value}</Text>
+        <View key={line.label} style={styles.detailRow} accessibilityLabel={`${line.label}: ${line.value}`}>
+          <Text style={styles.label}>{line.label}</Text>
+          <Text style={styles.meta} selectable>{line.value}</Text>
         </View>
       ))}
     </ScrollView>
@@ -115,7 +115,7 @@ export function DiagnosticsScreen({ onBack, backLabel }) {
     <ScrollView contentContainerStyle={styles.scroll}>
       <ScreenHeader title="Ask diagnostics" lead="Which engine answered each message, and the last errors kept on this phone. Nothing here is sent." onBack={onBack} backLabel={backLabel} />
       {!rows.length ? <Quiet>No diagnostic rows yet.</Quiet> : rows.map((row, index) => (
-        <View key={`${row.at}-${index}`} style={styles.row}>
+        <View key={`${row.at}-${index}`} style={styles.detailRow}>
           <Text style={styles.label}>{`${row.engine || "ask"} · ${row.stage || "ask"}`}</Text>
           <Text selectable style={styles.meta}>{`${row.at || ""}\n${row.error || ""}`}</Text>
         </View>
@@ -160,7 +160,7 @@ export function LicensesScreen({ onBack, backLabel }) {
           <View key={g.hash}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === g.hash }} onPress={() => setOpen(v => v === g.hash ? "" : g.hash)} style={styles.row}>
               <Text style={[styles.label, {flex:1}]}>{g.packages[0].id}</Text>
-              <Text style={styles.meta}>{g.packages.length > 1 ? `+${g.packages.length - 1} copies` : g.packages[0].license}</Text>
+              <Text style={[styles.meta, {maxWidth: "40%"}]}>{g.packages.length > 1 ? `+${g.packages.length - 1} more` : g.packages[0].license}</Text>
             </Pressable>
             {open === g.hash ? <>
               <Quiet>{g.packages.map(p => `${p.id} · ${p.file} · ${p.license}`).join("\n")}</Quiet>
@@ -174,8 +174,8 @@ export function LicensesScreen({ onBack, backLabel }) {
       {sections.map((section) => (
         <View key={section.title}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${section.bucket}: ${section.title}`} accessibilityState={{ expanded: open === section.title }} onPress={() => setOpen((current) => current === section.title ? "" : section.title)} style={styles.row}>
-            <Text style={styles.label}>{section.title}</Text>
-            <Text style={styles.meta}>{section.bucket}</Text>
+            <Text style={[styles.label, {flex: 1}]}>{section.title}</Text>
+            <Text style={[styles.meta, {maxWidth: "40%"}]}>{section.bucket}</Text>
           </Pressable>
           {open === section.title ? <Text selectable style={styles.notice}>{section.body}</Text> : null}
         </View>
@@ -188,10 +188,10 @@ const styles = themedStyles((c) => ({
   scroll: { paddingTop: 22, paddingHorizontal: tokens.space.xl, paddingBottom: 120, gap: 8 },
   total: { color: c.ink, fontSize: 18, fontWeight: "700" },
   sub: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, marginTop: 16, textTransform: "uppercase" },
+  detailRow: { gap: 5, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line },
   label: { color: c.ink, fontSize: 16, fontWeight: "600" },
   meta: { color: c.muted, fontSize: 13, lineHeight: 18 },
-  value: { flexShrink: 1, textAlign: "right", maxWidth: "60%" },
   notice: { color: c.ink, fontSize: 13, lineHeight: 18 },
   search: { minHeight: 48, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, color: c.ink, fontSize: 16 }
 }));
