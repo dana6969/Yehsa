@@ -362,3 +362,39 @@ test("Hunt starts tight on you, or on your first stand, not a whole-state frame"
   assert.equal(HUNT_FOCUS_M, 1200);
   assert.match(fs.readFileSync("src/phone/YehsaApp.js", "utf8"), /huntFocus\(held, huntMap\.marks\)/);
 });
+
+import {PIN_ICONS, PIN_COLORS, pinStyle} from "./symbolic/hunt/pin_styles.js";
+import {partyContact, partyFix, partyPins, PARTY_TTL} from "./symbolic/hunt/party_map.js";
+test("All 576 icon and color pairs persist on each mark type through editing, moving and reopening",()=>{
+  assert.equal(new Set(PIN_ICONS.map(i=>i.glyph)).size,48);
+  assert.equal(new Set(PIN_COLORS.map(c=>c.hex)).size,12);
+  for(const {id:kind} of KINDS) for(const icon of PIN_ICONS) for(const color of PIN_COLORS){
+    const made=addMark([],{kind, ...HERE, icon:icon.id, color:color.id});
+    const moved=moveMark(made.marks,made.mark.id,{...HERE,latitude:45});
+    const saved=marksOf(JSON.parse(JSON.stringify(toSpots(moved.marks))))[0];
+    assert.equal(saved.kind,kind);
+    assert.equal(pinStyle(saved).icon.id,icon.id);
+    assert.equal(pinStyle(saved).color.id,color.id);
+    const reset=updateMark([saved],saved.id,{icon:null,color:null}).mark;
+    assert.equal(pinStyle(reset).icon.id,kind);
+    assert.equal(pinStyle(reset).color,undefined);
+  }
+});
+test("Only verified, matching party identities get positions and only from fresh GPS",()=>{
+  const member={id:"sam",verified:true,name:"Sam",boxPublic:"box",signPublic:"sign"};
+  const position={consent:true,status:"locked",source:"expo-location",sampleAt:T,fix:HERE};
+  const contact={...member,location:{...HERE,at:T,exp:T+3600000}};
+  const roster={members:[member]};
+  const visible=(patch={},now=T)=>partyPins(roster,[{...contact,...patch}],now);
+  assert.equal(partyFix(position,T).latitude,HERE.latitude);
+  for(const patch of [{sampleAt:T-15000},{sampleAt:T+1},{sampleAt:null},{consent:false},{fix:null},{source:"typed"},{status:"lost"}])
+    assert.equal(partyFix({...position,...patch},T),null);
+  assert.equal(partyContact({...member,verified:false},[contact]),null);
+  for(const patch of [{verified:false},{keyChanged:true},{revoked:true},{signPublic:"wrong"},{boxPublic:"wrong"},{location:null}])
+    assert.equal(visible(patch).length,0);
+  for(const patch of [{latitude:null},{longitude:181},{at:T+1},{exp:T}])
+    assert.equal(visible({location:{...contact.location,...patch}}).length,0);
+  assert.equal(visible()[0].name,"Sam");
+  assert.equal(visible({},T+75000)[0].stale,true);
+  assert.equal(visible({},T+PARTY_TTL).length,0);
+});

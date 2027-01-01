@@ -161,6 +161,10 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     const t = now();
     let changed = false;
     for (const contact of contactList()) {
+      if (contact.location?.exp <= t) {
+        contact.location = null;
+        changed = true;
+      }
       const before = contact.messages?.length || 0;
       if (before) contact.messages = contact.messages.filter((m) => !m.expireAt || m.expireAt > t);
       if ((contact.messages?.length || 0) !== before) changed = true;
@@ -210,7 +214,7 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     if (connected) {
       for (const item of [...state.outbox]) {
         const contact = state.contacts[item.contactId];
-        if (!usable(contact).ok) {
+        if (!usable(contact).ok || (item.body?.t === "loc" && !contact.verified)) {
           state.outbox = state.outbox.filter((x) => x !== item);
           setStatus(item.contactId, item.messageId, "failed");
           continue;
@@ -329,14 +333,21 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
       if (found && (found.status === "sent" || found.status === "delivered")) found.status = "read";
       return "ok";
     }
-    if (body.t === "loc") {
-      if (!contact.verified) return "unverified";
-      const lat = Number(body.lat);
-      const lon = Number(body.lon);
+    if (body.t === "loc" || body.t === "loc-stop") {
+      if (!contact.verified || contact.keyChanged || contact.revoked) return "unverified";
+      if (!Number.isFinite(body.ts) || body.ts > t + 5000 || t - body.ts > LOCATION_MAX_AGE_MS ||
+          body.ts <= (contact.locationStoppedAt || 0) || body.ts < (contact.location?.at || 0)) return "stale";
+      if (body.t === "loc-stop") {
+        contact.locationStoppedAt = body.ts;
+        contact.location = null;
+        return "ok";
+      }
+      const lat = body.lat;
+      const lon = body.lon;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return "bad";
       const exp = Number(body.exp);
       if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) return "bad";
       if (!Number.isFinite(exp) || exp <= t || exp - t > 12 * 3600 * 1000) return "expired";
-      if (!Number.isFinite(body.ts) || t - body.ts > LOCATION_MAX_AGE_MS) return "stale";
       contact.location = { latitude: lat, longitude: lon, at: body.ts, exp };
       callbacks.onLocation?.(contact, contact.location);
       return "ok";
@@ -646,6 +657,20 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         return { ok: true, status: contact.lastPing.status, connected: result.connected };
       });
     },
+    // Cancel unsent fixes even with no carrier. When possible, clear the peer's pin immediately.
+    stopLocations(ids = null) {
+      return locked(async () => {
+        const targets = new Set(ids || state.outbox.filter(x => x.body?.t === "loc").map(x => x.contactId));
+        state.outbox = state.outbox.filter(x => !(targets.has(x.contactId) && x.body?.t === "loc"));
+        for (const id of targets) {
+          const contact = state.contacts[id];
+          if (transportOn() && usable(contact).ok && contact.verified)
+            queueBody(contact, { t: "loc-stop", ts: now() }, { maxAge: LOCATION_MAX_AGE_MS, messageId: null });
+        }
+        await save();
+        if (targets.size && transportOn()) await flushInner();
+      });
+    },
     /** Location for a hunt party. Only to verified people. Held updates older than five minutes are dropped. */
     shareLocation(ids, fix, exp) {
       return locked(async () => {
@@ -654,7 +679,9 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
         for (const id of ids) {
           const contact = state.contacts[id];
           if (!usable(contact).ok || !contact.verified) continue;
-          queueBody(contact, { t: "loc", ts: now(), lat: Number(fix.latitude), lon: Number(fix.longitude), exp }, { maxAge: LOCATION_MAX_AGE_MS, messageId: null });
+          if (!Number.isFinite(fix?.latitude) || !Number.isFinite(fix.longitude) ||
+              Math.abs(fix.latitude) > 90 || Math.abs(fix.longitude) > 180 || !Number.isFinite(exp) || exp <= now()) continue;
+          queueBody(contact, { t: "loc", ts: fix.at ?? now(), lat: fix.latitude, lon: fix.longitude, exp }, { maxAge: LOCATION_MAX_AGE_MS, messageId: null });
           queued += 1;
         }
         await save();

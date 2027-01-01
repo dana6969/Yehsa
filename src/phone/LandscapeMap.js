@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { haversineKm, initialBearingDeg } from "../../symbolic/landscape_math.js";
 import { courseSentence } from "../../symbolic/nav_sentence.js";
@@ -29,6 +29,7 @@ export function pointFromCanvas(origin, eastKm, northKm) {
 
 export default function LandscapeMap({
   origin,
+  focus, focusKey,
   held,
   waypoints,
   track,
@@ -55,6 +56,13 @@ export default function LandscapeMap({
   const [measure, setMeasure] = useState([]);
   const [readout, setReadout] = useState("Drag to look around. Tap two points to measure.");
   const drag = useRef(null);
+
+  // A deliberate Show on map action also works without downloaded tiles.
+  useEffect(() => {
+    if (!focus || !focusKey) return;
+    const km = canvasPoint(origin, {latitude:(focus.north + focus.south)/2, longitude:(focus.east + focus.west)/2});
+    if (km) setPan({x:-km.east * zoom, y:km.north * zoom});
+  }, [focusKey]);
 
   function project(point) {
     const km = canvasPoint(origin, point);

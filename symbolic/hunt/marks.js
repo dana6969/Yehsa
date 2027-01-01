@@ -3,6 +3,7 @@
 // (the sealed "spots" store). Older saves used { stands, avoid }; they are read as marks.
 
 import { destinationPoint, haversineKm, initialBearingDeg } from "../landscape_math.js";
+import { pinFields } from "./pin_styles.js";
 import { bestStands, inside } from "./scent.js";
 
 export const KINDS = [
@@ -17,7 +18,8 @@ export const KINDS = [
   { id: "rub", label: "Rub", glyph: "R", letter: "R" },
   { id: "shot", label: "Shot site", glyph: "+", letter: "+" },
   { id: "recovery", label: "Recovered", glyph: "✓", letter: "✓" },
-  { id: "parking", label: "Parking", glyph: "P", letter: "P" }
+  { id: "parking", label: "Parking", glyph: "P", letter: "P" },
+  { id: "waypoint", label: "Waypoint", glyph: "★" }
 ];
 
 // The first four are the scent-cone marks; the rest are plain waypoints.
@@ -32,7 +34,7 @@ export const STATE_WORDS = { risk: "At risk", clear: "Clear", out: "Out of cone"
 export const TEXT = {
   intro: "Tap the map or long-press to add one. Marks stay on this phone.",
   clearTitle: "Clear all marks?",
-  clearBody: "This removes every stand, trail, bedding, and sighting you have marked on this phone. You can Undo for a short time after.",
+  clearBody: "This removes all your saved Hunt marks on this phone. You can Undo for a short time after.",
   clearAll: "Clear all marks",
   allRemoved: "All marks removed.",
   noFix: "Turn on your location in Map to place the scent cone.",
@@ -72,6 +74,7 @@ export function normalizeSpots(spots, now = Date.now()) {
         id: String(mark.id || `m-old-${index}`),
         name: cleanName(mark.name, kindInfo(mark.kind).label),
         kind: mark.kind,
+        ...pinFields(mark),
         latitude: mark.latitude,
         longitude: mark.longitude,
         createdAt: Number.isFinite(mark.createdAt) ? mark.createdAt : now,
@@ -131,14 +134,15 @@ export function nextName(marks, kind) {
   return `${label} ${n}`;
 }
 
-export function addMark(marks, { kind, latitude, longitude, name, now = Date.now() }) {
-  if (!KIND_IDS.has(kind)) return { ok: false, reason: "Pick Stand, Trail, Bedding or Sighting.", marks };
+export function addMark(marks, { kind, latitude, longitude, name, icon, color, now = Date.now() }) {
+  if (!KIND_IDS.has(kind)) return { ok: false, reason: "Pick a mark type.", marks };
   if (!validPoint(latitude, longitude)) return { ok: false, reason: "That spot is not on the map.", marks };
   if ((marks || []).length >= MAX_MARKS) return { ok: false, reason: `You can keep ${MAX_MARKS} marks. Remove one to add another.`, marks };
   const mark = {
     id: newId(now),
     name: cleanName(name, nextName(marks, kind)),
     kind,
+    ...pinFields({ icon, color }),
     latitude,
     longitude,
     createdAt: now,
@@ -152,7 +156,7 @@ export function updateMark(marks, id, patch, now = Date.now()) {
   if (index < 0) return { ok: false, reason: "That mark is gone.", marks };
   const current = marks[index];
   const kind = patch.kind == null ? current.kind : patch.kind;
-  if (!KIND_IDS.has(kind)) return { ok: false, reason: "Pick Stand, Trail, Bedding or Sighting.", marks };
+  if (!KIND_IDS.has(kind)) return { ok: false, reason: "Pick a mark type.", marks };
   const latitude = patch.latitude == null ? current.latitude : patch.latitude;
   const longitude = patch.longitude == null ? current.longitude : patch.longitude;
   if (!validPoint(latitude, longitude)) return { ok: false, reason: "That spot is not on the map.", marks };
@@ -162,6 +166,9 @@ export function updateMark(marks, id, patch, now = Date.now()) {
   else if (kind !== current.kind && new RegExp(`^${kindInfo(current.kind).label}(?: \\d+)?$`).test(current.name)) name = nextName(marks.filter((mark) => mark.id !== id), kind);
   const next = { ...current, name, kind, latitude, longitude, updatedAt: now };
   const out = marks.slice();
+  delete next.icon;
+  delete next.color;
+  Object.assign(next, pinFields({ ...current, ...patch }));
   out[index] = next;
   return { ok: true, mark: next, marks: out };
 }

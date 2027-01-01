@@ -286,7 +286,7 @@ export default function YehsaApp() {
   const profile = useLocalProfile(owner);
   const [mesh, setMesh] = useState(initialMeshSession);
   useEffect(() => { loadHunt(); }, []);
-  usePartyTicker({ position, mesh, setMesh });
+  const partyRoster = usePartyTicker({ position });
   const [modelTestNote, setModelTestNote] = useState("A connection test sends only the word ready, and only after Approve test.");
 
   useEffect(() => {
@@ -528,6 +528,7 @@ export default function YehsaApp() {
         </View>
         <View {...pane("map")}>
           <LandPane
+            sharingPosition={!!partyRoster?.session && !partyRoster.session.stopped}
             active={visible === "map"}
             fullScreen={fullMap}
             onFullScreen={setMapFull}
@@ -2466,7 +2467,7 @@ class MapBoundary extends React.Component {
   }
 }
 
-function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, setPosition, onConsent, waypoints, track, onMapTap, mapPacks, setMapPacks, layersRequest, huntRequest, windRequest, routeRequest, display, onDisplay, onParty, onBefore, onOpenTool, onLogSighting }) {
+function LandPane({ sharingPosition, active, fullScreen = false, onFullScreen, onSos, position, setPosition, onConsent, waypoints, track, onMapTap, mapPacks, setMapPacks, layersRequest, huntRequest, windRequest, routeRequest, display, onDisplay, onParty, onBefore, onOpenTool, onLogSighting }) {
   const [layersOpen, setLayersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [hunt, setHunt] = useState(false);
@@ -2624,9 +2625,10 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
   // The scent cone, marks, and the Marks and Wind sheets for the Hunt view.
   const huntMap = useHuntMap({
     on: hunt,
+    onParty,
     held,
     cameraCenter: () => (camera.current?.center ? { longitude: camera.current.center[0], latitude: camera.current.center[1] } : null),
-    onFocusBox: showBox,
+    onFocusBox: box => { setGps(current => noteUserPan(current)); showBox(box); },
     onLogSighting
   });
   // Turning Hunt on frames you (or your first stand) closely instead of the whole pack.
@@ -2658,6 +2660,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
     watchPlatformGps({
       consent: true,
       background: backgroundGps,
+      stationaryUpdates: sharingPosition,
       onUpdate(coords) {
         if (!live) return;
         setGps((current) => {
@@ -2665,7 +2668,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
           const next = applyGpsSample(base, coords);
           if (next.status === "locked") {
             setPosition((place) => place.consent === true
-              ? applySatelliteReading(place, { route: "expo-location", fix: coords })
+              ? { ...applySatelliteReading(place, { route: "expo-location", fix: coords }), sampleAt: next.seenAt }
               : place);
           }
           return next;
@@ -2685,7 +2688,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
       clearInterval(timer);
       stop();
     };
-  }, [consented, gpsWanted, backgroundGps, setPosition]);
+  }, [consented, gpsWanted, backgroundGps, setPosition, sharingPosition]);
 
   const layerRows = [
     { id: "location", label: "Location", on: consented, hint: "The same switch as Settings, Location. Turning it on asks first.", onToggle: () => (consented ? turnLocationOff({ onConsent }) : turnOnLocation()) },
@@ -2768,7 +2771,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
               }}
             />
           </MapBoundary>
-        ) : layers.empty && !(nav.route && !hunt) ? (
+        ) : layers.empty && !(hunt && huntMap.overlay.markers.length) && !(nav.route && !hunt) ? (
           <View style={styles.emptyMap} accessibilityLabel="No map pack yet">
             <Text accessibilityRole="header" style={styles.emptyTitle}>No map pack yet</Text>
             <Text style={styles.emptyBody}>Download a region to see land, water, and terrain. The map stays quiet until a pack is on this phone.</Text>
@@ -2777,7 +2780,9 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
         ) : (
         <LandscapeMap
           fill
-          origin={origin}
+          origin={hunt && !held && huntMap.overlay.markers.length ? huntMap.overlay.markers[0] : origin}
+          focus={hunt ? focus : null}
+          focusKey={focusKey}
           held={held}
           waypoints={waypoints}
           track={crumbs}
@@ -2834,7 +2839,7 @@ function LandPane({ active, fullScreen = false, onFullScreen, onSos, position, s
             <View>
               <View style={styles.huntTools}>
                 <Action label={huntMap.marks.length ? `Marks ${huntMap.marks.length}` : "Marks"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openMarks} accessibilityHint="Your stands, trails, bedding and sightings on the map." />
-                <Action label="Party" tone="quiet" style={styles.mapToolButton} onPress={onParty} />
+                <Action label={huntMap.partyCount ? `Party · ${huntMap.partyCount}` : "Party"} tone="quiet" style={styles.mapToolButton} onPress={huntMap.openParty} />
               </View>
               <View style={styles.huntTools}>
                 <Action label="Prepare" tone="quiet" style={styles.mapToolButton} onPress={onBefore} accessibilityHint="Before you go." />
