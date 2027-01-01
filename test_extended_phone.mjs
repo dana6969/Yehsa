@@ -347,3 +347,37 @@ test('catalog Ask wording keeps the R19.3 download sentence',()=>{
  assert.match(app,/Catalog records open in the browser\. A file is saved only if you tap Download\./);
  assert.doesNotMatch(app,/Open records in your browser or tap Download to save a file/);
 });
+
+import {PinPicker} from "./src/phone/hunt_map.js";
+import {PIN_ICONS} from "./symbolic/hunt/pin_styles.js";
+test("Hunt pin picker reaches every icon with the chosen color",async()=>{
+ let selected;
+ await render(PinPicker,{onPick:(icon,color)=>{selected=[icon.id,color]}},async({press})=>{
+  await press("Color · Default");
+  await press("Blaze orange");
+  let category="Essentials";
+  for(const icon of PIN_ICONS){
+   if(category!==icon.group){await press(icon.group); category=icon.group;}
+   await press("Add "+icon.label);
+   assert.deepEqual(selected,[icon.id,"orange"]);
+  }
+ });
+});
+
+import {MarkPin} from "./src/phone/hunt_map_ui.js";
+import {partyPins as hunterPositions} from "./symbolic/hunt/party_map.js";
+test("Numbered Hunt markers show a name and update age and open the matching member",async()=>{
+ const member={id:"m2",name:"Rowan",boxPublic:"A",signPublic:"B",verified:true};
+ const contact={...member,location:{latitude:45,longitude:-69,at:100000,exp:220000}};
+ for(const age of [12000,82000]){
+  const [mark]=hunterPositions({members:[member]},[contact],100000+age);
+  let tapped=null;
+  await render(MarkPin,{mark,onPress:()=>{tapped=mark.id}},async({press,text})=>{
+   assert.match(text(),/Rowan/);
+   assert.ok(text().includes((age/1000)+"s"));
+   assert.equal(text().includes("Old"),age===82000);
+   await press("Hunter 1, Rowan, "+mark.word);
+   assert.equal(tapped,"hunter-m2");
+  });
+ }
+});

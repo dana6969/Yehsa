@@ -6,6 +6,9 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { Action, Field, Quiet, colors, themedStyles, useDisplay } from "./ui.js";
 import { Chips } from "./hunt_ui.js";
 import { MarkGlyph } from "./hunt_map_ui.js";
+import { PIN_GROUPS, PIN_ICONS, PIN_COLORS, pinStyle } from "../../symbolic/hunt/pin_styles.js";
+import { partyPins } from "../../symbolic/hunt/party_map.js";
+import { useOnline } from "./online_link.js";
 import WindSheet from "./WindScreen.js";
 import { setHunt, useHunt } from "./hunt_state.js";
 import { useBackLayer } from "./back_layers.js";
@@ -27,8 +30,17 @@ function coordText(point) {
   return `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
 }
 
-export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }) {
+export function useHuntMap({ on, onParty, held, cameraCenter, onFocusBox, onLogSighting }) {
   const hunt = useHunt();
+  const online = useOnline();
+  const [partyTime, setPartyTime] = useState(Date.now);
+  useEffect(() => {
+    if (!on || !hunt.roster?.members?.length) return;
+    const timer = setInterval(() => setPartyTime(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, [on, hunt.roster?.members?.length]);
+  const members = useMemo(() => on ? partyPins(hunt.roster, Object.values(online.state?.contacts || {}), Math.max(partyTime, Date.now())) : [],
+    [on, hunt.roster, online.state, partyTime]);
   const [clock, setClock] = useState(() => Date.now());
   const [sheet, setSheet] = useState(null); // null | "wind" | "marks" | "pick" | "edit" | "clear"
   const [pickAt, setPickAt] = useState(null);
@@ -77,9 +89,11 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
     setHunt("spots", (current) => toSpots(update(marksOf(current))));
   }
 
-  function place(kind) {
+  function place(icon, color) {
     if (!pickAt) return;
-    const result = addMark(myMarks, { kind, latitude: pickAt.latitude, longitude: pickAt.longitude });
+    const kind = KINDS.some(k => k.id === icon.id) ? icon.id : "waypoint";
+    const result = addMark(myMarks, { kind, icon: kind === icon.id ? undefined : icon.id, color,
+      name: kind !== icon.id ? icon.label : undefined, latitude: pickAt.latitude, longitude: pickAt.longitude });
     if (!result.ok) { close(); say(result.reason); return; }
     const mark = result.mark;
     writeMarks(() => result.marks);
@@ -166,6 +180,12 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
   }
   function onMarkPress(id) {
     if (moveId != null) return;
+    const member = members.find(m => m.id === id);
+    if (member) {
+      setEditId(id);
+      setSheet("party");
+      return;
+    }
     const mark = allMarks.find((item) => item.id === id);
     if (!mark) return;
     if (mark.fromLog) {
@@ -191,7 +211,11 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
   }
 
   const overlay = useMemo(() => {
-    const pins = view.assessed.slice(0, MAX_PINS).map(({ mark, state, word }) => ({
+    // Always include the mark being moved or focused, even on a full map.
+    const visible = view.assessed.slice(-MAX_PINS);
+    const focused = assessedById.get(moveId || editId);
+    if (focused && !visible.includes(focused)) visible[0] = focused;
+    const pins = visible.map(({ mark, state, word }) => ({
       ...mark, state, word, selected: mark.id === editId || mark.id === moveId
     }));
     const at = labelPoint(view);
@@ -200,11 +224,11 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
       polygon: on && view.ok ? view.polygon : null,
       label: view.label,
       labelAt: on ? at : null,
-      markers: on ? pins : [],
+      markers: on ? [...pins, ...members.map(m => ({ ...m, selected: m.id === editId }))] : [],
       // The mark being moved is drawn as a draggable pin; the others stay tappable.
       dragId: on ? moveId : null
     };
-  }, [view, editId, moveId, on]);
+  }, [view, assessedById, editId, moveId, on, members]);
 
   const editing = editId ? allMarks.find((mark) => mark.id === editId && !mark.fromLog) : null;
 
@@ -213,8 +237,24 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
       {sheet === "wind" ? (
         <SheetFrame title="Wind" onClose={close}><WindSheet hunt={hunt} view={view} now={clock} /></SheetFrame>
       ) : null}
+      {sheet === "party" ? (
+        <SheetFrame title="Hunt party" onClose={close}>
+          <Quiet>Blue squares show recent reports. Gray squares are at least 75 seconds old. Pins expire after two minutes.</Quiet>
+          <Quiet>Last reported positions can be delayed. Never rely on this map to decide whether a shot is safe.</Quiet>
+          {onParty && <Action label="Manage sharing in Connect" onPress={() => { close(); onParty(); }} />}
+          {members.length === 0 && <Quiet>No recent positions. Each hunter needs a verified Connect contact, a Hunt party session and a GPS fix.</Quiet>}
+          {members.map(m => (
+            <View style={styles.card} key={m.id}>
+              <Text style={styles.cardName}>{`#${m.number} · ${m.name} · ${m.word}`}</Text>
+              <Quiet>{coordText(m)}{fix ? " · " + whereText({...fix,kind:"you"}, m) : ""}</Quiet>
+              <Action label={`Show ${m.name} on map`} onPress={() => showMark(m)} />
+            </View>
+          ))}
+        </SheetFrame>
+      ) : null}
       {sheet === "marks" ? (
         <SheetFrame title="Marks" onClose={close}>
+          <Action label={`Hunt party positions (${members.length})`} tone="quiet" onPress={() => setSheet("party")} />
           <Quiet>{TEXT.intro}</Quiet>
           <View style={styles.row}>
             <Action label="Add a mark" style={styles.grow} onPress={addHere} />
@@ -225,11 +265,11 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
           {view.assessed.map(({ mark, word, state }) => (
             <View key={mark.id} style={styles.card}>
               <View style={styles.cardHead}>
-                <MarkGlyph kind={mark.kind} size={26} />
+                <MarkGlyph {...mark} size={30} />
                 <Text style={styles.cardName}>{mark.name}</Text>
                 {word ? <Text style={[styles.badge, state === "risk" && styles.badgeRisk]}>{state === "risk" ? `! ${word}` : word}</Text> : null}
               </View>
-              <Quiet>{kindInfo(mark.kind).label} · {mark.fromLog ? `from Sightings, ${when(mark.createdAt)}` : (view.apex ? whereText(view.apex, mark) || when(mark.createdAt) : when(mark.createdAt))}</Quiet>
+              <Quiet>{pinStyle(mark).description} · {mark.fromLog ? `from Sightings, ${when(mark.createdAt)}` : (view.apex ? whereText(view.apex, mark) || when(mark.createdAt) : when(mark.createdAt))}</Quiet>
               <View style={styles.row}>
                 <Action label="Show on map" tone="quiet" onPress={() => showMark(mark)} />
                 {!mark.fromLog ? <Action label="Edit" tone="quiet" onPress={() => { setEditId(mark.id); setSheet("edit"); }} /> : null}
@@ -241,14 +281,7 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
       {sheet === "pick" && pickAt ? (
         <SheetFrame title="Add a mark" onClose={close}>
           <Quiet>{coordText(pickAt)}</Quiet>
-          <View style={styles.row}>
-            {KINDS.map((kind) => (
-              <Pressable key={kind.id} accessibilityRole="button" accessibilityLabel={`Add ${kind.label}`} onPress={() => place(kind.id)} style={styles.kind}>
-                <MarkGlyph kind={kind.id} size={30} />
-                <Text style={styles.kindText}>{kind.label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <PinPicker onPick={place} />
           <Action label="Cancel" tone="quiet" onPress={close} />
         </SheetFrame>
       ) : null}
@@ -315,6 +348,8 @@ export function useHuntMap({ on, held, cameraCenter, onFocusBox, onLogSighting }
     sheets,
     overlays,
     marks: myMarks,
+    partyCount: members.length,
+    openParty: () => setSheet("party"),
     moving: moveId != null,
     windText: view.wind?.ok ? windLabel(view.wind) : "",
     onMapPress,
@@ -340,9 +375,49 @@ function SheetFrame({ title, onClose, closeLabel = "Close", children }) {
   );
 }
 
+export function PinPicker({ mark, onPick, onColor }) {
+  const [group, setGroup] = useState(mark ? pinStyle(mark).icon.group : "Essentials");
+  const [choice, setChoice] = useState(null);
+  const [colorsOpen, setColorsOpen] = useState(false);
+  const color = mark ? mark.color : choice;
+  const active = PIN_COLORS.find(c => c.id === color);
+  return (
+    <>
+      <Action label={`Color · ${active?.label || "Default"}`} tone="quiet" onPress={() => setColorsOpen(!colorsOpen)} />
+      {colorsOpen && <View style={styles.row}>
+        {[{id:null,label:"Default",hex:colors.surface},...PIN_COLORS].map(c => (
+          <Pressable key={c.label} accessibilityRole="radio" accessibilityLabel={c.label}
+            accessibilityState={{checked:(color || null) === c.id}} style={styles.swatch}
+            onPress={() => { setChoice(c.id); onColor?.(c.id); setColorsOpen(false); }}>
+            <View style={{width:20,height:20,borderRadius:10,backgroundColor:c.hex,borderWidth:1,borderColor:colors.ink}} />
+            <Text style={styles.kindText}>{(color || null) === c.id ? "✓ " : ""}{c.label}</Text>
+          </Pressable>
+        ))}
+      </View>}
+      <Chips label="Icon category" value={group} onChange={setGroup}
+        options={Object.keys(PIN_GROUPS).map(id => ({id,label:id}))} />
+      <View style={styles.row}>
+        {PIN_ICONS.filter(i => i.group === group).map(icon => {
+          const selected = mark && pinStyle(mark).icon.id === icon.id;
+          return (
+            <Pressable key={icon.id} accessibilityRole="button" accessibilityState={{selected:!!selected}}
+              accessibilityLabel={`${mark ? "Use" : "Add"} ${icon.label}`} onPress={() => onPick(icon,color)}
+              style={[styles.kind,selected && {borderColor:colors.brass,borderWidth:2}]}>
+              <MarkGlyph icon={icon.id} color={color} size={34} />
+              <Text style={styles.kindText}>{icon.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
 function EditSheet({ mark, assessed, apex, coneFromThis, hasFix, onChange, onClose, onMove, onDelete, onConeFrom, logged, onLog }) {
   const display = useDisplay();
   const [name, setName] = useState(mark.name);
+  const [styling, setStyling] = useState(false);
+  useEffect(() => setName(mark.name), [mark.name]);
   const commit = () => { if (name.trim() && name.trim() !== mark.name) onChange({ name }); else if (!name.trim()) setName(mark.name); };
   const status = assessed?.word ? `${assessed.word} · ${assessed.reason}` : "";
   return (
@@ -351,8 +426,16 @@ function EditSheet({ mark, assessed, apex, coneFromThis, hasFix, onChange, onClo
       {apex ? <Quiet>{kindInfo(mark.kind).label} · {whereText(apex, mark)}</Quiet> : <Quiet>{kindInfo(mark.kind).label} · {coordText(mark)}</Quiet>}
       <View style={[styles.card, { borderColor: display.line }]}>
         <Field label="Name" value={name} onChangeText={setName} placeholder={kindInfo(mark.kind).label} />
+        <Action label={styling ? "Done styling" : "Icon and color · " + pinStyle(mark).description}
+          tone="quiet" onPress={() => setStyling(!styling)} />
+        {styling && <>
+          <Quiet>Changing the icon keeps the same mark type and wind behavior.</Quiet>
+          <PinPicker mark={mark} onColor={color => onChange({color})}
+            onPick={icon => onChange({icon:icon.id === mark.kind ? null : icon.id})} />
+          <Action label="Reset icon and color" tone="quiet" onPress={() => onChange({icon:null,color:null})} />
+        </>}
         <Text style={styles.group}>TYPE</Text>
-        <Chips label="Type" value={mark.kind} onChange={(id) => { commit(); onChange({ kind: id }); }} options={KINDS.map((kind) => ({ id: kind.id, label: kind.label }))} />
+        <Chips label="Type" value={mark.kind} onChange={(id) => onChange({ kind: id, ...(name.trim() && name.trim() !== mark.name ? { name } : {}) })} options={KINDS.map((kind) => ({ id: kind.id, label: kind.label }))} />
       </View>
       {mark.kind === "stand" ? (
         coneFromThis
@@ -382,12 +465,13 @@ const styles = themedStyles((c) => ({
   body: { color: c.ink, fontSize: 16, lineHeight: 23 },
   card: { borderWidth: 1, borderColor: c.lineStrong, borderRadius: 14, backgroundColor: c.surface, padding: 12, gap: 6 },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  cardName: { color: c.ink, fontSize: 17, fontWeight: "700", flex: 1 },
+  cardName: { color: c.ink, fontSize: 17, fontWeight: "700", flexShrink: 1 },
   badge: { color: c.ink, fontSize: 12, fontWeight: "700", borderWidth: 1, borderColor: c.lineStrong, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 },
   badgeRisk: { borderColor: c.clay, borderWidth: 2 },
   group: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 1, marginTop: 6 },
-  kind: { flexGrow: 1, minWidth: 72, minHeight: 72, alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderColor: c.lineStrong, borderRadius: 14, backgroundColor: c.surface, padding: 8 },
-  kindText: { color: c.ink, fontWeight: "700", fontSize: 14 },
+  swatch: { flexDirection: "row", alignItems:"center", gap:6, minHeight:48, paddingHorizontal:8, maxWidth:"100%" },
+  kind: { flexGrow: 1, flexBasis: 88, maxWidth:"100%", minHeight: 72, alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderColor: c.lineStrong, borderRadius: 14, backgroundColor: c.surface, padding: 8 },
+  kindText: { flexShrink:1, textAlign:"center", color: c.ink, fontWeight: "700", fontSize: 14 },
   bar: { position: "absolute", left: 8, right: 8, bottom: 8, zIndex: 15, backgroundColor: c.bg, borderWidth: 1, borderColor: c.brass, borderRadius: 14, padding: 10, gap: 8 },
   barText: { color: c.ink, fontSize: 15, lineHeight: 21 },
   crosshair: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", zIndex: 12 },

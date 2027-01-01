@@ -25,7 +25,7 @@ Step by step, on the R14 build (067ff52):
 4. Contacts, trust, ratchet sessions and messages live in the sealed Online store and survive restarts.
 5. **Online** switch in People. It is off by default. Off means no socket opens. The status shows relays connected or what to do.
 6. Messages show **Held on this phone**, **Sent, not yet delivered** (a relay took it), or **Delivered** (their phone opened it and answered). **Test link** sends a link test that shows "answered" only when their phone replies.
-7. Hunt party members are copied into People once (the roster is kept). Party can add People contacts. Live updates also go over Online to verified contacts, and the last spot received shows under the member.
+7. Hunt party members are copied into People once (the roster is kept). Add verified People contacts to the party. Timed sharing sends recent GPS positions to selected contacts. Open Map → Hunt → Party to inspect each report and its age.
 8. A new key on this phone (reset or backup import) keeps contacts but clears their sessions and makes each one re-verify.
 
 ## Nearby (Bluetooth phone to phone), Disappearing, Practice (R15b, approved by Dana)
@@ -61,7 +61,7 @@ Use phones A and B, both on this build, both with internet (Wi-Fi or data).
 9. Force-close both apps and reopen them. Contacts are still **Verified**, the messages are still there, and Online is still on. Send "test 3" both ways.
 10. Turn on airplane mode on B, then send "test 4" from A. A shows Sent, not Delivered. Turn airplane mode off on B and open People. "test 4" arrives and A flips to **Delivered**.
 11. Negative test: on A, type a wrong number into an unverified contact. It must say the numbers do not match, and the contact must stay **Not verified**.
-12. Hunt party: on both, verify each other, hold a position in Map, and start a session on A with B picked. Within about 2 minutes B's party card under A shows "Their last spot: …".
+12. Hunt party — verify both ways and add each other to the roster. With fresh Map GPS on A, start a timed session for B. Check A’s numbered pin on B in Hunt and tap to focus. Stop A and confirm removal upon receipt. Repeat the [three-phone and disconnection checks](PHONE_HANDOFF.md).
 
 ### Nearby and Disappearing (two phones, Bluetooth, no internet)
 

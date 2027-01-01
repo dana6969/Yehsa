@@ -70,7 +70,7 @@ async function readExpoFix(Location) {
  * Foreground GPS watch. Consent false returns before any provider call.
  * Background permission is requested only when background is explicitly true.
  */
-export async function watchPlatformGps({ consent, background = false, onUpdate, Location: injected } = {}) {
+export async function watchPlatformGps({ consent, stationaryUpdates = false, background = false, onUpdate, Location: injected } = {}) {
   const plan = gpsWatchPlan({ consent, background });
   if (plan.watch !== true) {
     return { started: false, foreground: false, background: false, reason: plan.reason, stop() {} };
@@ -113,7 +113,7 @@ export async function watchPlatformGps({ consent, background = false, onUpdate, 
     subscription = await Location.watchPositionAsync({
       accuracy,
       timeInterval: 2000,
-      distanceInterval: 1
+      distanceInterval: stationaryUpdates ? 0 : 1
     }, (pos) => {
       if (typeof onUpdate === "function") onUpdate(pos?.coords ? { ...pos.coords, timestamp: pos.timestamp } : null);
     });
