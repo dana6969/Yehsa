@@ -121,3 +121,148 @@ test('An empty named catalog stays empty, including on PubMed',async()=>{
   assert.deepEqual(hosts,[host]);assert.equal(result.ok,false);assert.match(result.reason,/No matching records/);
  }
 });
+
+import storage from '@react-native-async-storage/async-storage';
+import {ACTIVITY_KEY,ACTIVITY_PROFILES,arrangeField} from './symbolic/activity_profile.js';
+import {initialGpsMap,grantGpsConsent,revokeGpsConsent,applyGpsSample} from './symbolic/gps_map.js';
+const tools=FIELD_GROUPS.flatMap(group=>group.tiles);
+
+test('Enter opens exact command and Field names, while questions stay in Ask',async()=>{
+ let action;
+ await render(CommandSheet,{onGo:item=>{action=item.id},onAsk:()=>{action='question'},onClose:()=>{}},async({tree})=>{
+  const input=tree.root.findByType('TextInput');
+  async function submit(value,expected){
+   action=null;
+   await act(async()=>input.props.onChangeText(value));
+   await act(async()=>input.props.onSubmitEditing());
+   assert.equal(action,expected,value);
+  }
+  for(const item of DESTINATIONS) await submit(' '+item.label.toUpperCase().replaceAll(' ','   ')+' ',item.id);
+  const sharedRoutes={connect:'people',packs:'mappacks'};
+  for(const item of tools) await submit(item.label,sharedRoutes[item.id] || item.id);
+  for(const q of ['Where is the map','First aid?','Map？','Map؟','¿Cómo estás?','天気は？','هل أنت هنا؟']) await submit(q,'question');
+ });
+});
+
+test('Every tool can be selected without launching it, cleared, and restored after reopening',async()=>{
+ await storage.clear();
+ await storage.setItem(ACTIVITY_KEY,'custom');
+ const props={waypoints:[],mapPacks:[],onEmergency:()=>assert.fail('Emergency opened')};
+ const visit=check=>render(FieldPane,props,check);
+ await visit(async({press,buttons,text})=>{
+  assert.match(text(),/Tap Edit favorites/);
+  await press('Edit favorites');
+  const boxes=()=>buttons().filter(row=>row.props.accessibilityRole==='checkbox');
+  assert.equal(boxes().length,tools.length);
+  for(const tile of tools) await press(tile.label);
+  assert.ok(boxes().every(row=>row.props.accessibilityState.checked));
+  await press('Done');
+  for(const tile of tools) assert.ok(buttons().some(row=>row.props.accessibilityLabel===tile.label),tile.label);
+ });
+ await storage.setItem(ACTIVITY_KEY,'everyday');
+ await visit(async({press,buttons})=>{
+  await press('Edit favorites');
+  assert.equal(buttons().filter(row=>row.props.accessibilityState?.checked).length,tools.length);
+  for(const tile of tools) await press(tile.label);
+  await press('Done');
+ });
+ await visit(async({press,text})=>{
+  assert.match(text(),/Tap Edit favorites/);
+  await press('Edit favorites');
+  await press('Use profile suggestions');
+  await press('Done');
+  assert.doesNotMatch(text(),/Tap Edit favorites/);
+ });
+ await storage.clear();
+});
+
+test('All profiles preserve every category and tool across shortcut pairs and collapsed states',()=>{
+ let count=0;
+ const groups=FIELD_GROUPS;
+ const original=new Map(groups.map(group=>[group.id,group.tiles]));
+ for(const profile of ACTIVITY_PROFILES){
+  for(let mask=0;mask<2**groups.length;mask++){
+   const collapsed=Object.fromEntries(groups.map((g,i)=>[g.id,Boolean(mask & (1<<i))]));
+   for(const first of tools) for(const second of [null,...tools]){
+    const favorites=second?[first.id,second.id]:[first.id];
+    const home=arrangeField({groups,profileId:profile.id,collapsed,favorites});
+    assert.equal(home.profile.id,profile.id);
+    assert.equal(home.toolCount,tools.length);
+    assert.equal(new Set(home.sections.map(s=>s.id)).size,groups.length);
+    for(const group of home.sections){
+     assert.equal(group.tiles,original.get(group.id));
+     assert.equal(group.collapsed,collapsed[group.id]);
+    }
+    assert.equal(home.favorites[0],first);
+    assert.equal(home.favorites.length,second && first!==second?2:1);
+    if(second && first!==second) assert.equal(home.favorites[1],second);
+    count++;
+   }
+  }
+ }
+ console.log('Field arrangements',count);
+ assert.ok(count>=430848);
+});
+
+test('GPS consent and freshness every hour of a leap year across hemispheres',()=>{
+ let count=0;
+ for(let hour=0;hour<366*24;hour++){
+  const now=Date.UTC(2028,0,1,hour);
+  const sample={latitude:hour%181-90,longitude:hour%361-180,accuracy:8,timestamp:now};
+  const off=initialGpsMap(),on=grantGpsConsent(off);
+  const fresh=applyGpsSample(on,sample,now);
+  for(const [session,status] of [[applyGpsSample(off,sample,now),'off'],[fresh,'locked'],
+    [applyGpsSample(on,sample,now+15000),'searching'],[applyGpsSample(revokeGpsConsent(fresh),sample,now),'off']]){
+   assert.equal(session.status,status);
+   assert.equal(session.shared,false);
+   if(status==='locked'){
+    assert.equal(session.fix.latitude,sample.latitude);
+    assert.equal(session.fix.longitude,sample.longitude);
+   }else assert.equal(session.fix,null);
+   count++;
+  }
+ }
+ assert.equal(count,35136);
+});
+
+test('Offline catalog searches send nothing and identify the connection problem',async()=>{
+ for(const source of ['Library of Congress','PubMed']){
+  const result=await findDocuments({intent:documentIntent('download '+source+': public records'),fetchImpl:null});
+  assert.equal(result.offline,true);
+  assert.equal(result.sent,'');
+  assert.deepEqual(result.candidates,[]);
+ }
+});
+
+import {profileOf,preferredMode} from './symbolic/converse/profile.js';
+import {searchSettings} from './src/phone/nav_model.js';
+
+test('Names in different scripts preserve spelling and do not select a support style',()=>{
+ for(const user of ["O’Connor","Ana-María","Zoë","李","あき","نور","Иван","निशा","שי","은지","A\u0301ine",""]){
+  const profile=profileOf({user});
+  assert.equal(profile.user,user);
+  assert.equal(preferredMode(profile,"work"),'ask');
+  assert.equal(profile.learning,false);
+ }
+ assert.deepEqual(searchSettings('líbrary'),searchSettings('library'));
+ for(const query of ['地','地图','موقع','карта']) assert.deepEqual(searchSettings(query),[]);
+});
+
+test('Each activity exposes Library and every Field category even with invalid saved preferences',async()=>{
+ try {
+  for(const profile of ACTIVITY_PROFILES){
+   await storage.setItem(ACTIVITY_KEY,profile.id);
+   await storage.setItem('yehsa.field.favorites.v1','{"invalid":true}');
+   await storage.setItem('yehsa.field.collapsed.v1','null');
+   for(const group of FIELD_GROUPS){
+    await render(FieldPane,{waypoints:[],mapPacks:[]},async({buttons,press})=>{
+     const labels=()=>buttons().map(row=>row.props.accessibilityLabel);
+     assert.ok(labels().includes('Activity, '+profile.label));
+     assert.ok(labels().includes('Library'));
+     await press(group.label);
+     for(const tile of group.tiles) assert.ok(labels().includes(tile.label),profile.id+' '+tile.id);
+    });
+   }
+  }
+ } finally {await storage.clear();}
+});

@@ -116,8 +116,13 @@ export const SETTINGS_ITEMS = SETTINGS_CATEGORIES.flatMap((cat) => cat.items.map
 export const MORE_ITEMS = SETTINGS_ITEMS;
 
 const SEARCH_STOP = new Set(["the", "and", "my", "to", "of", "for", "an", "in", "on", "settings", "setting", "open", "show", "me"]);
+function searchText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().trim().replace(/\s+/g, " ");
+}
+
 function settingsWords(text) {
-  return String(text || "").toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9 -]+/g, " ").split(/[\s-]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+  return searchText(text).replace(/[–—’“”·]/g, " ").replace(/[^a-z0-9 \u0080-\uffff-]+/g, " ").split(/[\s-]+/).filter((w) => (w.length > 1 || /[^\x00-\x7f]/.test(w)) && !SEARCH_STOP.has(w));
 }
 
 /**
@@ -323,7 +328,7 @@ const FIELD_COMMANDS = [
   ["connect","Connect messages","messages people"],
   ["radio","Weather radio","radio weather"],
   ["kit","Kit","pack checklist expiry"],
-  ["packs","Map packs and areas","map download offline area"]
+  ["packs","Offline map packs","map download offline area"]
 ].map(([id,label,words]) => ({id,label,words,kind:"tab",target:"field",tile:id}));
 const known = new Map([...BASE_DESTINATIONS,...FIELD_COMMANDS].map(d=>[d.id,d]));
 const settingCommands = SETTINGS_ITEMS.filter(item=>item.go).flatMap(item=>{
@@ -338,12 +343,26 @@ const settingCommands = SETTINGS_ITEMS.filter(item=>item.go).flatMap(item=>{
 });
 export const DESTINATIONS = [...BASE_DESTINATIONS,...FIELD_COMMANDS,...settingCommands];
 
+// Field uses shorter titles than the command list. Accept either title.
+const fieldAliases = {
+  map: "Map, waypoints and routes", wind: "Wind", marks: "Marks",
+  dressing: "Field dressing", "first-aid": "First aid", identify: "Identify",
+  pictures: "Pictures guide", satsos: "Satellite SOS", radio: "Radio",
+  scan: "Scan and pairing", downloads: "Downloads"
+};
+const exactCommands = new Map(DESTINATIONS.map(item => [searchText(item.label), item]));
+for (const item of DESTINATIONS) {
+  if (fieldAliases[item.id]) exactCommands.set(searchText(fieldAliases[item.id]), item);
+}
+
 export function filterDestinations(query, limit = 6) {
-  const text = String(query || "").toLowerCase().trim();
+  const text = searchText(query);
   if (!text) return DESTINATIONS.slice(0, limit);
+  const exact = exactCommands.get(text);
   const parts = text.split(/\s+/).filter(Boolean);
   const scored = DESTINATIONS.map((item) => {
-    const hay = `${item.label.toLowerCase()} ${item.words}`;
+    if (item === exact) return { item, score: Infinity };
+    const hay = searchText(`${item.label} ${item.words}`);
     let score = 0;
     for (const part of parts) {
       if (item.label.toLowerCase().startsWith(part)) score += 3;
@@ -367,7 +386,9 @@ export function destinationActions(destination) {
 export function looksLikeQuestion(query) {
   const text = String(query || "").trim();
   if (!text) return false;
-  if (/\?$/.test(text)) return true;
+  if (/[?？؟]$/.test(text)) return true;
+  const normalized = searchText(text);
+  if (exactCommands.has(normalized)) return false;
   if (text.split(/\s+/).length >= 3) return true;
   return /^(how|what|why|when|where|which|who|can|should|is|are|do|does)\b/i.test(text);
 }

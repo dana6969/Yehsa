@@ -20,7 +20,7 @@ export function activityProfile(id) {
  * Favorites first, then every group. The lead group of the profile is listed first.
  * Collapsed groups keep their header. No tile is removed.
  */
-export function arrangeField({ groups, profileId = "everyday", favorites = [], collapsed = {} }) {
+export function arrangeField({ groups, profileId = "everyday", favorites = null, collapsed = {} }) {
   const profile = activityProfile(profileId);
   const sections = [...(groups || [])];
   if (profile.leadGroup) {
@@ -30,7 +30,8 @@ export function arrangeField({ groups, profileId = "everyday", favorites = [], c
   for (const group of groups || []) {
     for (const tile of group.tiles || []) byId.set(tile.id, tile);
   }
-  const chosen = (favorites && favorites.length ? favorites : profile.suggest) || [];
+  // A saved empty list means the person deliberately cleared Quick access.
+  const chosen = Array.isArray(favorites) ? favorites : profile.suggest;
   const seen = new Set();
   const favTiles = [];
   for (const id of chosen) {
@@ -44,7 +45,7 @@ export function arrangeField({ groups, profileId = "everyday", favorites = [], c
     favorites: favTiles,
     sections: sections.map((group) => ({
       ...group,
-      collapsed: collapsed[group.id] === true,
+      collapsed: collapsed?.[group.id] === true,
       tiles: group.tiles || []
     })),
     toolCount: byId.size

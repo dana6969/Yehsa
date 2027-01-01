@@ -15,7 +15,7 @@ import RadioScreen from "./RadioScreen.js";
 import LibraryScreen from "./LibraryScreen.js";
 import { Action, Field, Quiet, ScreenHeader, colors, tokens, useDisplay, themedStyles } from "./ui.js";
 import { useBackLayer } from "./back_layers.js";
-import { ACTIVITY_KEY, ACTIVITY_PROFILES, arrangeField, toggleCollapsed, toggleFavorite } from "../../symbolic/activity_profile.js";
+import { ACTIVITY_KEY, ACTIVITY_PROFILES, arrangeField, toggleFavorite } from "../../symbolic/activity_profile.js";
 
 const FAVORITES_KEY = "yehsa.field.favorites.v1";
 const COLLAPSED_KEY = "yehsa.field.collapsed.v1";
@@ -145,24 +145,27 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
   };
   const [guideSymbol, setGuideSymbol] = useState("");
   const [profileId, setProfileId] = useState("everyday");
-  const [favorites, setFavorites] = useState([]);
+  const [favorites, setFavorites] = useState(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [collapsed, setCollapsed] = useState({});
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingFav, setEditingFav] = useState(false);
   useEffect(() => {
-    AsyncStorage.getItem(ACTIVITY_KEY).then((raw) => { if (raw) setProfileId(raw); }).catch(() => {});
-    AsyncStorage.getItem(FAVORITES_KEY).then((raw) => { if (raw) setFavorites(JSON.parse(raw)); }).catch(() => {});
-    AsyncStorage.getItem(COLLAPSED_KEY).then((raw) => { if (raw) setCollapsed(JSON.parse(raw)); }).catch(() => {});
+    AsyncStorage.getItem(ACTIVITY_KEY).then((raw) => { if (ACTIVITY_PROFILES.some(p => p.id === raw)) setProfileId(raw); }).catch(() => {});
+    AsyncStorage.getItem(FAVORITES_KEY).then((raw) => { const ids = JSON.parse(raw); if (Array.isArray(ids)) setFavorites(ids); }).catch(() => {});
+    AsyncStorage.getItem(COLLAPSED_KEY).then((raw) => { const value = JSON.parse(raw); if (value && typeof value === "object") setCollapsed(value); }).catch(() => {});
   }, []);
   const home = arrangeField({ groups: FIELD_GROUPS, profileId, favorites, collapsed });
   // A sighting mark on the Hunt map opens Sightings with its spot and time filled in.
   const [sightingPrefill, setSightingPrefill] = useState(null);
   useEffect(() => {
     if (openRequest?.tile) {
+      setEditingFav(false);
       setSightingPrefill(openRequest.tile === "sightings" && openRequest.prefill ? { ...openRequest.prefill, requestId: openRequest.id } : null);
       setOpen(openRequest.tile);
     }
   }, [openRequest?.id]);
+  useBackLayer(editingFav, () => setEditingFav(false));
   useBackLayer(open != null, () => setOpen(null));
   const close = () => {
     setOpen(null);
@@ -249,6 +252,43 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
     );
   }
 
+  if (editingFav) {
+    const selected = home.favorites.map(tile => tile.id);
+    const done = () => setEditingFav(false);
+    const save = (ids) => {
+      setFavorites(ids);
+      setSaveFailed(false);
+      const write = ids === null ? AsyncStorage.removeItem(FAVORITES_KEY)
+        : AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(ids));
+      write.catch(() => setSaveFailed(true));
+    };
+    return (
+      <ScrollView key="favorites" contentContainerStyle={styles.scroll}>
+        <ScreenHeader title="Edit favorites" onBack={done} backLabel="Field" />
+        <Quiet>Choose tools for Quick access across all activities. Every tool stays in its category.</Quiet>
+        <Action label="Use profile suggestions" onPress={() => save(null)} />
+        {saveFailed && <Quiet>Could not save favorites on this device.</Quiet>}
+        {home.sections.map(group => (
+          <View key={group.id} style={styles.catList}>
+            <Text accessibilityRole="header" style={styles.groupLabel}>{group.label}</Text>
+            {group.tiles.map(tile => {
+              const checked = selected.includes(tile.id);
+              return (
+                <Pressable key={tile.id} accessibilityRole="checkbox" accessibilityLabel={tile.label}
+                  accessibilityState={{ checked }} style={styles.toolRow}
+                  onPress={() => save(toggleFavorite(selected, tile.id))}>
+                  <Ionicons name={checked ? "checkbox" : "square-outline"} size={24} color={colors.brass} />
+                  <Text style={styles.catLabel}>{tile.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+        <Action label="Done" onPress={done} />
+      </ScrollView>
+    );
+  }
+
   const profile = ACTIVITY_PROFILES.find((item) => item.id === profileId) || ACTIVITY_PROFILES[0];
   const profilePill = (
     <Pressable accessibilityRole="button" accessibilityLabel={`Activity, ${profile.label}`} accessibilityHint="One list of Everyday, Hunting, Hiking, Survival, Research, and Custom. It does not turn tools off." onPress={() => setProfileOpen((value) => !value)} style={styles.dropdown}>
@@ -272,17 +312,15 @@ export default function FieldPane({ position, mapPacks, waypoints, onEmergency, 
       <LibraryCard onPress={() => setOpen("library")} />
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={styles.quickTitle}>Quick access</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit favorites" onPress={() => setEditingFav((value) => !value)} style={styles.editFav}>
-          <Text style={styles.editFavText}>{editingFav ? "Done" : "Edit favorites"}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit favorites" onPress={() => setEditingFav(true)} style={styles.editFav}>
+          <Text style={styles.editFavText}>Edit favorites</Text>
         </Pressable>
       </View>
+      {saveFailed && <Quiet>Could not save favorites on this device.</Quiet>}
+      {!home.favorites.length && <Quiet>Tap Edit favorites to choose your shortcuts.</Quiet>}
       <View style={styles.grid}>
-        {home.favorites.slice(0, 4).map((tile) => (
-          <Tile key={tile.id} tile={tile} onPress={() => setOpen(tile.id)} onFavorite={editingFav ? () => {
-            const next = toggleFavorite(favorites.length ? favorites : home.favorites.map((item) => item.id), tile.id);
-            setFavorites(next);
-            AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(next)).catch(() => {});
-          } : null} favorite={favorites.includes(tile.id)} />
+        {home.favorites.map(tile => (
+          <Tile key={tile.id} tile={tile} onPress={() => setOpen(tile.id)} />
         ))}
       </View>
       <Text style={styles.groupLabel}>Tool categories</Text>
@@ -317,7 +355,7 @@ function LibraryCard({ onPress }) {
   );
 }
 
-function Tile({ tile, onPress, favorite = false, onFavorite }) {
+function Tile({ tile, onPress }) {
   const display = useDisplay();
   const windowSize = useWindowDimensions();
   const layout = textLayout(windowSize.width, windowSize.fontScale, display.scale);
@@ -331,11 +369,6 @@ function Tile({ tile, onPress, favorite = false, onFavorite }) {
     >
       <View style={styles.tileTop}>
         <Ionicons name={tile.icon} size={24} color={colors.ink} />
-        {onFavorite ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={favorite ? `Remove ${tile.label} from favorites` : `Add ${tile.label} to favorites`} onPress={onFavorite} hitSlop={8} style={styles.star}>
-            <Ionicons name={favorite ? "star" : "star-outline"} size={18} color={colors.brassText} />
-          </Pressable>
-        ) : null}
       </View>
       <Text style={[styles.tileLabel, { fontSize: display.size(15), textAlign: "center" }]}>{tile.label}</Text>
     </Pressable>
@@ -482,7 +515,6 @@ const styles = themedStyles((colors) => ({
   profileChipOn: { backgroundColor: colors.brass, borderColor: colors.brass },
   profileText: { color: colors.ink, fontSize: 14, fontWeight: "600" },
   profileTextOn: { color: colors.brassInk },
-  star: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
   tileTop: { gap: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   morseCard: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.lineStrong, borderRadius: 16, padding: 14, gap: 6 },
   morseExplain: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, marginTop: 8 },
