@@ -378,6 +378,27 @@ test("Hunt displays two verified senders, movement, delayed reports and early st
   assert.equal(pins().length,0);
 });
 
+test("a party fix still arrives when the sender clock is a few seconds ahead", async () => {
+  const net = createFakeRelayNetwork();
+  const senderClock = { t: 1_800_000_000_000 };
+  const viewerClock = { t: senderClock.t - 20000 };
+  const a = phone(net, "Alice", senderClock);
+  const b = phone(net, "Bob", viewerClock);
+  const { aId, bId } = await pair(a, b);
+  await a.channel.verify(aId, a.channel.state().contacts[aId].safety);
+  await b.channel.verify(bId, b.channel.state().contacts[bId].safety);
+  await online(a, b);
+  assert.equal((await a.channel.shareLocation([aId], { latitude: 44.2, longitude: -69.1, at: senderClock.t }, senderClock.t + 120000)).queued, 1);
+  await tick();
+  await tick();
+  assert.equal(b.channel.state().contacts[bId].location.latitude, 44.2);
+  const sent = await a.channel.send(aId, "still here");
+  assert.equal(sent.ok, true);
+  await tick();
+  await tick();
+  assert.equal(b.channel.state().contacts[bId].messages.at(-1).text, "still here");
+});
+
 test("Stopping with the link down drops a queued party position before reconnecting", async()=>{
   const net=createFakeRelayNetwork(), clock={t:1800000000000};
   const a=phone(net,"Sender",clock), b=phone(net,"Viewer",clock);

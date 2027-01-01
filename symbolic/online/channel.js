@@ -335,7 +335,8 @@ export function createChannel({ me: initialMe, state: initialState, persist = as
     }
     if (body.t === "loc" || body.t === "loc-stop") {
       if (!contact.verified || contact.keyChanged || contact.revoked) return "unverified";
-      if (!Number.isFinite(body.ts) || body.ts > t + 5000 || t - body.ts > LOCATION_MAX_AGE_MS ||
+      // Allow a minute of clock skew so a mixed R19.3/R19.4 pair can still share a fix.
+      if (!Number.isFinite(body.ts) || body.ts > t + 60000 || t - body.ts > LOCATION_MAX_AGE_MS ||
           body.ts <= (contact.locationStoppedAt || 0) || body.ts < (contact.location?.at || 0)) return "stale";
       if (body.t === "loc-stop") {
         contact.locationStoppedAt = body.ts;

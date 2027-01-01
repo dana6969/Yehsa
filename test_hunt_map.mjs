@@ -392,8 +392,9 @@ test("Only verified, matching party identities get positions and only from fresh
   assert.equal(partyContact({...member,verified:false},[contact]),null);
   for(const patch of [{verified:false},{keyChanged:true},{revoked:true},{signPublic:"wrong"},{boxPublic:"wrong"},{location:null}])
     assert.equal(visible(patch).length,0);
-  for(const patch of [{latitude:null},{longitude:181},{at:T+1},{exp:T}])
+  for(const patch of [{latitude:null},{longitude:181},{at:T+60001},{exp:T}])
     assert.equal(visible({location:{...contact.location,...patch}}).length,0);
+  assert.equal(visible({location:{...contact.location,at:T+20000}})[0].word,"0s ago");
   assert.equal(visible()[0].name,"Sam");
   assert.equal(visible({},T+75000)[0].stale,true);
   assert.equal(visible({},T+PARTY_TTL).length,0);

@@ -31,7 +31,17 @@ export function usePartyTicker({ position }) {
       const roster = getHunt().roster;
       if (!roster?.session || roster.session.stopped || inFlight) return;
       const ticked = tickSession(roster);
-      if (ticked !== roster) { setHunt("roster", ticked); return; }
+      if (ticked !== roster) {
+        setHunt("roster", ticked);
+        if (ticked.session?.stopped) {
+          const online = onlineSnapshot();
+          const contacts = Object.values(online.state?.contacts || {});
+          const ids = roster.members.filter(m => roster.session.memberIds.includes(m.id))
+            .map(m => partyContact(m, contacts)?.id).filter(Boolean);
+          if (ids.length) online.channel?.stopLocations(ids).catch(() => {});
+        }
+        return;
+      }
       const fix = partyFix(latest.current);
       const online = onlineSnapshot();
       if (!fix || !dueForUpdate(roster) || !online.channel || !(online.state?.enabled || online.nearby?.running)) return;

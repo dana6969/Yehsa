@@ -17,13 +17,14 @@ export function partyPins(roster, contacts, now = Date.now()) {
         !Number.isFinite(spot.latitude) || Math.abs(spot.latitude) > 90 ||
         !Number.isFinite(spot.longitude) || Math.abs(spot.longitude) > 180) continue;
     const age = now - spot.at;
-    if (age < 0 || age >= PARTY_TTL) continue;
+    // A sender clock up to a minute ahead still counts as a current report.
+    if (age < -60000 || age >= PARTY_TTL) continue;
     const stale = age >= RECENT_MS;
     pins.push({
       id: "hunter-" + member.id, memberId: member.id, kind: "party", fromParty: true,
       name: member.name, number: index + 1, age, stale, at: spot.at, exp: spot.exp,
       latitude: spot.latitude, longitude: spot.longitude,
-      word: (stale ? "Last seen " : "") + Math.floor(age / 1000) + "s ago"
+      word: (stale ? "Last seen " : "") + Math.floor(Math.max(0, age) / 1000) + "s ago"
     });
   }
   return pins;
