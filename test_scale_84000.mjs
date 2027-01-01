@@ -10,18 +10,20 @@ import { threadScrollState } from "./symbolic/connect_view.js";
 import { inferPremises } from "./symbolic/converse/premises.js";
 import { sourcePlan, parseLoc, parseEuropePmc } from "./symbolic/docs/doc_sources.js";
 import { documentIntent } from "./symbolic/docs/doc_find.js";
-const N = 7000;
+const extended = process.env.npm_lifecycle_event === "test:extended" || process.env.YEHSA_EXTENDED === "1";
+const N = extended ? 70000 : 7000;
+let completed = 0;
 const families = [];
 function family(name, fn) {
   families.push(name);
   test(`${name} — ${N} generated cases`, () => {
     for (let i = 0; i < N; i++) {
-      try { fn(i); } catch (err) { throw new Error(`${name} case ${i}: ${err.message}`, { cause: err }); }
+      try { fn(i); completed++; } catch (err) { throw new Error(`${name} case ${i}: ${err.message}`, { cause: err }); }
     }
   });
 }
 const now = 1_800_000_000_000;
-const point = i => ({ latitude: -80 + (i % 1600) / 10, longitude: -175 + (i * 37 % 3500) / 10 });
+const point = i => ({ latitude: -80 + (i % 16000) / 100, longitude: -175 + (i * 37 % 35000) / 100 });
 const wrap = x => ((x + 180) % 360 + 360) % 360 - 180;
 const approximate = (actual, expected, tolerance = 1e-7) =>
   assert.ok(Number.isFinite(actual) && Math.abs(actual - expected) <= tolerance, `expected ${expected}, got ${actual}`);
@@ -38,20 +40,20 @@ family("offline units", i => {
   assert.equal(numbers.at(-1), value * 1000);
 });
 family("great-circle meridian distances", i => {
-  const lat = -80 + i * 0.01;
+  const lat = -80 + i * (extended ? 0.002 : 0.01);
   const step = (i % 79 + 1) * 0.1;
   const lon = i % 360 - 180;
   approximate(haversineKm({latitude:lat,longitude:lon},{latitude:lat+step,longitude:lon}), EARTH_RADIUS_KM * step * Math.PI / 180);
 });
 family("equator destination and date line", i => {
-  const lon = -179.99 + i * 0.05, delta = (i % 89 + 1) * 0.6;
+  const lon = -179.99 + i * (extended ? 0.005 : 0.05), delta = (i % 89 + 1) * 0.6;
   const east = i % 2 === 0, bearing = east ? 90 : 270;
   const got = destinationPoint({latitude:0,longitude:lon},bearing,EARTH_RADIUS_KM * delta * Math.PI / 180);
   approximate(got.latitude, 0);
   approximate(wrap(got.longitude), wrap(lon + (east ? delta : -delta)));
 });
 family("location consent and fresh readings", i => {
-  const fix = {...point(i), accuracy:i % 100 + 1, timestamp:now - i};
+  const fix = {...point(i), accuracy:i % 100 + 1, timestamp:now - (i % 15000)};
   assert.ok(decideExpoReading(fix,now).fix);
   assert.equal(applyGpsSample(initialGpsMap(),fix,now).fix,null);
   assert.equal(applyGpsSample(grantGpsConsent(initialGpsMap()),fix,now).status,"locked");
@@ -105,4 +107,8 @@ family("missing premises and contradictory facts", i => {
   assert.equal(result?.deductions.length,0);
   assert.ok(result.possible.length || result.constraints.length);
 });
-test("the complete generated matrix is 84,000 cases",()=>assert.equal(families.length*N,84000));
+test("all generated cases executed",()=>{
+  assert.equal(families.length,12);
+  assert.equal(completed, extended ? 840000 : 84000);
+  console.log("Completed", completed, "generated cases");
+});

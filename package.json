@@ -37,6 +37,7 @@
     "meaning:index": "node symbolic/tools/build_meaning_index.mjs",
     "test:meaning": "node --test --test-concurrency=1 test_meaning_matcher.mjs",
     "camera:eval": "node eval/camera_id/report.mjs",
+    "test:extended": "node --import ./test_register_hooks.mjs --test --test-concurrency=1 test_scale_84000.mjs test_extended_phone.mjs test_text_layout.mjs",
     "test:scale": "node --test test_scale_84000.mjs test_r193_handoff.mjs && node --import ./test_register_hooks.mjs --test test_text_layout.mjs",
     "licenses:collect": "node scripts/build_license_inventory.mjs"
   },

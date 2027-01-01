@@ -125,11 +125,17 @@ export function documentQuery(intent) {
   return `${q} pdf`;
 }
 
+function selectedCatalog(steps) {
+  return steps.length === 1 && ["loc", "europepmc"].includes(steps[0].id) ? steps[0] : null;
+}
+
 /** The line Ask shows before a document search starts. */
 // R17b: with record sources, every source and the exact words it gets are listed (doc_sources.js
 // sourcePlan is the one list; findDocuments asks exactly those addresses).
 export function docSearchNotice(intent) {
   const steps = sourcePlan(intent);
+  const catalog = selectedCatalog(steps);
+  if (catalog) return `Searching ${catalog.name} for “${catalog.term}”. No general web search.`;
   if (!steps.length) return `Searching for documents. Only the words "${documentQuery(intent)}" leave this phone.`;
   return `Searching original records first, then the web. Only these words leave this phone: ${planWords(steps).join("; ")}; "${documentQuery(intent)}" to a web search.`;
 }
@@ -374,14 +380,16 @@ export function findDisclosure(sent, engineName) {
  * Returns { ok, sent, engine, candidates: [{ id, url, title, site, format, size, modified, tooBig, line }], disclosure, tried, offline, reason }.
  */
 export async function findDocuments({ fetchImpl, intent, maxCandidates = MAX_CANDIDATES }) {
-  const sent = documentQuery(intent);
   if (typeof fetchImpl !== "function") return { ok: false, offline: true, sent: "", candidates: [], reason: "I'm offline, so I can't search for documents right now. Nothing was sent." };
   // R17b: the original-record sources and the web search are asked at the same time; the records
   // are ranked first (rankDocResults sourceBonus, filterByTitle).
   const steps = sourcePlan(intent);
+  const catalog = selectedCatalog(steps);
+  const sent = catalog ? catalog.term : documentQuery(intent);
+  if (catalog) intent = { ...intent, query: sent };
   const [records, web] = await Promise.all([
     steps.length ? askRecordSources({ fetchImpl, steps }) : { results: [], tried: [] },
-    searchWeb({ fetchImpl, query: sent })
+    catalog ? { ok: false, results: [], tried: [] } : searchWeb({ fetchImpl, query: sent })
   ]);
   const search = { ...web, ok: web.ok || records.results.length > 0, results: [...records.results, ...(web.results || [])], tried: [...records.tried, ...web.tried] };
   const sources = steps.map((s) => ({ source: s.id, name: s.name, term: s.term, urls: s.urls }));
@@ -394,10 +402,13 @@ export async function findDocuments({ fetchImpl, intent, maxCandidates = MAX_CAN
       candidates: [],
       tried: search.tried,
       sources,
-      reason: reached ? `I searched for "${sent}" and found no documents. Try other words, like the exact title or number.` : "I couldn't reach the internet, so I can't search for documents right now."
+      reason: catalog ? (records.tried[0]?.reason === "No records."
+        ? `No matching records in ${catalog.name} for “${sent}”. Try a different title or author.`
+        : `I couldn't get a response I could use from ${catalog.name}. Try again later.`)
+        : reached ? `I searched for "${sent}" and found no documents. Try other words, like the exact title or number.` : "I couldn't reach the internet, so I can't search for documents right now."
     };
   }
-  const strict = isTitleQuery(intent.query, { book: Boolean(intent.book) });
+  const strict = !catalog && isTitleQuery(intent.query, { book: Boolean(intent.book) });
   // R17b: record-source rows and web rows each get their own places, so twenty catalog hits never
   // push the agency's own page from the web results out before it is checked.
   const allRanked = rankDocResults(search.results, intent.query);
@@ -454,7 +465,7 @@ export async function findDocuments({ fetchImpl, intent, maxCandidates = MAX_CAN
     row.line = candidateLine(row);
     candidates.push(row);
   });
-  const filing = intent.filing || parseFilingQuery(intent.query);
+  const filing = catalog ? null : intent.filing || parseFilingQuery(intent.query);
   const filingKeys = filing && (filing.caseNumber || filing.docket || filing.parties || filing.court || filing.filed);
   if (filingKeys) {
     for (const row of candidates) {
@@ -486,7 +497,7 @@ export async function findDocuments({ fetchImpl, intent, maxCandidates = MAX_CAN
     tried: search.tried,
     filing: filingKeys ? filing : null,
     sources,
-    disclosure: steps.length
+    disclosure: catalog ? `Searched ${catalog.name} for “${sent}”. For a broader search, leave out the catalog name.` : steps.length
       ? `Only these words left this phone: ${planWords(steps).join("; ")}; "${sent}" to ${search.engine ? `${search.engine.name} search` : "a web search"}. Each link was then asked for its type and size by its own address. Nothing downloads until you tap one.`
       : findDisclosure(sent, search.engine ? `${search.engine.name} search` : null),
     reason

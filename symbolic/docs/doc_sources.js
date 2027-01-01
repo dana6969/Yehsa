@@ -90,6 +90,18 @@ export function sourcePlan(intent) {
     // parts: the pieces of term that the address carries (a cite is sent as /5/552, an ISBN as digits).
     if (!steps.some((s) => s.id === id && s.term === term)) steps.push({ id, name: SRC[id], term, urls, parts: term ? [term] : [], ...extra });
   };
+  // Explicit catalog selection: no account, no bulk automatic searches, only cleaned words.
+  const loc = scrubbed.match(/^(?:the )?library of congress\s*[:–-]?\s+(.+)$/i);
+  const pmc = scrubbed.match(/^(?:europe pmc|pubmed|biomedical research)\s*[:–-]?\s+(.+)$/i);
+  if (loc) {
+    const term = loc[1].trim().slice(0, 120);
+    add("loc", term, [`https://www.loc.gov/search/?fo=json&c=8&q=${encodeURIComponent(term)}`]);
+  }
+  if (pmc) {
+    const term = pmc[1].trim().slice(0, 120);
+    add("europepmc", term, [`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=8&query=${encodeURIComponent(term)}`]);
+  }
+  if (steps.length) return steps; // A named catalog takes precedence over identifiers.
   for (const span of identifierSpans(scrubbed)) {
     const t = span.text;
     if (span.kind === "dashed" && RIF.test(t)) add("jfk", t, JFK_RELEASES.map((r) => `https://www.archives.gov/files/research/jfk/releases/${r}/${t}.pdf`));
@@ -129,17 +141,6 @@ export function sourcePlan(intent) {
   const filing = intent?.filing || parseFilingQuery(intent?.query || "");
   if (filing?.caseNumber && scrubbed.includes(filing.caseNumber)) {
     add("courtlistener", filing.caseNumber, [`https://www.courtlistener.com/?q=${encodeURIComponent(`"${filing.caseNumber}"`)}&type=r`]);
-  }
-  // Explicit catalog selection: no account, no bulk automatic searches, only cleaned words.
-  const loc = scrubbed.match(/^(?:the )?library of congress\s*[:–-]?\s+(.+)$/i);
-  const pmc = scrubbed.match(/^(?:europe pmc|pubmed|biomedical research)\s*[:–-]?\s+(.+)$/i);
-  if (loc && !steps.length) {
-    const term = loc[1].trim().slice(0, 120);
-    add("loc", term, [`https://www.loc.gov/search/?fo=json&c=8&q=${encodeURIComponent(term)}`]);
-  }
-  if (pmc && !steps.length) {
-    const term = pmc[1].trim().slice(0, 120);
-    add("europepmc", term, [`https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=8&query=${encodeURIComponent(term)}`]);
   }
   // A title that reads as a record, with or without a number: the archives' own catalogs.
   if (!steps.length && looksArchival(scrubbed)) {
