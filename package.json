@@ -37,6 +37,7 @@
     "meaning:index": "node symbolic/tools/build_meaning_index.mjs",
     "test:meaning": "node --test --test-concurrency=1 test_meaning_matcher.mjs",
     "camera:eval": "node eval/camera_id/report.mjs",
+    "test:answers": "node --test test_million_answers.mjs",
     "test:extended": "node --import ./test_register_hooks.mjs --test --test-concurrency=1 test_scale_84000.mjs test_extended_phone.mjs test_text_layout.mjs",
     "test:scale": "node --test test_scale_84000.mjs test_r193_handoff.mjs && node --import ./test_register_hooks.mjs --test test_text_layout.mjs test_extended_phone.mjs",
     "licenses:collect": "node scripts/build_license_inventory.mjs"
@@ -75,6 +76,7 @@
     "fast-png": "^6.2.0",
     "fflate": "^0.8.3",
     "fzstd": "^0.1.1",
+    "llama.rn": "0.9.3",
     "maplibre-gl": "^5.6.1",
     "onnxruntime-react-native": "1.24.3",
     "pmtiles": "^3.2.0",

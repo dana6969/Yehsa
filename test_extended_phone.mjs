@@ -266,3 +266,57 @@ test('Each activity exposes Library and every Field category even with invalid s
   }
  } finally {await storage.clear();}
 });
+
+import OfflineChat from './src/phone/OfflineChat.js';
+import {offlineAnswer,verifyPack,MODEL_BYTES} from './symbolic/offline_chat.js';
+
+test('Private questions use only selected visible notes, with explicit install and removal',async()=>{
+ let ready=false,downloads=0,removed=0,cancelled=0;
+ const prompts=[];
+ const runtime={supported:true,installed:async()=>ready,
+   install:async()=>{downloads++;ready=true},remove:async()=>{removed++;ready=false},
+   generate:async messages=>{prompts.push(messages);throw new Error("unavailable")},
+   cancel:()=>{cancelled++}};
+ const store={notes:[{id:'a',title:'Key',text:'The key is in drawer 2.'},
+   {id:'b',title:'Spare',text:'Unselected private information.'},
+   {id:'c',title:'Hidden',hidden:true,text:'Hidden private information.'}]};
+ await render(OfflineChat,{runtime,store},async({press,text,tree})=>{
+   const ask=async q=>{
+     const input=tree.root.findAllByType('TextInput').find(n=>n.props.accessibilityLabel==='Offline question');
+     await act(async()=>input.props.onChangeText(q));
+     await press('Ask offline');
+   };
+   assert.equal(downloads,0);
+   assert.ok(!text().includes('Hidden'));
+   await press('Use note — Key');
+   await ask('Where is the key?');
+   assert.match(text(),/Saved note/);
+   await ask('What is 27 times 43?');
+   assert.match(text(),/1161/);
+   assert.equal(prompts.length,0);
+   await press('Download offline model');
+   assert.equal(downloads,1);
+   await ask('Describe the drawer.');
+   assert.equal(prompts.length,1);
+   assert.match(prompts[0][1].content,/drawer 2/);
+   assert.doesNotMatch(JSON.stringify(prompts),/private information/);
+   assert.match(text(),/Nothing was sent/);
+   await press('Remove offline model');
+   assert.equal(removed,0);
+   await press('Confirm removal of model only');
+   assert.equal(removed,1);
+   assert.match(text(),/drawer 2/);
+ });
+ assert.equal(cancelled,1);
+});
+
+test('Offline answers preserve decimal coordinates, avoid invented answers and reject incomplete packs',async()=>{
+ const no=()=>assert.fail('Unexpected model invocation');
+ const note='Camp is at 44.501, -69.247. Gate is locked.';
+ assert.equal((await offlineAnswer('Where is Camp?',note,no)).text,'Camp is at 44.501, -69.247.');
+ assert.equal((await offlineAnswer('What time is it?',null,no)).source,'Device clock');
+ assert.equal((await offlineAnswer('Read my note',note,no)).text,note);
+ assert.equal(await verifyPack(MODEL_BYTES-1,no),false);
+ assert.equal(await verifyPack(MODEL_BYTES,async()=>''),false);
+ await assert.rejects(offlineAnswer('Describe the night sky',null,async()=>' '),/no answer/);
+});

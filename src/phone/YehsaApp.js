@@ -83,6 +83,7 @@ import {
 } from "../../symbolic/model_link.js";
 import { sendToModel } from "./model_client.js";
 import { deleteModelKey, readModelKey, saveModelKey } from "./model_secrets.js";
+import OfflineChat from "./OfflineChat.js";
 import ModelsPane from "./ModelsPane.js";
 import BenchScreen from "./BenchScreen.js";
 import LearnedPane from "./LearnedPane.js";
@@ -768,8 +769,12 @@ export default function YehsaApp() {
             <DiagnosticsScreen onBack={popScreen} backLabel={back} />
           </View>
         ) : null}
+        <View {...pane("offlinechat")}>
+          {visible === "offlinechat" && <OfflineChat store={learned} onBack={popScreen} backLabel={back} />}
+        </View>
         <View {...pane("models")}>
           <ModelsPane
+            onOffline={() => openScreen("offlinechat")}
             onBack={popScreen}
             backLabel={back}
             settings={models}
@@ -1198,7 +1203,8 @@ function converseSnapshot() {
       return { ok: true, text: card.payload.text || "I had no calculation to keep.", undo: null };
     }
     if (card.type === "ask-model") {
-      const provider = (models?.providers || []).find((item) => item.id === card.payload.providerId) || selectedProvider(models);
+      const provider = (models?.providers || []).find((item) => item.id === card.payload.providerId);
+      if (!provider?.enabled) return { ok: false, text: "That model is no longer available. Nothing was sent.", undo: null };
       const apiKeyPromise = provider?.needsKey === false ? Promise.resolve("") : readModelKey(provider?.id);
       apiKeyPromise.then((apiKey) => sendToModel({
         provider,

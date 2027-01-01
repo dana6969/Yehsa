@@ -49,6 +49,7 @@ export const SETTINGS_CATEGORIES = [
     hint: "Helpers, optional models, learned notes, indexing",
     items: [
       { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
+      { id: "offlinechat", label: "Offline chat", hint: "Read your notes, calculate, or install a model for use without internet", words: "offline ai local private model llm airplane mode", go: { kind: "screen", screen: "offlinechat" } },
       { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
       { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
       { id: "memory", label: "Conversational memory", hint: "Inspect, correct, delete, or roll back what this phone learned", words: "conversational memory relations provenance rollback inspect delete correct lesson import", go: { kind: "screen", screen: "memory" } },
@@ -164,6 +165,7 @@ export const SCREEN_TITLES = {
   family: "Family card",
   location: "Location",
   models: "Models",
+  offlinechat: "Offline chat",
   learned: "Learned notes",
   memory: "Conversational memory",
   diagnostics: "Ask diagnostics",
