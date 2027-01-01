@@ -39,7 +39,7 @@ export default function CommandSheet({ onGo, onAsk, onClose }) {
               if (askFirst || matches.length === 0) onAsk(text);
               else onGo(matches[0]);
             }}
-            placeholder="Ask or go"
+            autoCorrect={false} placeholder="Ask or go"
             placeholderTextColor={colors.muted}
             returnKeyType="go"
             style={[styles.input, { fontSize: display.size(17) }]}
@@ -78,7 +78,7 @@ function Row({ icon, label, onPress, display }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.row, webPointer, pressed && { opacity: 0.82 }]}>
       <Ionicons name={icon} size={18} color={colors.brassText} />
-      <Text numberOfLines={2} style={[styles.rowText, { fontSize: display.size(16) }]}>{label}</Text>
+      <Text style={[styles.rowText, { fontSize: display.size(16) }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -100,6 +100,6 @@ const styles = themedStyles((colors) => ({
   input: { flex: 1, minHeight: 56, color: colors.ink },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   list: { paddingVertical: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 16 },
+  row: { paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 16 },
   rowText: { color: colors.ink, flex: 1 }
 }));

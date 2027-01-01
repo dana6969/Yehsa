@@ -23,7 +23,7 @@ function coneData(overlay) {
   return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring.map((p) => [p.longitude, p.latitude])] } };
 }
 
-const GLYPHS = { stand: "\u25A0", trail: "\u2505", bedding: "\u25B2", sighting: "S" };
+import { pinStyle } from "../../symbolic/hunt/pin_styles.js";
 
 // A mark pin in the browser preview: the kind's shape, the name, and the state word.
 // Meaning is in the words (At risk, Clear, Out of cone), never in color alone.
@@ -32,12 +32,14 @@ function markElement(mark, onPick) {
   el.type = "button";
   const word = mark.word ? ` \u00B7 ${mark.word}` : "";
   const risky = mark.state === "risk";
-  el.setAttribute("aria-label", `${mark.name}, ${mark.kind}${mark.word ? `, ${mark.word}` : ""}`);
-  el.textContent = `${GLYPHS[mark.kind] || "\u25CF"} ${risky ? "! " : ""}${mark.name}${word}`;
+  const {icon, color, description} = pinStyle(mark);
+  const fill = mark.fromParty ? (mark.stale ? "#CBCDD0" : "#65DBFF") : color?.hex;
+  el.setAttribute("aria-label", `${mark.name}, ${mark.fromParty ? "Hunter " + mark.number : description}${mark.word ? `, ${mark.word}` : ""}`);
+  el.textContent = `${mark.fromParty ? "#" + mark.number : icon.glyph} ${risky ? "! " : ""}${mark.name}${word}`;
   Object.assign(el.style, {
     font: "700 12px system-ui, sans-serif",
-    color: "#f4f0e6",
-    background: "#1b2420",
+    color: fill ? "#111812" : "#f4f0e6",
+    background: fill || "#1b2420",
     border: `${risky ? 2 : 1}px solid ${risky ? "#c0643c" : "#8a948a"}`,
     outline: mark.selected ? "2px solid #e2b15a" : "none",
     borderRadius: "11px",

@@ -1,24 +1,20 @@
 // Small drawing pieces for the Hunt map: the mark pin, the cone label, the sheet frame.
 // The meaning is always in words (name, At risk, Clear, Out of cone) and in a shape
-// (square stand, dashed trail, triangle bedding, "S" sighting), never in color alone.
+// and party positions have numbered squares, so no one needs to rely on color alone.
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { colors, themedStyles, useDisplay } from "./ui.js";
-import { kindInfo } from "../../symbolic/hunt/marks.js";
+import { pinStyle } from "../../symbolic/hunt/pin_styles.js";
 import { DEM_ATTRIBUTION_SHORT } from "../../symbolic/dem_tiles.js";
 
-export function MarkGlyph({ kind, size = 28 }) {
-  const ink = colors.ink;
-  const half = size / 2;
-  let inner = null;
-  if (kind === "stand") inner = <View style={{ width: size * 0.42, height: size * 0.42, backgroundColor: ink }} />;
-  else if (kind === "bedding") {
-    inner = <View style={{ width: 0, height: 0, borderLeftWidth: size * 0.24, borderRightWidth: size * 0.24, borderBottomWidth: size * 0.42, borderLeftColor: "transparent", borderRightColor: "transparent", borderBottomColor: ink }} />;
-  } else if (kind === "trail") inner = <View style={{ width: size * 0.6, height: 0, borderTopWidth: 3, borderStyle: "dashed", borderColor: ink }} />;
-  else inner = <Text style={{ color: ink, fontWeight: "800", fontSize: size * 0.5, lineHeight: size * 0.6 }}>{kindInfo(kind).letter || "S"}</Text>;
+export function MarkGlyph({ kind, icon, color, size = 28, member }) {
+  const style = pinStyle({kind, icon, color});
+  const fill = member ? (member.stale ? "#CBCDD0" : "#65DBFF") : style.color?.hex;
+  const symbol = member ? String(member.number) : style.icon.glyph;
   return (
-    <View style={[styles.glyph, { width: size, height: size, borderRadius: half }]} importantForAccessibility="no">
-      {inner}
+    <View style={[styles.glyph, { width: size, height: size, borderRadius: member ? 7 : size / 2 },
+      fill && { backgroundColor: fill, borderColor: "#121A18" }]} importantForAccessibility="no">
+      <Text allowFontScaling={false} style={{color: fill ? "#111812" : colors.ink, fontWeight:"800", fontSize:size * 0.53, includeFontPadding:false}}>{symbol}</Text>
     </View>
   );
 }
@@ -26,18 +22,18 @@ export function MarkGlyph({ kind, size = 28 }) {
 export function MarkPin({ mark, onPress }) {
   const display = useDisplay();
   const risky = mark.state === "risk";
-  const label = `${mark.name}${mark.word ? ` · ${mark.word}` : ""}`;
+  const label = mark.fromParty ? `${mark.stale ? "Old " : ""}${Math.floor(mark.age / 1000)}s · ${mark.name}` : `${mark.name}${mark.word ? ` · ${mark.word}` : ""}`;
   return (
     <View style={styles.pinBox} pointerEvents="box-none">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${mark.name}, ${mark.kind}${mark.word ? `, ${mark.word}` : ""}. ${mark.fromLog ? "From Sightings." : "Opens edit."}`}
+        accessibilityLabel={mark.fromParty ? `Hunter ${mark.number}, ${mark.name}, ${mark.word}` : `${mark.name}, ${pinStyle(mark).description}${mark.word ? `, ${mark.word}` : ""}. ${mark.fromLog ? "From Sightings." : "Opens edit."}`}
         hitSlop={8}
         onPress={onPress}
         style={styles.pin}
       >
         <View style={[styles.ringWrap, mark.selected && styles.ringOn]}>
-          <MarkGlyph kind={mark.kind} />
+          <MarkGlyph {...mark} member={mark.fromParty ? mark : null} />
         </View>
         <View style={[styles.pill, risky && styles.pillRisk]}>
           <Text numberOfLines={1} style={[styles.pillText, { fontSize: display.size(12) }]}>{risky ? `! ${label}` : label}</Text>
@@ -52,7 +48,7 @@ export function MarkPin({ mark, onPress }) {
 export function DragPin({ mark }) {
   return (
     <View style={styles.dragPin} collapsable={false}>
-      <MarkGlyph kind={mark.kind} size={34} />
+      <MarkGlyph {...mark} size={34} />
       <View style={[styles.pill, styles.pillDrag]}>
         <Text numberOfLines={1} style={[styles.pillText, { fontSize: 12 }]}>{`Drag ${mark.name}`}</Text>
       </View>
@@ -97,7 +93,7 @@ export const styles = themedStyles((c) => ({
   ringOn: { borderColor: c.brass },
   pinBox: { width: 140, height: 60, alignItems: "center" },
   pin: { alignItems: "center", gap: 2 },
-  pill: { maxWidth: 140, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong, justifyContent: "center" },
+  pill: { maxWidth: 140, paddingHorizontal: 6, minHeight: 22, borderRadius: 11, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong, justifyContent: "center" },
   pillRisk: { borderColor: c.clay, borderWidth: 2 },
   pillDrag: { borderColor: c.brass, borderWidth: 2 },
   dragPin: { width: 150, alignItems: "center", gap: 2 },

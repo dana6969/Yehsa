@@ -6,6 +6,7 @@
   "description": "Yehsa / Axi0net experimental offline symbolic agent in an Expo React Native shell. Root package is CommonJS so require() scripts load. ESM stays in .mjs files and in symbolic/ and yesha_modules/.",
   "main": "index.js",
   "scripts": {
+    "check:android": "node scripts/check_android_prebuild.mjs",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
@@ -23,7 +24,7 @@
     "test:mesh": "node --test --test-concurrency=1 test_ble_mesh_discover.mjs test_device_owner.mjs test_mesh_service.mjs",
     "ask": "node symbolic/ask.js",
     "geo": "node symbolic/geo_cli.js",
-    "test:knowledge": "node --import ./test_register_hooks.mjs --experimental-test-module-mocks --test --test-concurrency=1 test_perf_r161.mjs test_yehsa_voice.mjs test_hunt_tools.mjs test_hunt_party.mjs test_knowledge_answer.mjs test_emotion_wording.mjs test_user_learning.mjs test_landscape_nav.mjs test_phone_shell.mjs test_voice_adapter.mjs test_restore.mjs test_chat_actions.mjs test_model_link.mjs test_learned_notes.mjs test_gps_map.mjs test_map_packs.mjs test_picture_guide.mjs test_dem_tiles.mjs test_peer_chat.mjs test_peer_keys.mjs test_calculator_loose.mjs test_trust_sos.mjs test_area_download.mjs test_book_import.mjs test_calculator_expr.mjs test_camera_id.mjs test_compass.mjs test_radio.mjs test_radio_background.mjs test_phone_fixes.mjs test_map_freeze.mjs test_map_import.mjs test_map_render.mjs test_pack_download.mjs test_round4_bugs.mjs test_hunt_map.mjs test_web_learn.mjs test_look_it_up.mjs test_online_crypto.mjs test_online_channel.mjs test_identity_keys.mjs test_camera_notes.mjs test_field_dressing.mjs test_android_resource_names.mjs test_entry_meaning.mjs test_web_search.mjs test_routing.mjs test_ask_tidy.mjs test_roads_parcels.mjs test_map_camera.mjs test_library_reader.mjs test_library_access.mjs test_toggles_access.mjs test_reasoning_r8.mjs test_understanding_r9.mjs test_r10.mjs test_r11.mjs test_r12.mjs test_r13.mjs test_r14.mjs test_web_quotes_r7.mjs test_documents.mjs test_citations.mjs test_indexing.mjs test_ask_reason.mjs test_filing_query.mjs test_pairing_r15.mjs test_nearby_r15.mjs test_hunt_key_r15.mjs test_r16_routing.mjs test_integrated_answer.mjs test_intent_priority.mjs test_query_ids_r17.mjs test_doc_rank_r17.mjs test_doc_sources_r17.mjs test_native_reason.mjs test_nr2_reason.mjs test_nr3_stance.mjs test_nr4_conservative.mjs test_v5_reason.mjs test_v6_reason.mjs test_v7_reason.mjs test_message_read.mjs test_r18_ui.mjs test_ask_tools.mjs test_reason_depth.mjs test_converse_r19.mjs test_converse_probes.mjs test_converse_gaps.mjs test_converse_generalize.mjs test_converse_wording.mjs test_converse_spec.mjs test_production_ask.mjs test_full_backup.mjs",
+    "test:knowledge": "node --import ./test_register_hooks.mjs --experimental-test-module-mocks --test --test-concurrency=1 test_perf_r161.mjs test_yehsa_voice.mjs test_hunt_tools.mjs test_hunt_party.mjs test_knowledge_answer.mjs test_emotion_wording.mjs test_user_learning.mjs test_landscape_nav.mjs test_phone_shell.mjs test_voice_adapter.mjs test_restore.mjs test_chat_actions.mjs test_model_link.mjs test_learned_notes.mjs test_gps_map.mjs test_map_packs.mjs test_picture_guide.mjs test_dem_tiles.mjs test_peer_chat.mjs test_peer_keys.mjs test_calculator_loose.mjs test_trust_sos.mjs test_area_download.mjs test_book_import.mjs test_calculator_expr.mjs test_camera_id.mjs test_compass.mjs test_radio.mjs test_radio_background.mjs test_phone_fixes.mjs test_map_freeze.mjs test_map_import.mjs test_map_render.mjs test_pack_download.mjs test_round4_bugs.mjs test_hunt_map.mjs test_hunt_overlay.mjs test_web_learn.mjs test_look_it_up.mjs test_online_crypto.mjs test_online_channel.mjs test_identity_keys.mjs test_camera_notes.mjs test_field_dressing.mjs test_android_resource_names.mjs test_entry_meaning.mjs test_web_search.mjs test_routing.mjs test_ask_tidy.mjs test_roads_parcels.mjs test_map_camera.mjs test_library_reader.mjs test_library_access.mjs test_toggles_access.mjs test_reasoning_r8.mjs test_understanding_r9.mjs test_r10.mjs test_r11.mjs test_r12.mjs test_r13.mjs test_r14.mjs test_web_quotes_r7.mjs test_documents.mjs test_citations.mjs test_indexing.mjs test_ask_reason.mjs test_filing_query.mjs test_pairing_r15.mjs test_nearby_r15.mjs test_hunt_key_r15.mjs test_r16_routing.mjs test_integrated_answer.mjs test_intent_priority.mjs test_query_ids_r17.mjs test_doc_rank_r17.mjs test_doc_sources_r17.mjs test_native_reason.mjs test_nr2_reason.mjs test_nr3_stance.mjs test_nr4_conservative.mjs test_v5_reason.mjs test_v6_reason.mjs test_v7_reason.mjs test_message_read.mjs test_r18_ui.mjs test_ask_tools.mjs test_reason_depth.mjs test_converse_r19.mjs test_converse_probes.mjs test_converse_gaps.mjs test_converse_generalize.mjs test_converse_wording.mjs test_converse_spec.mjs test_production_ask.mjs test_full_backup.mjs",
     "autonomy": "node symbolic/symbolic_autonomy_loop.js",
     "books:ingest": "node symbolic/book_index.js",
     "books:spiritual": "node symbolic/tools/build_spiritual_index.js",
@@ -37,7 +38,9 @@
     "meaning:index": "node symbolic/tools/build_meaning_index.mjs",
     "test:meaning": "node --test --test-concurrency=1 test_meaning_matcher.mjs",
     "camera:eval": "node eval/camera_id/report.mjs",
-    "test:scale": "node --test test_scale_84000.mjs test_r193_handoff.mjs",
+    "test:answers": "node --test test_million_answers.mjs",
+    "test:extended": "node --import ./test_register_hooks.mjs --test --test-concurrency=1 test_scale_84000.mjs test_extended_phone.mjs test_text_layout.mjs",
+    "test:scale": "node --test test_scale_84000.mjs test_r193_handoff.mjs && node --import ./test_register_hooks.mjs --test test_text_layout.mjs test_extended_phone.mjs",
     "licenses:collect": "node scripts/build_license_inventory.mjs"
   },
   "dependencies": {
@@ -74,6 +77,7 @@
     "fast-png": "^6.2.0",
     "fflate": "^0.8.3",
     "fzstd": "^0.1.1",
+    "llama.rn": "0.9.3",
     "maplibre-gl": "^5.6.1",
     "onnxruntime-react-native": "1.24.3",
     "pmtiles": "^3.2.0",

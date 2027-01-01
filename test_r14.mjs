@@ -283,3 +283,17 @@ test("the hot path is untouched and no eval, dev or paraphrase question becomes 
   assert.ok(prompts.length > 400);
   assert.deepEqual(prompts.filter((p) => pageRequest(p)), []);
 });
+
+test("Library of Congress collection pages open in the browser and preserve long display titles", async () => {
+  const url = "https://www.loc.gov/research-centers/manuscript/collections/digital-collections/";
+  const title = "Hermetic manuscripts " + "translated excerpts and commentary ".repeat(5) + "final section";
+  const fetchImpl = fakeFetch([
+    { match: "https://html.duckduckgo.com/", type: "text/html", body: ddgPage([[url, title]]) },
+    { match: url, type: "text/html", body: "<html>Collections</html>" }
+  ]);
+  const found = await findDocuments({ fetchImpl, intent: documentIntent("download Hermetic manuscripts") });
+  const record = found.candidates.find(c => c.url === url);
+  assert.ok(record);
+  assert.equal(record.downloadable, false);
+  assert.match(record.displayTitle, /final section$/);
+});

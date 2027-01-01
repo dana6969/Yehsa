@@ -101,8 +101,8 @@ export default function EmergencyScreen({ position, onClose, onFirstAid, onSendM
         <HoldButton label="Hold to call 112" countdownLabel="Dialer for 112" target="call:112" onFire={dial} tone="quiet" />
         <Action label="Share my location" tone="quiet" onPress={shareLocation} accessibilityHint="Opens your phone's share sheet. You choose who gets it." />
         <View style={styles.row}>
-          <View style={{ flex: 1 }}><Action label="CPR steps" onPress={() => setGuide("cpr")} accessibilityHint="Spoken steps with a beat to push to." /></View>
-          <View style={{ flex: 1 }}><Action label="Bleeding steps" onPress={() => setGuide("bleeding")} /></View>
+          <View style={{ flexGrow: 1, flexBasis: 132 }}><Action label="CPR steps" onPress={() => setGuide("cpr")} accessibilityHint="Spoken steps with a beat to push to." /></View>
+          <View style={{ flexGrow: 1, flexBasis: 132 }}><Action label="Bleeding steps" onPress={() => setGuide("bleeding")} /></View>
         </View>
         <View style={styles.meshCard}>
           <Text style={styles.cardTitle}>Mesh SOS</Text>
@@ -173,8 +173,8 @@ function StepsGuide({ kind, onBack, speak }) {
         <Quiet>{`Step ${index + 1} of ${steps.length}`}</Quiet>
         <Text accessibilityLiveRegion="polite" style={[styles.step, { fontSize: display.size(22), lineHeight: display.size(30) }]}>{steps[index]}</Text>
         <View style={styles.row}>
-          <View style={{ flex: 1 }}><Action label="Previous" tone="quiet" disabled={index === 0} onPress={() => setIndex((value) => Math.max(0, value - 1))} /></View>
-          <View style={{ flex: 1 }}><Action label="Next step" disabled={index === steps.length - 1} onPress={() => setIndex((value) => Math.min(steps.length - 1, value + 1))} /></View>
+          <View style={{ flexGrow: 1, flexBasis: 132 }}><Action label="Previous" tone="quiet" disabled={index === 0} onPress={() => setIndex((value) => Math.max(0, value - 1))} /></View>
+          <View style={{ flexGrow: 1, flexBasis: 132 }}><Action label="Next step" disabled={index === steps.length - 1} onPress={() => setIndex((value) => Math.min(steps.length - 1, value + 1))} /></View>
         </View>
         <Action label="Say it again" tone="quiet" onPress={() => speak(steps[index])} />
         {kind === "cpr" ? (
@@ -230,7 +230,7 @@ const styles = themedStyles((colors) => ({
     gap: 8
   },
   coords: { color: colors.ink, fontWeight: "700", letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
-  row: { flexDirection: "row", gap: 8 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   meshCard: {
     borderRadius: 16,
     borderWidth: 1,

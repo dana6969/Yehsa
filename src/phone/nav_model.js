@@ -49,13 +49,14 @@ export const SETTINGS_CATEGORIES = [
     hint: "Helpers, optional models, learned notes, indexing",
     items: [
       { id: "helpers", label: "Helpers", hint: "Each helper has a visible off-switch", words: "helpers voice microphone mic radio off switch toggles", go: { kind: "screen", screen: "helpers" } },
+      { id: "offlinechat", label: "Offline chat", hint: "Read your notes, calculate, or install a model for use without internet", words: "offline ai local private model llm airplane mode", go: { kind: "screen", screen: "offlinechat" } },
       { id: "models", label: "Models and Yehsa AI", hint: "Optional. Off by default", words: "models model ai provider key optional", go: { kind: "screen", screen: "models" } },
       { id: "learned", label: "Learned notes", hint: "Kept on this phone", words: "learned notes memory learning remember", go: { kind: "screen", screen: "learned" } },
       { id: "memory", label: "Conversational memory", hint: "Inspect, correct, delete, or roll back what this phone learned", words: "conversational memory relations provenance rollback inspect delete correct lesson import", go: { kind: "screen", screen: "memory" } },
       { id: "diagnostics", label: "Ask diagnostics", hint: "Which engine answered, and the last errors kept on this phone", words: "diagnostics engine error log ask timeout reason", go: { kind: "screen", screen: "diagnostics" } },
       { id: "indexing", label: "Library and indexing", hint: "Word and meaning index for each book · Library", words: "library books index indexing reindex re-index meaning word progress scripture bible texts", go: { kind: "tab", target: "library", tile: "library" } },
-      { id: "passages", label: "Also in your library", hint: "Verified quotes from your books under an answer · on, offline, its own switch", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
-      { id: "reasoning", label: "Reasoning across books (experimental)", hint: "Quotes across your books, a verdict only from strict rules · on by default, offline", words: "reasoning across books experimental compare agree disagree verdict quotes helpers switch toggle", go: { kind: "screen", screen: "helpers" } }
+      { id: "passages", label: "Also in your library", hint: "Show quotes from your books below answers, even offline.", words: "also in your library passages quotes grounded integrated ai answer books documents switch toggle helpers", go: { kind: "screen", screen: "helpers" } },
+      { id: "reasoning", label: "Reasoning across books (experimental)", hint: "Compare quotes across books offline. Conclusions follow strict rules.", words: "reasoning across books experimental compare agree disagree verdict quotes helpers switch toggle", go: { kind: "screen", screen: "helpers" } }
     ]
   },
   {
@@ -65,10 +66,10 @@ export const SETTINGS_CATEGORIES = [
     hint: "Hotspot and mesh, radio, trusted devices, Online and Nearby",
     items: [
       { id: "hotspot", label: "Hotspot and mesh", hint: "Sharing a connection, and what the mesh does offline", words: "hotspot wifi tether share network mesh", go: { kind: "screen", screen: "hotspot" } },
-      { id: "radio", label: "Radio, scan and connection status", hint: "Bluetooth asks only when you tap Scan · link state", words: "radio bluetooth ble permissions scan connection status diagnostics link peers", go: { kind: "tab", target: "people", request: "scan" } },
-      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair, QR scan, trusted contacts · in People", words: "trusted devices pairing pair qr contacts people chat safety number code", go: { kind: "tab", target: "people", request: "pair" } },
-      { id: "messages", label: "Online and Nearby messages", hint: "Online relays and Nearby Bluetooth, each off until you turn it on · in People", words: "online nearby bluetooth offline phone to phone relay relays internet messages messaging delivery status practice contact", go: { kind: "tab", target: "people", request: "messages" } },
-      { id: "disappearing", label: "Disappearing messages", hint: "A timer per chat: open a contact, tap Disappearing · in People", words: "disappearing disappear timer expire expiring delete self destruct ephemeral messages", go: { kind: "tab", target: "people", request: "messages" } }
+      { id: "radio", label: "Radio, scan and connection status", hint: "Check your connection. Bluetooth permission is requested when you tap Scan.", words: "radio bluetooth ble permissions scan connection status diagnostics link peers", go: { kind: "tab", target: "people", request: "scan" } },
+      { id: "trusted", label: "Trusted devices and pairing", hint: "Pair a device or scan a QR code in Connect", words: "trusted devices pairing pair qr contacts people chat safety number code", go: { kind: "tab", target: "people", request: "pair" } },
+      { id: "messages", label: "Online and Nearby messages", hint: "Manage Online and Nearby in Connect. Both start off.", words: "online nearby bluetooth offline phone to phone relay relays internet messages messaging delivery status practice contact", go: { kind: "tab", target: "people", request: "messages" } },
+      { id: "disappearing", label: "Disappearing messages", hint: "In Connect, open a chat and tap Disappearing.", words: "disappearing disappear timer expire expiring delete self destruct ephemeral messages", go: { kind: "tab", target: "people", request: "messages" } }
     ]
   },
   {
@@ -88,7 +89,7 @@ export const SETTINGS_CATEGORIES = [
     icon: "server-outline",
     hint: "Space by category, downloads, maps, backup, index",
     items: [
-      { id: "storage", label: "Storage use", hint: "Space by category, and index progress", words: "storage space usage size free disk index progress", go: { kind: "screen", screen: "storage" } },
+      { id: "storage", label: "Storage use", hint: "Storage by category and indexing progress", words: "storage space usage size free disk index progress", go: { kind: "screen", screen: "storage" } },
       { id: "downloads", label: "Downloaded books", hint: "Sizes on this phone; remove to free space", words: "downloaded downloads books documents remove delete undownload storage space free", go: { kind: "screen", screen: "downloads" } },
       { id: "mappacks", label: "Map packs and areas", hint: "Offline map storage · on the Map", words: "map packs areas tiles elevation offline maps storage", go: { kind: "tab", target: "map", request: "layers" } },
       { id: "imports", label: "Import books and Kiwix files", hint: "EPUB, TXT, and ZIM from this phone", words: "import epub txt zim kiwix file add book", go: { kind: "screen", screen: "imports" } },
@@ -106,7 +107,7 @@ export const SETTINGS_CATEGORIES = [
       { id: "about", label: "Trust pledge and test results", hint: "The pledge and the 411-question test", words: "about trust pledge test results eval score", go: { kind: "screen", screen: "about" } },
       { id: "build", label: "Version and build", hint: "App version, build number, and runtime", words: "version build number about update runtime developer", go: { kind: "screen", screen: "build" } },
       { id: "licenses", label: "Licenses", hint: "Third-party notices and data credits", words: "licenses license credits third party notices attribution copyright open source data", go: { kind: "screen", screen: "licenses" } },
-      { id: "bench", label: "AI speed test (airplane mode)", hint: "Times Ask on this phone: cold start, first and full answer, memory, storage, accuracy; network refused", words: "ai speed test benchmark bench airplane offline timing performance memory ram accuracy developer", go: { kind: "screen", screen: "bench" } }
+      { id: "bench", label: "AI speed test (airplane mode)", hint: "Check offline speed, memory, storage, and accuracy.", words: "ai speed test benchmark bench airplane offline timing performance memory ram accuracy developer", go: { kind: "screen", screen: "bench" } }
     ]
   }
 ];
@@ -116,8 +117,13 @@ export const SETTINGS_ITEMS = SETTINGS_CATEGORIES.flatMap((cat) => cat.items.map
 export const MORE_ITEMS = SETTINGS_ITEMS;
 
 const SEARCH_STOP = new Set(["the", "and", "my", "to", "of", "for", "an", "in", "on", "settings", "setting", "open", "show", "me"]);
+function searchText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().trim().replace(/\s+/g, " ");
+}
+
 function settingsWords(text) {
-  return String(text || "").toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9 -]+/g, " ").split(/[\s-]+/).filter((w) => w.length > 1 && !SEARCH_STOP.has(w));
+  return searchText(text).replace(/[–—’“”·]/g, " ").replace(/[^a-z0-9 \u0080-\uffff-]+/g, " ").split(/[\s-]+/).filter((w) => (w.length > 1 || /[^\x00-\x7f]/.test(w)) && !SEARCH_STOP.has(w));
 }
 
 /**
@@ -159,6 +165,7 @@ export const SCREEN_TITLES = {
   family: "Family card",
   location: "Location",
   models: "Models",
+  offlinechat: "Offline chat",
   learned: "Learned notes",
   memory: "Conversational memory",
   diagnostics: "Ask diagnostics",
@@ -323,7 +330,7 @@ const FIELD_COMMANDS = [
   ["connect","Connect messages","messages people"],
   ["radio","Weather radio","radio weather"],
   ["kit","Kit","pack checklist expiry"],
-  ["packs","Map packs and areas","map download offline area"]
+  ["packs","Offline map packs","map download offline area"]
 ].map(([id,label,words]) => ({id,label,words,kind:"tab",target:"field",tile:id}));
 const known = new Map([...BASE_DESTINATIONS,...FIELD_COMMANDS].map(d=>[d.id,d]));
 const settingCommands = SETTINGS_ITEMS.filter(item=>item.go).flatMap(item=>{
@@ -338,12 +345,26 @@ const settingCommands = SETTINGS_ITEMS.filter(item=>item.go).flatMap(item=>{
 });
 export const DESTINATIONS = [...BASE_DESTINATIONS,...FIELD_COMMANDS,...settingCommands];
 
+// Field uses shorter titles than the command list. Accept either title.
+const fieldAliases = {
+  map: "Map, waypoints and routes", wind: "Wind", marks: "Marks",
+  dressing: "Field dressing", "first-aid": "First aid", identify: "Identify",
+  pictures: "Pictures guide", satsos: "Satellite SOS", radio: "Radio",
+  scan: "Scan and pairing", downloads: "Downloads"
+};
+const exactCommands = new Map(DESTINATIONS.map(item => [searchText(item.label), item]));
+for (const item of DESTINATIONS) {
+  if (fieldAliases[item.id]) exactCommands.set(searchText(fieldAliases[item.id]), item);
+}
+
 export function filterDestinations(query, limit = 6) {
-  const text = String(query || "").toLowerCase().trim();
+  const text = searchText(query);
   if (!text) return DESTINATIONS.slice(0, limit);
+  const exact = exactCommands.get(text);
   const parts = text.split(/\s+/).filter(Boolean);
   const scored = DESTINATIONS.map((item) => {
-    const hay = `${item.label.toLowerCase()} ${item.words}`;
+    if (item === exact) return { item, score: Infinity };
+    const hay = searchText(`${item.label} ${item.words}`);
     let score = 0;
     for (const part of parts) {
       if (item.label.toLowerCase().startsWith(part)) score += 3;
@@ -367,7 +388,9 @@ export function destinationActions(destination) {
 export function looksLikeQuestion(query) {
   const text = String(query || "").trim();
   if (!text) return false;
-  if (/\?$/.test(text)) return true;
+  if (/[?？؟]$/.test(text)) return true;
+  const normalized = searchText(text);
+  if (exactCommands.has(normalized)) return false;
   if (text.split(/\s+/).length >= 3) return true;
   return /^(how|what|why|when|where|which|who|can|should|is|are|do|does)\b/i.test(text);
 }
